@@ -67,7 +67,10 @@ def _get_xui_for_host(
         return None
 
     try:
-        xui = XUI(host=HostConnection.from_orm(host))
+        # a given timeout also bounds each whole reply, in time and size
+        xui = XUI(
+            host=HostConnection.from_orm(host), timeout=config.X_UI_REQUEST_TIMEOUT
+        )
         cache[host_id] = xui
         return xui
     except Exception as error:
@@ -468,6 +471,8 @@ def sync_accounts_traffic() -> None:
         xui_cache: Dict[int, Optional[XUI]] = {}
         try:
             inbounds, count = get_inbounds(db=db, enable=1)
+            # a rollback would expire them: a deleted or edited row in mid-run
+            db.expunge_all()
             for inbound in inbounds:
                 host_name = inbound.host.name if inbound.host else str(inbound.host_id)
                 try:
@@ -519,6 +524,12 @@ def sync_accounts_traffic() -> None:
                             )
 
                             if db_account:
+                                if db_account.host_zone_id != inbound.host.host_zone_id:
+                                    logger.warning(
+                                        f"Skip the traffic of {account_email} on {host_name}: the account is in another zone"
+                                    )
+                                    continue
+
                                 if not db_account.enable:
                                     logger.debug(
                                         "Account is disable, skipped to update traffic!"
@@ -572,9 +583,9 @@ def sync_accounts_traffic() -> None:
                                     f"We could not found Account with email {account_email}"
                                 )
                 except Exception as error:
-                    logger.error(error)
+                    db.rollback()
                     logger.error(
-                        f"Could not sync traffics in host {host_name} and inbound {inbound.remark} with key {inbound.key}"
+                        f"Could not sync traffics in host {host_name} and inbound {inbound.remark} with key {inbound.key}: {type(error).__name__}"
                     )
                     continue
         finally:

@@ -197,10 +197,9 @@ Rules of `apply_reply`:
 
 **Before phase 3 is released**
 - Owner decision: the jobs, a host refresh and saving a host follow up to three redirects of an x-ui server, so a hostile server can steer requests to an internal address.
-- The traffic job finds an account by email only: check that its zone is the host's zone. Its `except` needs a rollback.
-- The jobs' x-ui client has no total time or size limit, so one slow server can hold up all hosts.
-- `/sub/{uuid}?resolve=true&address=` resolves any name a caller gives.
-- Older log lines in `x_ui.py` and `sync_accounts_traffic` print raw errors.
+- The jobs' x-ui client limits the time and size of each reply, not of a whole run. The traffic job sends one reset per customer, so a server that answers each one slowly can still hold up all hosts.
+- The traffic job resets a client in x-ui before it saves the traffic, so a failed save loses that traffic.
+- Older log lines in `x_ui.py` print raw errors.
 
 **Phase 3**
 - The notes of phase 1 about x-ui's normalisation, `/inbounds/options` and mixed sign-ins still apply; no link reads the saved settings yet.

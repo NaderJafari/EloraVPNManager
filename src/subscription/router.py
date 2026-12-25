@@ -41,7 +41,8 @@ def _build_inbound_links(
         link_address = address if address else link.address
         remark = link.remark
         if resolve:
-            link_address = _get_ip(link_address)
+            if not address:  # never look up a name that the caller gives
+                link_address = _get_ip(link_address)
             remark = link.remark + " " + link.address
 
         rows.append(write_link(link, uuid, link_address, remark))
