@@ -60,6 +60,8 @@ SANAEI_STEPS = STEPS[3:]
 
 NOT_CHECKED = "Not checked"
 Result = Tuple[str, str]  # status and message
+# MASQUE may also answer on TCP, but only when h2 is on
+UDP_NETWORKS = (InboundNetwork.kcp.value, "hysteria", "tuic", "masque")
 
 
 class CheckStep(BaseModel):
@@ -146,7 +148,7 @@ def customer_addresses(db_host: Host) -> List[CustomerAddress]:
             except ValueError:  # its saved values cannot be read; /sub leaves it out
                 continue
             if values.address and values.port:
-                udp = values.network == InboundNetwork.kcp.value
+                udp = values.network in UDP_NETWORKS
                 found.setdefault(
                     (values.address, values.port, udp),
                     CustomerAddress(

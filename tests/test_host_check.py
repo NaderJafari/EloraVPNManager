@@ -210,9 +210,10 @@ class HostCheckTest(CheckCase):
                 inbound(1, streamSettings=tls),
                 inbound(2, listen="127.0.0.1", remark="a\nb" + "x" * 200),
                 inbound(3, protocol="wireguard"),
+                inbound(4, protocol="tuic"),
             )
         )
-        first, second, third = result.inbounds
+        first, second, third, fourth = result.inbounds
         self.assertEqual(
             first.dict(),
             dict(
@@ -232,6 +233,7 @@ class HostCheckTest(CheckCase):
         self.assertEqual(second.remark, "ab" + "x" * 126)
         self.assertTrue(second.internal_only)
         self.assertEqual((third.available, third.can_flow), (False, False))
+        self.assertEqual((fourth.available, fourth.can_flow), (True, False))
 
     def test_texts_and_ids_that_cannot_be_saved(self):
         stream = {"network": "n\n" + "x" * 200, "security": "s\n" + "x" * 200}
@@ -1119,6 +1121,28 @@ def db_host(*links, enable=True, inbound_enable=True):
 
 
 class CustomerAddressesTest(unittest.TestCase):
+    def test_types_on_udp_are_not_tried_over_tcp(self):
+        for protocol, udp in (
+            ("hysteria", True),
+            ("tuic", True),
+            ("masque", True),
+            ("mtproto", False),
+        ):
+            with self.subTest(protocol):
+                # its own network never counts there
+                host = db_host(link(pinned=False, network="ws"))
+                host.link_address = None
+                host.inbounds[0].settings = {
+                    "protocol": protocol,
+                    "enable": True,
+                    "internal_only": False,
+                    "port": 443,
+                    "network": None,
+                    "security": "none",
+                }
+                (found,) = customer_addresses(host)
+                self.assertEqual(found.udp, udp)
+
     def test_only_shown_links_and_each_address_once(self):
         host = db_host(
             link(),

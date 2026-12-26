@@ -21,6 +21,7 @@ from src.users.models import User
 from tests.test_inbounds_api import UUID, InboundsApiCase
 
 SECRET = "pl4nted"
+SIGN_IN = "Basic " + base64.b64encode(f"5_a@example.com:{UUID}".encode()).decode()
 READ = {
     "protocol": "vless",
     "enable": True,
@@ -97,6 +98,63 @@ class SubscriptionTest(FollowingCase):
         self.assertIn(":2053?", link)
         self.assertIn("sni=own.example.com", link)
         self.assertTrue(link.endswith("#Own"))
+
+    def add_each_type(self):
+        """One inbound of each type that has keys, the VLESS one first."""
+        self.add()
+        types = {
+            "shadowsocks": {"method": "2022-blake3-aes-128-gcm", "password": "made-up"},
+            "hysteria": {"version": 2},
+            "tuic": {"sni": "quic.example.com", "alpn": ["h3"]},
+            "masque": {"path": "/m"},
+            "mtproto": {"domain": "t.example.com"},
+        }
+        for key, (protocol, settings) in enumerate(types.items(), 2):
+            read = {**READ, "protocol": protocol, "settings": settings}
+            inbound = self.add_inbound(key, remark=f"R{key}", settings=read)
+            router.add_link(
+                InboundLinkCreate(inbound_id=inbound.id), db=self.db, admin=None
+            )
+
+    def test_one_line_for_each_type(self):
+        self.add_each_type()
+        links = {link.split("://")[0]: link for link in self.links()}
+        self.assertEqual(len(self.links()), 6)
+        self.assertEqual(
+            set(links), {"vless", "ss", "hysteria2", "tuic", "masque", "tg"}
+        )
+        # the customer's name on the server, with the inbound's key in x-ui
+        headers = parse_qs(urlsplit(links["masque"]).query)["headers"][0]
+        self.assertEqual(json.loads(headers), {"Authorization": SIGN_IN})
+        (found,) = self.links(q="quic.example")
+        self.assertEqual(found, links["tuic"])
+
+    def test_a_link_that_cannot_be_written_costs_no_other(self):
+        self.add_each_type()
+        account = self.db.query(Account).one()
+        account.email = "a:b"
+        self.db.commit()
+        with self.assertLogs("uvicorn.default", "WARNING") as logs:
+            links = self.links()
+        self.assertEqual(
+            [link.split("://")[0] for link in links],
+            ["vless", "ss", "hysteria2", "tuic", "tg"],
+        )
+        (message,) = logs.output
+        self.assertTrue(message.endswith("was left out: NoLink"), message)
+
+    def test_the_form_learns_that_masque_has_a_path(self):
+        for protocol, settings, network, path, uses_path in (
+            ("masque", {"path": "/m"}, "masque", "/m", True),
+            ("tuic", {}, "tuic", None, False),
+        ):
+            # READ has a network with a path
+            self.read(protocol=protocol, settings=settings)
+            found = self.inbound.link_defaults
+            self.assertEqual(
+                [found[name] for name in ("network", "path", "uses_path", "host")],
+                [network, path, uses_path, None],
+            )
 
     def test_pinned_links_ignore_x_ui(self):
         self.add_link(self.inbound, remark="Pinned")

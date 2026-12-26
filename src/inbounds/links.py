@@ -46,6 +46,8 @@ def values_of(link: InboundLink) -> Own:
     own = own_values(link)
     if link.pinned or not link.inbound.settings:
         return own
+    if link.inbound.settings["protocol"] in writer.OWN_FORMATS:
+        own = own._replace(security=None, network=None)  # these never count there
     blank = writer.defaults(link.inbound.settings, host_address(link.inbound.host))
     return Own(*(mine or theirs for mine, theirs in zip(own, blank)))
 
@@ -55,9 +57,10 @@ def name_of(link: InboundLink) -> Optional[str]:
 
 
 def write_link(
-    link: InboundLink, uuid: str, address: Optional[str], remark: str
+    link: InboundLink, uuid: str, address: Optional[str], remark: str, email: str
 ) -> str:
-    """Raises NoLink with a text for the admin when a following link cannot work."""
+    """Raises NoLink with a text for the admin when a following link cannot work.
+    `email` is the customer's name on the server."""
     flow = link.inbound.flow.value if link.inbound.flow else None
     if not link.pinned:
         if not link.inbound.settings:
@@ -67,6 +70,7 @@ def write_link(
             own_values(link)._replace(address=address),
             host_address=host_address(link.inbound.host),
             uuid=uuid,
+            email=email,
             flow=flow,
             name=remark,
         )
@@ -90,10 +94,10 @@ def write_link(
     )
 
 
-def problem_of(link: InboundLink, uuid: str) -> Optional[str]:
+def problem_of(link: InboundLink, uuid: str, email: str) -> Optional[str]:
     """Why customers cannot get this link, or None."""
     try:
-        write_link(link, uuid, values_of(link).address, name_of(link))
+        write_link(link, uuid, values_of(link).address, name_of(link), email)
     except NoLink as error:
         return str(error)
     except Exception:
@@ -171,7 +175,11 @@ def link_search(q: str):
                     InboundLink.sni,
                     and_(
                         as_in_x_ui(InboundLink.security, "security"),
-                        or_(in_x_ui("tls", "sni"), in_x_ui("reality", "sni")),
+                        or_(
+                            in_x_ui("tls", "sni"),
+                            in_x_ui("reality", "sni"),
+                            in_x_ui("settings", "sni"),  # TUIC
+                        ),
                     ),
                 ),
             ),

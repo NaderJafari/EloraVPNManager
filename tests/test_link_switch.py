@@ -79,6 +79,29 @@ class ValuesTest(SwitchCase):
         self.read(security="none")
         self.assertEqual(self.own(self.old(security="none", sni="own")), {})
 
+    def test_types_with_their_own_links(self):
+        """An old link for them is a VLESS link."""
+        values = dict(sni="own.example.com", pbk="key", sid="ab", spx="/x")
+        kept = {"sni": "own.example.com", "alpns": ["h2"], "finger_print": "firefox"}
+        for protocol, tls in (
+            ("hysteria", kept),
+            ("masque", kept),
+            ("tuic", {k: v for k, v in kept.items() if k != "finger_print"}),
+            ("mtproto", {}),
+        ):
+            with self.subTest(protocol):
+                settings = {"domain": "t.example.com"}
+                self.read(protocol=protocol, tls={}, settings=settings)
+                link = self.old(finger_print="firefox", path="/own", **values)
+                self.assertEqual(self.own(link), tls)
+
+    def test_a_copy_for_another_host_keeps_the_path_of_masque(self):
+        self.read(protocol="masque", settings={"path": "/m"})
+        link = self.add(path="/own", network="ws", host="own.example.com")
+        self.db.refresh(link)
+        copy = switch.copied(link, False)
+        self.assertEqual((copy.path, copy.network, copy.host), ("/own", None, None))
+
     def test_reality(self):
         self.inbound.settings = REALITY
         self.db.commit()
