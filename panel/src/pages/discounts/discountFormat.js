@@ -2,6 +2,9 @@ import dayjs from 'dayjs';
 import { parseServerTime } from 'utils';
 import { showMoment } from 'utils/moments';
 import * as Yup from 'yup';
+import { serverText } from 'ui/errors';
+import { listed, num } from 'ui/format';
+import { digits, m, t } from 'ui/i18n';
 
 export { parseServerTime };
 
@@ -42,8 +45,6 @@ export const emptyValues = () => ({
   max_uses_per_user: 1,
   ...Object.fromEntries(NUMBER_FIELDS.map((field) => [field, '']))
 });
-
-const fmt = (value) => Number(value).toLocaleString('en-US');
 
 // Empty means "not set" (null). 0 is a real value: max_purchases 0 is first purchase only.
 const numberOrNull = (value) =>
@@ -107,10 +108,10 @@ const optional = (min, max) => {
       original === '' || original === null || original === undefined ? null : value
     )
     .nullable()
-    .typeError('Enter a number')
-    .integer('Whole numbers only')
-    .min(min, `At least ${min}`);
-  if (max !== undefined) rule = rule.max(max, `At most ${max}`);
+    .typeError(m('Enter a whole number.'))
+    .integer(m('Enter a whole number.'))
+    .min(min, ({ min: n }) => t('At least {n}', { n }));
+  if (max !== undefined) rule = rule.max(max, ({ max: n }) => t('At most {n}', { n }));
   return rule;
 };
 
@@ -122,55 +123,53 @@ const notBelow = (minField) =>
     return low === null || high === null || high >= low;
   };
 
-const pair = (maxField, minField, label) => ({
+const pair = (maxField, minField) => ({
   [minField]: optional(0),
-  [maxField]: optional(0).test(
-    'not-below',
-    `Maximum is below the minimum ${label}`,
-    notBelow(minField)
-  )
+  [maxField]: optional(0).test('not-below', m('This is below the minimum.'), notBelow(minField))
 });
 
 export const offerSchema = Yup.object({
-  name: Yup.string().trim().required('Name is required').max(128, 'At most 128 characters'),
+  name: Yup.string().trim().required(m('Write a name.')).max(128, m('At most 128 characters.')),
   kind: Yup.string().oneOf(['shared', 'personal']),
   code: Yup.string().when('kind', {
     is: 'shared',
     then: (schema) =>
-      schema.required('A code is required').matches(CODE_RE, '4-32 letters, digits, _ or -'),
+      schema
+        .required(m('Write a code.'))
+        .matches(CODE_RE, m('4 to 32 letters a to z, digits, _ or -.')),
     otherwise: (schema) => schema
   }),
   discount_type: Yup.string().oneOf(['percent', 'fixed']),
   discount_value: Yup.number()
     .transform((value, original) => (original === '' || original === null ? undefined : value))
-    .typeError('Enter a number')
-    .required('Enter the discount')
-    .integer('Whole numbers only')
-    .min(1, 'At least 1')
+    .typeError(m('Enter a whole number.'))
+    .required(m('Enter the discount.'))
+    .integer(m('Enter a whole number.'))
+    .min(1, ({ min: n }) => t('At least {n}', { n }))
     .when('discount_type', {
       is: 'percent',
-      then: (schema) => schema.max(100, 'A percent is at most 100')
+      then: (schema) => schema.max(100, m('A percent is at most 100.'))
     }),
   max_discount: optional(1),
   starts_at: Yup.mixed().nullable(),
   ends_at: Yup.mixed()
     .nullable()
-    .test('after-start', 'The end must be after the start', function check(value) {
+    .test('after-start', m('The end must be after the start.'), function check(value) {
       const start = this.parent.starts_at;
       return !value || !start || dayjs(value).isAfter(dayjs(start));
     }),
   service_ids: Yup.array().when('all_services', {
     is: false,
-    then: (schema) => schema.min(1, 'Choose at least one service')
+    then: (schema) => schema.min(1, m('Choose at least one service.'))
   }),
-  ...pair('max_order_amount', 'min_order_amount', 'order amount'),
-  ...pair('max_total_spent', 'min_total_spent', 'total spent'),
-  ...pair('max_purchases', 'min_purchases', 'purchases'),
-  ...pair('max_balance', 'min_balance', 'balance'),
-  ...pair('max_member_days', 'min_member_days', 'days'),
+  ...pair('max_order_amount', 'min_order_amount'),
+  ...pair('max_total_spent', 'min_total_spent'),
+  ...pair('max_purchases', 'min_purchases'),
+  ...pair('max_balance', 'min_balance'),
+  ...pair('max_member_days', 'min_member_days'),
   channel: Yup.string().test(
     'channel',
-    'Use @name or a t.me link of a public channel',
+    m('Write @name or a t.me link of a public channel.'),
     (value) => !value || !value.trim() || CHANNEL_RE.test(value.trim())
   ),
   max_uses: optional(1),
@@ -199,39 +198,44 @@ const otherConditions = (values) =>
 export const offerSummary = (values) => {
   const value = numberOrNull(values.discount_value);
   if (value === null) return '';
-  const count = values.service_ids.length;
-  const where = values.all_services
-    ? 'on all services'
-    : `on ${count} service${count === 1 ? '' : 's'}`;
+  const n = values.service_ids.length;
   const cap = numberOrNull(values.max_discount);
-  const what =
-    values.discount_type === 'percent'
-      ? `${value}% off${cap ? ` (up to ${fmt(cap)})` : ''}`
-      : `${fmt(value)} off`;
-  const parts = [`${what} ${where}`];
-  if (values.first_purchase_only) parts.push('first purchase only');
+  const off = () => {
+    if (values.discount_type === 'fixed') return t('{amount} off', { amount: num(value) });
+    return cap
+      ? t('{value}% off (up to {cap})', { value, cap: num(cap) })
+      : t('{value}% off', { value });
+  };
+  const where = values.all_services
+    ? t('on all services')
+    : t(n === 1 ? 'on {n} service' : 'on {n} services', { n });
+  const parts = [`${off()} ${where}`];
+  if (values.first_purchase_only) parts.push(t('first purchase only'));
   const others = otherConditions(values);
-  if (others) parts.push(`${others} other condition${others === 1 ? '' : 's'}`);
+  if (others)
+    parts.push(t(others === 1 ? '{n} other condition' : '{n} other conditions', { n: others }));
   if (values.ends_at && dayjs(values.ends_at).isValid()) {
-    parts.push(`until ${showMoment(values.ends_at)}`);
+    parts.push(t('until {time}', { time: digits(showMoment(values.ends_at)) }));
   }
   const uses = numberOrNull(values.max_uses);
-  if (uses) parts.push(`${fmt(uses)} uses`);
-  return parts.join(', ');
+  if (uses) parts.push(t('{n} uses', { n: num(uses) }));
+  return listed(...parts);
 };
 
 const compact = (n) => {
-  if (n >= 1e6) return `${Number((n / 1e6).toFixed(1))}M`;
-  if (n >= 1e3) return `${Number((n / 1e3).toFixed(1))}k`;
-  return String(n);
+  const short = (size) => digits(Number((n / size).toFixed(1)));
+  if (n >= 1e6) return t('{n}M', { n: short(1e6) });
+  if (n >= 1e3) return t('{n}k', { n: short(1e3) });
+  return digits(n);
 };
 
 // "20%, max 100k" or "50,000"
 export const discountLabel = (offer) => {
-  if (offer.discount_type === 'fixed') return fmt(offer.discount_value);
+  if (offer.discount_type === 'fixed') return num(offer.discount_value);
+  const value = offer.discount_value;
   return offer.max_discount
-    ? `${offer.discount_value}%, max ${compact(offer.max_discount)}`
-    : `${offer.discount_value}%`;
+    ? t('{value}%, max {max}', { value, max: compact(offer.max_discount) })
+    : t('{value}%', { value });
 };
 
 // Same order as the server: paused, ended, used up, scheduled, active.
@@ -248,11 +252,11 @@ export const offerState = (offer, now = dayjs()) => {
 };
 
 const LABELS = {
-  paused: 'Paused',
-  ended: 'Ended',
-  used_up: 'Used up',
-  scheduled: 'Scheduled',
-  active: 'Active'
+  paused: m('Paused'),
+  ended: m('Ended'),
+  used_up: m('Used up'),
+  scheduled: m('Scheduled'),
+  active: m('Active')
 };
 
 export const statusLabel = (offer, now = dayjs()) => {
@@ -260,9 +264,9 @@ export const statusLabel = (offer, now = dayjs()) => {
   const ends = parseServerTime(offer.ends_at);
   if (state === 'active' && ends) {
     const days = Math.ceil(ends.diff(dayjs(now), 'day', true));
-    if (days <= 14) return days <= 1 ? 'Ends today' : `Ends in ${days} days`;
+    if (days <= 14) return days <= 1 ? t('Ends today') : t('Ends in {n} days', { n: days });
   }
-  return LABELS[state];
+  return t(LABELS[state]);
 };
 
 export const codeLink = (botName, code) => `https://t.me/${botName}?start=c_${code}`;
@@ -284,13 +288,15 @@ export const serverErrors = (err) => {
   if (Array.isArray(detail)) {
     detail.forEach((item) => {
       const field = Array.isArray(item.loc) ? item.loc[1] : undefined;
-      if (typeof field === 'string' && field !== '__root__') fields[field] = item.msg;
-      else general.push(item.msg);
+      if (typeof field === 'string' && field !== '__root__') fields[field] = serverText(item.msg);
+      else general.push(serverText(item.msg));
     });
   } else if (status === 409) {
-    fields.code = typeof detail === 'string' ? detail : 'This code is already used';
+    fields.code = serverText(
+      typeof detail === 'string' ? detail : m('This code is already used by another offer.')
+    );
   } else if (typeof detail === 'string' && detail) {
-    general.push(detail);
+    general.push(serverText(detail));
   }
   return { fields, message: general.join('. ') || null };
 };

@@ -35,6 +35,9 @@ const errorsOf = async (values) => {
 // (jest cannot switch zones from inside a test file).
 const localOffsetMinutes = -new Date(2026, 11, 20).getTimezoneOffset();
 
+// without the marks that keep each part in its own direction
+const summaryOf = (values) => offerSummary(values).replace(/[\u2068\u2069]/g, '');
+
 describe('offerSummary', () => {
   test('reads the offer back in one line', () => {
     const values = valid({
@@ -46,19 +49,19 @@ describe('offerSummary', () => {
       ends_at: dayjs('2026-12-20T09:00:00Z'),
       max_uses: 100
     });
-    expect(offerSummary(values)).toBe(
+    expect(summaryOf(values)).toBe(
       '20% off (up to 100,000) on 2 services, first purchase only, until 1405/9/29 12:30, 100 uses'
     );
   });
 
   test('a fixed amount on all services, nothing else', () => {
-    expect(offerSummary(valid({ discount_type: 'fixed', discount_value: 50000 }))).toBe(
+    expect(summaryOf(valid({ discount_type: 'fixed', discount_value: 50000 }))).toBe(
       '50,000 off on all services'
     );
   });
 
   test('counts other conditions', () => {
-    expect(offerSummary(valid({ min_balance: 1000, channel: '@news' }))).toBe(
+    expect(summaryOf(valid({ min_balance: 1000, channel: '@news' }))).toBe(
       '20% off on all services, 2 other conditions'
     );
   });
