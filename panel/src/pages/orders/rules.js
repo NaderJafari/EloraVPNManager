@@ -16,6 +16,12 @@ export const canRefundOrder = (order) =>
   order?.status === 'COMPLETED' &&
   (order.total || 0) - (order.total_discount_amount || 0) - (order.refunded_amount || 0) > 0;
 
+export const canCancelOrder = (order) => ['OPEN', 'PENDING', 'PAID'].includes(order?.status);
+
+/** Paid for an account that still runs: it starts by itself when that one ends. */
+export const waitsAsReserve = (order) =>
+  order?.status === 'PAID' && Boolean(order.account_id) && Boolean(order.account?.enable);
+
 /** The price of an order in the form, step by step. */
 export const priceOf = ({ total, total_discount_amount, extra_discount, discount_percent }) =>
   calculateDiscounts({

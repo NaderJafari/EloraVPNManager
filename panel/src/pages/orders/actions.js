@@ -1,282 +1,224 @@
-import { Alert, DialogActions, Stack } from '@mui/material';
-import Button from 'components/button';
-import Autocomplete from 'components/formik/autocomplete';
-import CheckBox from 'components/formik/checkbox';
-import DatePicker from 'components/formik/date_picker';
-import Select from 'components/formik/select';
-import TextField from 'components/formik/textfield';
-import HttpService from 'components/httpService';
-import Http from 'components/httpService/Http';
-import api from 'components/httpService/api';
-import Loading from 'components/loading';
-import Modal from 'components/modal_v2';
-import GLOBAL from 'components/variables';
-import { Form, Formik } from 'formik';
-import usePaymentAccounts from 'hooks/usePaymentAccounts';
-import useUsers from 'hooks/useUsers';
-import { BalanceChange, RecentChanges } from 'pages/components/correction';
-import { formatPaymentAccountLabel } from 'pages/payments/add_edit/discountUtils';
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { separateNum, uuidGenerator } from 'utils';
+import { useState } from 'react';
 import * as yup from 'yup';
+import HttpService from 'components/httpService';
+import { BalanceChange, reasonSchema, RecentChanges } from 'pages/components/BalanceCorrection';
+import BankField from 'pages/payments/BankField';
+import { named } from 'pages/payments/PaymentForm';
+import { METHODS } from 'pages/payments/rules';
+import { refreshAll, useGet } from 'ui/data';
+import { CheckField, DateField, NumberField, SelectField, TextField } from 'ui/fields';
+import { id as numberOf, num, usage } from 'ui/format';
+import { m, t } from 'ui/i18n';
+import { Failed, Loading, Note, notify, Sums } from 'ui/kit';
+import { FormPanel, Panel } from 'ui/Panel';
+import { uuidGenerator } from 'utils';
 
-/** One window per action: loads what it needs, posts to `orders/<id>/<action>`. */
-const useOrderAction = (ref, action, onDone, load) => {
-  const modalRef = useRef();
-  const requestRef = useRef(0);
-  const [order, setOrder] = useState(null);
-  const [data, setData] = useState(null);
-
-  useImperativeHandle(ref, () => ({
-    open(row) {
-      const request = ++requestRef.current;
-      setOrder(row);
-      setData(null);
-      modalRef.current.open();
-      load(row)
-        .then((loaded) => request === requestRef.current && setData(loaded))
-        .catch((err) => {
-          if (request !== requestRef.current) return;
-          Http.error(err);
-          modalRef.current.close();
-        });
-    }
-  }));
-
-  const submit = (payload) =>
-    HttpService()
-      .post(`${api.orders}/${order.id}/${action}`, payload)
-      .then((res) => {
-        Http.success(res);
-        modalRef.current.close();
-        onDone(res.data);
-      })
-      .catch((err) => Http.error(err));
-
-  return { modalRef, order, data, submit };
-};
-
-const getPreview = (action) => (row) =>
+const post = (order, action, body, done) =>
   HttpService()
-    .get(`${api.orders}/${row.id}/${action}-preview`)
-    .then((res) => res.data);
+    .post(`orders/${order.id}/${action}`, body)
+    .then(() => {
+      notify(done);
+      refreshAll();
+    });
 
-const Buttons = ({ onClose, label, color, isSubmitting, disabled }) => (
-  <DialogActions>
-    <Button variant="text" onClick={onClose}>
-      Close
-    </Button>
-    <Button
-      type="submit"
-      color={color}
-      isLoading={isSubmitting}
-      disabled={isSubmitting || disabled}
-    >
-      {label}
-    </Button>
-  </DialogActions>
-);
+/** Shows the form once what it needs has arrived. The first answer stays: the form is built on it. */
+const Preview = ({ url, title, onClose, children }) => {
+  const state = useGet(url);
+  const [first, setFirst] = useState(null);
+  if (!first && state.data) setFirst(state.data);
+  if (first) return children(first);
+  return (
+    <Panel title={title} onClose={onClose}>
+      {state.failed ? <Failed onRetry={state.reload} /> : <Loading />}
+    </Panel>
+  );
+};
 
 const amountField = yup
   .number()
-  .typeError('Enter an amount')
-  .integer('Enter a whole number')
-  .required('Enter an amount');
+  .typeError(m('Enter an amount.'))
+  .integer(m('Enter a whole number.'))
+  .required(m('Enter an amount.'));
 
-export const TakePayment = forwardRef(({ onDone }, ref) => {
-  const { paymentAccounts, isLoading, getPaymentAccounts } = usePaymentAccounts();
-  const { modalRef, order, data, submit } = useOrderAction(ref, 'pay', onDone, (row) => {
-    getPaymentAccounts();
-    return getPreview('pay')(row);
-  });
-  const close = () => modalRef.current.close();
-
+export const TakePayment = ({ order, onClose }) => {
+  const title = t('Take payment');
+  const [openedAt] = useState(() => new Date().toISOString());
   return (
-    <Modal ref={modalRef} popup maxWidth="sm" title={`Take payment for order #${order?.id}`}>
-      {data ? (
-        <Formik
-          initialValues={{
-            amount: data.missing,
-            payment_account_id: null,
-            method: 'MONEY_ORDER',
-            paid_at: new Date(),
-            is_debt: false
-          }}
-          validationSchema={yup.object({
-            amount: amountField.min(0, 'The amount cannot be negative')
-          })}
-          onSubmit={(values) =>
-            submit({ ...values, amount: Number(values.amount), price: data.price })
-          }
-        >
-          {({ values, isSubmitting }) => {
-            const amount = Number(values.amount) || 0;
-            const change = amount - data.price;
-            const leavesDebt = data.price > 0 && data.balance + change < 0;
-            return (
-              <Form>
-                <Stack spacing={2}>
-                  <Alert severity="info">Price of the order: {separateNum(data.price)}</Alert>
-                  <TextField
-                    name="amount"
-                    label="Received from the customer now"
-                    helperText="0 pays from the balance only"
-                    price
-                  />
-                  {amount > 0 && (
-                    <>
-                      <Autocomplete
-                        name="payment_account_id"
-                        label="Payment Account"
-                        options={paymentAccounts}
-                        isLoading={isLoading}
-                        getOptionLabel={formatPaymentAccountLabel}
-                      />
-                      <Select name="method" label="Method" options={GLOBAL.methods} />
-                      <DatePicker name="paid_at" label="Paid Date" />
-                    </>
-                  )}
-                  <BalanceChange balance={data.balance} change={change} />
-                  {leavesDebt && <CheckBox name="is_debt" label="Allow this debt" />}
-                </Stack>
-                <Buttons
-                  onClose={close}
-                  label="Mark as paid"
-                  isSubmitting={isSubmitting}
-                  disabled={leavesDebt && !values.is_debt}
+    <Preview url={`orders/${order.id}/pay-preview`} title={title} onClose={onClose}>
+      {({ price, balance, missing }) => {
+        const leavesDebt = ({ amount }) => price > 0 && balance + (Number(amount) || 0) - price < 0;
+        return (
+          <FormPanel
+            title={title}
+            initial={{
+              amount: missing,
+              payment_account_id: null,
+              method: 'MONEY_ORDER',
+              paid_at: openedAt,
+              is_debt: false
+            }}
+            schema={yup.object({
+              amount: amountField.min(0, m('The amount cannot be negative.'))
+            })}
+            save={(values) =>
+              post(
+                order,
+                'pay',
+                {
+                  ...values,
+                  amount: Number(values.amount),
+                  price,
+                  is_debt: leavesDebt(values) && values.is_debt
+                },
+                t('The order is paid.')
+              )
+            }
+            submit={t('Mark as paid')}
+            canSubmit={(values) => !leavesDebt(values) || values.is_debt}
+            onClose={onClose}
+          >
+            {({ values }) => (
+              <>
+                <Sums rows={[[t('Price of the order'), num(price), true]]} />
+                <NumberField
+                  name="amount"
+                  label={t('Received from the customer now')}
+                  hint={t('0 pays from the balance only')}
                 />
-              </Form>
-            );
-          }}
-        </Formik>
-      ) : (
-        <Loading size={35} />
-      )}
-    </Modal>
+                {values.amount > 0 && (
+                  <>
+                    <BankField
+                      name="payment_account_id"
+                      label={t('Payment account')}
+                      empty={t('None')}
+                    />
+                    <SelectField name="method" label={t('Method')} options={named(METHODS)} />
+                    <DateField time name="paid_at" label={t('Paid date')} />
+                  </>
+                )}
+                <BalanceChange balance={balance} change={(Number(values.amount) || 0) - price} />
+                {leavesDebt(values) && <CheckField name="is_debt" label={t('Allow this debt')} />}
+              </>
+            )}
+          </FormPanel>
+        );
+      }}
+    </Preview>
   );
-});
+};
 
 const refundedService = ({ account_email: email, turns_off: turnsOff }) => {
   if (turnsOff)
-    return `The service ${email} will be turned off, also after a part refund. To give money back and keep it on, use an adjustment on the Transactions page.`;
-  if (email) return `The service ${email} stays as it is: it is off, or a later order runs on it.`;
-  return 'No service of this customer is linked to this order, so none is turned off.';
+    return t(
+      'The service {email} will be turned off, also after a part refund. To give money back and keep it on, use an adjustment on the Transactions page.',
+      { email }
+    );
+  if (email)
+    return t('The service {email} stays as it is: it is off, or a later order runs on it.', {
+      email
+    });
+  return t('No service of this customer is linked to this order, so none is turned off.');
 };
 
-export const RefundOrder = forwardRef(({ onDone }, ref) => {
-  const { modalRef, order, data, submit } = useOrderAction(ref, 'refund', onDone, (row) =>
-    // one id per opened window: a repeated click or retry refunds once
-    getPreview('refund')(row).then((preview) => ({ ...preview, request_id: uuidGenerator() }))
-  );
-  const close = () => modalRef.current.close();
-
+export const RefundOrder = ({ order, onClose }) => {
+  const title = t('Refund order');
+  // one id per opened form: a repeated click or retry refunds once
+  const [requestId] = useState(uuidGenerator);
   return (
-    <Modal ref={modalRef} popup maxWidth="sm" title={`Refund order #${order?.id}`}>
-      {data ? (
-        <Formik
-          initialValues={{ amount: data.change, reason: '' }}
-          validationSchema={yup.object({
+    <Preview url={`orders/${order.id}/refund-preview`} title={title} onClose={onClose}>
+      {(data) => (
+        <FormPanel
+          title={title}
+          initial={{ amount: data.change, reason: '' }}
+          schema={yup.object({
             amount: amountField
-              .moreThan(0, 'The amount must be above zero')
-              .max(data.change, `At most ${separateNum(data.change)} can be refunded`),
-            reason: yup.string().trim().min(3, 'Write a short reason').required('Write a reason')
+              .moreThan(0, m('The amount must be above zero.'))
+              .max(data.change, m('That is more than can be refunded.')),
+            reason: reasonSchema
           })}
-          onSubmit={(values) =>
-            submit({
-              amount: Number(values.amount),
-              reason: values.reason.trim(),
-              request_id: data.request_id
-            })
+          save={({ amount, reason }) =>
+            post(
+              order,
+              'refund',
+              { amount: Number(amount), reason: reason.trim(), request_id: requestId },
+              t('The order is refunded.')
+            )
           }
+          submit={t('Refund this order')}
+          bad
+          onClose={onClose}
         >
-          {({ values, isSubmitting }) => (
-            <Form>
-              <Stack spacing={2}>
-                <TextField
-                  name="amount"
-                  label="Amount to refund"
-                  helperText={`At most ${separateNum(data.change)}`}
-                  price
-                />
-                <BalanceChange balance={data.balance} change={Number(values.amount) || 0} />
-                <Alert severity={data.turns_off ? 'warning' : 'info'}>
-                  {refundedService(data)}
-                  {data.starts_order_id &&
-                    ` The reserved order #${data.starts_order_id} then starts on it.`}
-                </Alert>
-                <RecentChanges rows={data.recent_adjustments} />
-                <TextField
-                  name="reason"
-                  label="Reason (the customer sees it)"
-                  multiline
-                  minRows={2}
-                  inputProps={{ maxLength: 300 }}
-                />
-              </Stack>
-              <Buttons
-                onClose={close}
-                label="Refund this order"
-                color="error"
-                isSubmitting={isSubmitting}
+          {({ values }) => (
+            <>
+              <NumberField
+                name="amount"
+                label={t('Amount to refund')}
+                hint={t('At most {amount}', { amount: num(data.change) })}
+                required
               />
-            </Form>
+              <BalanceChange balance={data.balance} change={Number(values.amount) || 0} />
+              <Note red={data.turns_off}>
+                {refundedService(data)}
+                {data.starts_order_id &&
+                  ` ${t('The reserved order {id} then starts on it.', {
+                    id: numberOf(data.starts_order_id)
+                  })}`}
+              </Note>
+              <RecentChanges rows={data.recent_adjustments} />
+              <TextField
+                area
+                name="reason"
+                label={t('Reason')}
+                hint={t('The customer sees it. 3 to 300 letters')}
+                required
+                maxLength={300}
+              />
+            </>
           )}
-        </Formik>
-      ) : (
-        <Loading size={35} />
+        </FormPanel>
       )}
-    </Modal>
+    </Preview>
   );
+};
+
+export const accountOption = (account) => ({
+  id: account.id,
+  name: [`#${account.id}`, account.email, account.service_title, usage(account)]
+    .filter(Boolean)
+    .join(', ')
 });
 
-export const CompleteOrder = forwardRef(({ onDone }, ref) => {
-  const { user, getUser, setUser, isLoading } = useUsers();
-  const { modalRef, order, data, submit } = useOrderAction(ref, 'complete', onDone, (row) => {
-    setUser(false);
-    getUser(row.user_id);
-    return Promise.resolve({ account_id: row.account_id });
-  });
-  const close = () => modalRef.current.close();
-
+export const CompleteOrder = ({ order, onClose }) => {
+  const title = t('Complete by hand');
   return (
-    <Modal ref={modalRef} popup maxWidth="sm" title={`Complete order #${order?.id} by hand`}>
-      {data ? (
-        <Formik
-          initialValues={{ account_id: data.account_id || null }}
-          validationSchema={yup.object({
-            account_id: yup.number().nullable().required('Choose an account')
-          })}
-          onSubmit={submit}
-        >
-          {({ values, isSubmitting }) => (
-            <Form>
-              <Stack spacing={2}>
-                <Alert severity="warning">
-                  Paid orders are normally delivered automatically. Use this only when you already
-                  gave the service yourself: it does not create or renew anything.
-                </Alert>
-                <Autocomplete
-                  name="account_id"
-                  label="Account given to the customer"
-                  options={user?.accounts || []}
-                  isLoading={isLoading}
-                  getOptionLabel={({ id, email, service_title: title }) =>
-                    `#${id} | ${email}${title ? ` | ${title}` : ''}`
-                  }
-                />
-              </Stack>
-              <Buttons
-                onClose={close}
-                label="Mark as completed"
-                isSubmitting={isSubmitting}
-                disabled={!values.account_id}
-              />
-            </Form>
+    <Preview url={`users/${order.user_id}`} title={title} onClose={onClose}>
+      {(user) => (
+        <FormPanel
+          title={title}
+          note={t(
+            'Paid orders are normally delivered automatically. Use this only when you already gave the service yourself: it does not create or renew anything.'
           )}
-        </Formik>
-      ) : (
-        <Loading size={35} />
+          initial={{ account_id: order.account_id || null }}
+          schema={yup.object({
+            account_id: yup
+              .number()
+              .nullable()
+              .required(m('Choose the account that was given to the customer'))
+          })}
+          save={(values) => post(order, 'complete', values, t('The order is completed.'))}
+          submit={t('Mark as completed')}
+          canSubmit={({ account_id: account }) => Boolean(account)}
+          onClose={onClose}
+        >
+          <SelectField
+            name="account_id"
+            label={t('Account given to the customer')}
+            required
+            empty={t('Choose an account')}
+            options={(user.accounts || []).map(accountOption)}
+          />
+        </FormPanel>
       )}
-    </Modal>
+    </Preview>
   );
-});
+};

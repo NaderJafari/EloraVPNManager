@@ -1,162 +1,151 @@
-import {
-  Alert,
-  Card,
-  Grid,
-  Link,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableRow,
-  Typography
-} from '@mui/material';
-import Button from 'components/button';
 import { useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { formatPaymentAccountLabel } from 'pages/payments/add_edit/discountUtils';
-import { separateNum } from 'utils';
+import { id, num } from 'ui/format';
+import { t } from 'ui/i18n';
+import { Amount, Button, Note, Sums } from 'ui/kit';
 import { today } from 'utils/tehranDays';
-import PeriodView from './PeriodView';
-
-const money = (value) => separateNum(value, ',', '');
-
-const Lines = ({ title, rows }) => (
-  <Card sx={{ mb: 2 }}>
-    <Typography variant="h6" component="h2" sx={{ p: 2, pb: 0 }}>
-      {title}
-    </Typography>
-    <TableContainer>
-      <Table size="small" aria-label={title}>
-        <TableBody>
-          {rows.map(([label, value, kind]) => (
-            <TableRow key={label}>
-              <TableCell
-                component="th"
-                scope="row"
-                sx={{ pl: kind === 'part' ? 5 : 2, fontWeight: kind === 'total' ? 700 : 400 }}
-              >
-                {label}
-              </TableCell>
-              <TableCell
-                align="right"
-                sx={{
-                  fontWeight: kind === 'total' ? 700 : 400,
-                  fontVariantNumeric: 'tabular-nums',
-                  color: value < 0 ? 'error.main' : undefined
-                }}
-              >
-                {money(value)}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
-  </Card>
-);
+import Period from './Period';
+import { downloadCsv } from './periodUtils';
 
 const accountLabel = (row) =>
   row.payment_account_id
     ? `#${row.payment_account_id} ${formatPaymentAccountLabel(row)}`.trim()
-    : 'No bank account';
+    : t('No bank account');
+
+/** The report as `[heading, lines]`, for the page and for the file. */
+export const reportParts = (report) => [
+  [
+    t('In this period'),
+    [
+      ...report.received_by_account.map((row) => [
+        t('Received: {account}', { account: accountLabel(row) }),
+        row.amount
+      ]),
+      [t('Received'), report.received, true],
+      [t('Sales'), report.sales],
+      [t('Refunds of orders'), report.refunds],
+      [t('Bonuses'), report.bonuses],
+      [t('Adjustments'), report.adjustments],
+      [t('Total change'), report.change, true]
+    ]
+  ],
+  [t('Not part of the total'), [[t('Discounts given on orders'), report.discounts]]],
+  [
+    t('All balances together'),
+    [
+      [t('At the start'), report.opening],
+      [t('Total change'), report.change],
+      [t('At the end'), report.closing, true]
+    ]
+  ],
+  [
+    t('At the end of the period'),
+    [
+      [t('Customers have (credit)'), report.customer_credit],
+      [t('Customers owe (debt)'), report.customer_debt],
+      ...(report.without_customer
+        ? [[t('Transactions of deleted customers'), report.without_customer]]
+        : []),
+      [t('Together'), report.closing, true]
+    ]
+  ]
+];
+
+const reportCsv = (report, { start_date: from, end_date: to }) => [
+  [t('From'), from || ''],
+  [t('To, included'), to || ''],
+  ...reportParts(report).flatMap(([heading, lines]) => [
+    [],
+    [heading],
+    ...lines.map(([label, value]) => [label, value])
+  ])
+];
 
 const SHOWN_DIFFERENCES = 5;
 
+const Differences = ({ rows }) => {
+  const [all, setAll] = useState(false);
+  return (
+    <Note red>
+      {t(
+        'Today, the balance of these customers does not match their transactions. The report uses the transactions.'
+      )}
+      {(all ? rows : rows.slice(0, SHOWN_DIFFERENCES)).map((row) => (
+        <p key={row.user_id}>
+          <Link className="link" to={`/users/${row.user_id}/statement`}>
+            {t('Customer {id}', { id: id(row.user_id) })}
+          </Link>
+          :{' '}
+          {t('balance {balance}, transactions {total}', {
+            balance: num(row.balance),
+            total: num(row.transactions)
+          })}
+        </p>
+      ))}
+      {rows.length > SHOWN_DIFFERENCES && (
+        <Button onClick={() => setAll(!all)}>
+          {all ? t('Show fewer') : t('Show all {total}', { total: rows.length })}
+        </Button>
+      )}
+    </Note>
+  );
+};
+
+const Part = ({ part: [heading, lines] }) => (
+  <section>
+    <h2>{heading}</h2>
+    <Sums rows={lines.map(([label, value, total]) => [label, <Amount value={value} />, total])} />
+  </section>
+);
+
 const MoneyReport = () => {
-  const [showAll, setShowAll] = useState(false);
   const [initial] = useState(() => ({
-    start_date: today().subtract(29, 'day'),
-    end_date: today()
+    start_date: today().subtract(29, 'day').format('YYYY-MM-DD'),
+    end_date: today().format('YYYY-MM-DD')
   }));
 
   return (
-    <>
-      <Typography variant="h4" component="h1" gutterBottom>
-        Money Report
-      </Typography>
-      <Typography color="text.secondary" mb={2}>
-        Amounts are in Toman and show how customer balances changed: a payment adds, a sale takes
-        away. Each one counts on the day it was booked.
-      </Typography>
-      <PeriodView url="reports/money" initial={initial}>
-        {(report) => (
-          <>
-            {report.balance_differences.length > 0 && (
-              <Alert severity="warning" sx={{ mb: 2 }}>
-                Today, the balance of these customers does not match their transactions. The report
-                uses the transactions.
-                {(showAll
-                  ? report.balance_differences
-                  : report.balance_differences.slice(0, SHOWN_DIFFERENCES)
-                ).map((row) => (
-                  <Typography key={row.user_id} variant="body2">
-                    <Link component={RouterLink} to={`/users/${row.user_id}/statement`}>
-                      Customer #{row.user_id}
-                    </Link>
-                    : balance {money(row.balance)}, transactions {money(row.transactions)}
-                  </Typography>
-                ))}
-                {report.balance_differences.length > SHOWN_DIFFERENCES && (
-                  <Button
-                    variant="text"
-                    color="inherit"
-                    size="small"
-                    onClick={() => setShowAll(!showAll)}
-                  >
-                    {showAll ? 'Show fewer' : `Show all ${report.balance_differences.length}`}
-                  </Button>
-                )}
-              </Alert>
-            )}
-            <Grid container spacing={2}>
-              <Grid item xs={12} md={7}>
-                <Lines
-                  title="In this period"
-                  rows={[
-                    ['Received', report.received],
-                    ...report.received_by_account.map((row) => [
-                      accountLabel(row),
-                      row.amount,
-                      'part'
-                    ]),
-                    ['Sales', report.sales],
-                    ['Refunds of orders', report.refunds],
-                    ['Bonuses', report.bonuses],
-                    ['Adjustments', report.adjustments],
-                    ['Total change', report.change, 'total']
-                  ]}
-                />
-                <Lines
-                  title="Not part of the total"
-                  rows={[['Discounts given on orders', report.discounts]]}
-                />
-              </Grid>
-              <Grid item xs={12} md={5}>
-                <Lines
-                  title="All balances together"
-                  rows={[
-                    ['At the start', report.opening],
-                    ['Total change', report.change],
-                    ['At the end', report.closing, 'total']
-                  ]}
-                />
-                <Lines
-                  title="At the end of the period"
-                  rows={[
-                    ['Customers have (credit)', report.customer_credit],
-                    ['Customers owe (debt)', report.customer_debt],
-                    ...(report.without_customer
-                      ? [['Transactions of deleted customers', report.without_customer]]
-                      : []),
-                    ['Together', report.closing, 'total']
-                  ]}
-                />
-              </Grid>
-            </Grid>
-          </>
+    <div className="ui">
+      <div className="top">
+        <h1>{t('Money Report')}</h1>
+      </div>
+      <p className="muted">
+        {t(
+          'Amounts are in Toman and show how customer balances changed: a payment adds, a sale takes away. Each one counts on the day it was booked, in Tehran time.'
         )}
-      </PeriodView>
-    </>
+      </p>
+      <Period
+        url="reports/money"
+        initial={initial}
+        actions={(report, period) => (
+          <Button onClick={() => downloadCsv('money-report.csv', reportCsv(report, period))}>
+            {t('Export CSV')}
+          </Button>
+        )}
+      >
+        {(report) => {
+          const [change, outside, together, end] = reportParts(report);
+          return (
+            <>
+              {report.balance_differences.length > 0 && (
+                <Differences rows={report.balance_differences} />
+              )}
+              <div className="half">
+                <div>
+                  <Part part={change} />
+                  <Part part={outside} />
+                </div>
+                <div>
+                  <Part part={together} />
+                  <Part part={end} />
+                </div>
+              </div>
+            </>
+          );
+        }}
+      </Period>
+    </div>
   );
 };
 

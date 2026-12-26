@@ -1,143 +1,25 @@
-import { Add } from '@mui/icons-material';
-import { Box } from '@mui/system';
-import Button from 'components/button';
-import FilterDrawer from 'components/filter_drawer';
-import PageHeader from 'components/page_header';
-import CustomGrid from 'components/grid_data';
-import api from 'components/httpService/api';
-import GLOBAL from 'components/variables';
-import useOrders from 'hooks/useOrders';
-import UserSelect from 'pages/components/select/users';
-import { memo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CancelOrder, canCancelOrder } from '../components/correction';
-import { CompleteOrder, RefundOrder, TakePayment } from './actions';
-import AddEdit from './add_edit';
-import columns from './columns';
-import { canCompleteOrder, canEditOrder, canPayOrder, canRefundOrder } from './rules';
-
-const pageName = 'Orders';
+import { useState } from 'react';
+import { t } from 'ui/i18n';
+import { Button } from 'ui/kit';
+import { List } from 'ui/List';
+import { orderList } from './list';
+import OrderForm from './OrderForm';
 
 const Orders = () => {
-  const createRef = useRef();
-  const gridRef = useRef();
-  const filterRef = useRef();
-  const cancelRef = useRef();
-  const payRef = useRef();
-  const completeRef = useRef();
-  const refundRef = useRef();
-
-  const { orders } = useOrders();
-  let [searchParams] = useSearchParams();
-  const navigate = useNavigate();
-
-  // the customer of the link stays in the filter
-  const initialFilters = { user_id: Number(searchParams.get('userId')) || null };
-
-  const [item, setItem] = useState([]);
-
-  const handleEdit = ({ row }) => {
-    createRef.current.changeStatus();
-    setItem(row);
-  };
-
-  // the answers do not have the paid amount, and the balance changes too
-  const refresh = () => gridRef.current.refresh();
-
+  const [adding, setAdding] = useState(false);
   return (
-    <>
-      <FilterDrawer ref={filterRef} gridRef={gridRef} initialValues={initialFilters}>
-        <UserSelect name="user_id" label="Customer" />
-      </FilterDrawer>
-      <CancelOrder ref={cancelRef} onDone={refresh} />
-      <TakePayment ref={payRef} onDone={refresh} />
-      <CompleteOrder ref={completeRef} onDone={refresh} />
-      <RefundOrder ref={refundRef} onDone={refresh} />
-
-      <AddEdit refrence={createRef} initial={item} onDone={refresh} />
-      <>
-        <Box>
-          <PageHeader title={pageName}>
-            <Button
-              onClick={() => {
-                createRef.current.changeStatus();
-                setItem('');
-              }}
-              icon={<Add />}
-            >
-              New order
-            </Button>
-          </PageHeader>
-        </Box>
-
-        <CustomGrid
-          tabsName="status"
-          tabs={[{ name: 'All', id: null }, ...GLOBAL.statusOrder]}
-          name="orders"
-          url={api.orders}
-          refrence={gridRef}
-          data={orders}
-          columns={columns}
-          propsFilter={{
-            user_id: searchParams.get('userId'),
-            status: searchParams.get('status')
-          }}
-          moreActions={[
-            {
-              onClick: ({ row }) => navigate(`/orders/${row.id}`),
-              icon: 'info',
-              color: 'primary',
-              name: 'Details'
-            },
-            {
-              onClick: ({ row }) => payRef.current.open(row),
-              hidden: ({ row }) => !canPayOrder(row),
-              icon: 'payments',
-              color: 'success',
-              name: 'Take payment'
-            },
-            {
-              onClick: ({ row }) => completeRef.current.open(row),
-              hidden: ({ row }) => !canCompleteOrder(row),
-              icon: 'task_alt',
-              color: 'success',
-              name: 'Complete by hand'
-            },
-            {
-              onClick: ({ row }) => refundRef.current.open(row),
-              hidden: ({ row }) => !canRefundOrder(row),
-              icon: 'undo',
-              color: 'red',
-              name: 'Refund'
-            },
-            {
-              onClick: ({ row }) => cancelRef.current.open(row.id),
-              hidden: ({ row }) => !canCancelOrder(row),
-              icon: 'cancel',
-              color: 'red',
-              name: 'Cancel order'
-            },
-            {
-              onClick: handleEdit,
-              hidden: ({ row }) => !canEditOrder(row),
-              icon: 'edit',
-              color: 'primary',
-              name: 'Edit'
-            }
-          ]}
-          paginateServ={true}
-          showFilter={() => filterRef.current.onChange()}
-          defaultSort={{ value: 'modified', ASC: false }}
-          sortItem={[
-            { id: 'created', name: 'Created' },
-            { id: 'modified', name: 'Modified' },
-            { id: 'total', name: 'Total' },
-            { id: 'status', name: 'Status' }
-          ]}
-        />
-      </>
-    </>
+    <div className="ui">
+      <List
+        list={orderList}
+        actions={
+          <Button kind="pri" onClick={() => setAdding(true)}>
+            {t('New order')}
+          </Button>
+        }
+      />
+      {adding && <OrderForm onClose={() => setAdding(false)} />}
+    </div>
   );
 };
 
-export default memo(Orders);
+export default Orders;

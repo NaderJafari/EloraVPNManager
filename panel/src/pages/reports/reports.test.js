@@ -7,11 +7,6 @@ import Statement, { statementCsv } from './Statement';
 import { periodParams, toCsv } from './periodUtils';
 
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
-jest.mock('components/httpService/Http', () => ({
-  __esModule: true,
-  default: { success: jest.fn(), error: jest.fn() }
-}));
-jest.mock('components/formik/date_picker', () => ({ __esModule: true, default: () => null }));
 
 const statement = {
   user_id: 7,
@@ -85,7 +80,7 @@ test('the exported statement has the opening, every row and the closing', () => 
   const [, opening, row, closing] = statementCsv(statement);
   expect(opening[5]).toBe(100);
   expect(row[0]).toBe('2026-05-01 13:30');
-  expect(row.slice(1)).toEqual(['ADJUSTMENT', '=1+1', '', 150, -50, 'boss']);
+  expect(row.slice(1)).toEqual(['Adjustment', '=1+1', '', 150, -50, 'boss']);
   expect(closing[5]).toBe(-50);
 });
 
@@ -96,20 +91,17 @@ test('the statement shows rows, edges and an old difference', async () => {
   expect(get.mock.calls[0][0]).toBe('users/7/statement');
   expect(screen.getByText('150')).toBeInTheDocument();
   expect(screen.getByText('boss')).toBeInTheDocument();
-  expect(screen.getByRole('alert')).toHaveTextContent('The difference of -5 has no transaction');
+  expect(screen.getByRole('alert')).toHaveTextContent('The difference of −5 has no transaction');
 });
 
 test('the money report shows each line and links a balance that differs', async () => {
   open('/reports', jest.fn().mockResolvedValue({ data: report }));
-  const row = async (name) => (await screen.findByRole('row', { name })).textContent;
-  expect(await row(/^#5 Mellat/)).toContain('900');
-  expect(await row(/^No bank account/)).toContain('100');
-  expect(await row(/^Sales/)).toContain('-700');
-  expect(await row(/^Customers owe/)).toContain('-25');
-  expect(screen.getByRole('link', { name: 'Customer #7' })).toHaveAttribute(
-    'href',
-    '/users/7/statement'
-  );
+  const line = async (name) => (await screen.findByText(name)).closest('p, div, a, tr').textContent;
+  expect(await line('Sales')).toContain('−700');
+  expect(await line(/Mellat/)).toContain('900');
+  expect(await line(/No bank account/)).toContain('100');
+  expect(await line(/owe/i)).toContain('−25');
+  expect(screen.getByRole('link', { name: /#7/ })).toHaveAttribute('href', '/users/7/statement');
 });
 
 test('a failed request is not shown as zeros, and Show tries again', async () => {

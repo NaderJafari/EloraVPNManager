@@ -1,161 +1,164 @@
-import { Download } from '@mui/icons-material';
-import {
-  Alert,
-  Box,
-  Card,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TablePagination,
-  TableRow,
-  Typography
-} from '@mui/material';
-import Button from 'components/button';
 import { useState } from 'react';
-import { enumLabel } from 'components/variables';
-import { useParams } from 'react-router-dom';
-import { separateNum } from 'utils';
+import { Link, useParams } from 'react-router-dom';
+import { typeName } from 'pages/transactions/list';
+import { id as numberOf, num, when } from 'ui/format';
+import { m, t } from 'ui/i18n';
+import { Amount, Button, Facts, Note } from 'ui/kit';
+import { useTitle } from 'ui/title';
 import { showMoment } from 'utils/moments';
-import PeriodView from './PeriodView';
+import Period from './Period';
 import { downloadCsv } from './periodUtils';
 
 const PAGE = 50;
 const ALL_TIME = { start_date: null, end_date: null };
-const HEADERS = ['Date', 'Type', 'Reason', 'Plus', 'Minus', 'Balance', 'By'];
-const money = (value) => separateNum(value, ',', '');
+const HEADERS = [m('Date'), m('Type'), m('Reason'), m('Plus'), m('Minus'), m('Balance'), m('By')];
+const NUMBERS = ['Plus', 'Minus', 'Balance'];
+
 // Excel sorts Gregorian dates, whatever calendar the admin reads.
 const fileTime = (row) =>
   row.created_at ? showMoment(row.created_at, { calendar: 'gregorian' }) : '';
 
 export const statementCsv = ({ opening, rows, closing }) => [
-  HEADERS,
-  ['', '', 'Opening balance', '', '', opening, ''],
+  HEADERS.map((head) => t(head)),
+  ['', '', t('Opening balance'), '', '', opening, ''],
   ...rows.map((row) => [
     fileTime(row),
-    row.type,
+    typeName(row.type),
     row.reason,
     row.amount > 0 ? row.amount : '',
     row.amount < 0 ? -row.amount : '',
     row.balance,
     row.created_by
   ]),
-  ['', '', 'Closing balance', '', '', closing, '']
+  ['', '', t('Closing balance'), '', '', closing, '']
 ];
 
-const Rows = ({ statement }) => {
+const Rows = ({ rows }) => {
   const [page, setPage] = useState(0);
-  const { opening, rows, closing, balance, difference } = statement;
-  const isLastPage = (page + 1) * PAGE >= rows.length;
-
-  const edge = (label, value) => (
-    <TableRow>
-      <TableCell colSpan={5} sx={{ fontWeight: 700 }}>
-        {label}
-      </TableCell>
-      <TableCell align="right" sx={{ fontWeight: 700 }}>
-        {money(value)}
-      </TableCell>
-      <TableCell />
-    </TableRow>
-  );
-
+  const shown = rows.slice(page * PAGE, (page + 1) * PAGE);
+  const cell = (head) => ({
+    'data-label': head === 'Date' ? undefined : t(head),
+    className: NUMBERS.includes(head) ? 'num' : undefined
+  });
+  if (!rows.length) return <p className="muted">{t('No money has moved in this period.')}</p>;
   return (
     <>
-      {difference !== 0 && (
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          The balance of this customer today is {money(balance)}, but all transactions together make{' '}
-          {money(balance - difference)}. The difference of {money(difference)} has no transaction.
-        </Alert>
-      )}
-      <Card>
-        <TableContainer>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                {HEADERS.map((header) => (
-                  <TableCell
-                    key={header}
-                    align={['Plus', 'Minus', 'Balance'].includes(header) ? 'right' : undefined}
-                  >
-                    {header}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {page === 0 && edge('Opening balance', opening)}
-              {rows.slice(page * PAGE, (page + 1) * PAGE).map((row) => (
-                <TableRow key={row.id}>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{showMoment(row.created_at)}</TableCell>
-                  <TableCell>{enumLabel(row.type)}</TableCell>
-                  <TableCell dir="auto" sx={{ minWidth: 200 }}>
-                    {row.reason}
-                  </TableCell>
-                  <TableCell align="right">{row.amount > 0 ? money(row.amount) : ''}</TableCell>
-                  <TableCell align="right">{row.amount < 0 ? money(-row.amount) : ''}</TableCell>
-                  <TableCell
-                    align="right"
-                    sx={{ color: row.balance < 0 ? 'error.main' : undefined }}
-                  >
-                    {money(row.balance)}
-                  </TableCell>
-                  <TableCell>{row.created_by || '—'}</TableCell>
-                </TableRow>
+      <div className="scroll">
+        <table className="table">
+          <thead>
+            <tr>
+              {HEADERS.map((head) => (
+                <th key={head} scope="col" className={NUMBERS.includes(head) ? 'num' : undefined}>
+                  {t(head)}
+                </th>
               ))}
-              {isLastPage && edge('Closing balance', closing)}
-            </TableBody>
-          </Table>
-        </TableContainer>
-        <TablePagination
-          component="div"
-          count={rows.length}
-          page={page}
-          rowsPerPage={PAGE}
-          rowsPerPageOptions={[PAGE]}
-          onPageChange={(_, next) => setPage(next)}
-        />
-      </Card>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr key={row.id}>
+                <td>
+                  <Link className="link" to={`/transactions/${row.id}`}>
+                    {when(row.created_at)}
+                  </Link>
+                </td>
+                <td {...cell('Type')}>{typeName(row.type)}</td>
+                <td {...cell('Reason')}>
+                  <bdi>{row.reason}</bdi>
+                </td>
+                <td {...cell('Plus')}>{row.amount > 0 ? num(row.amount) : ''}</td>
+                <td {...cell('Minus')}>{row.amount < 0 ? num(-row.amount) : ''}</td>
+                <td {...cell('Balance')}>
+                  <Amount value={row.balance} />
+                </td>
+                <td {...cell('By')}>{row.created_by || '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="pager">
+        <span className="muted">
+          {t('{from} to {to} of {total}', {
+            from: num(page * PAGE + 1),
+            to: num(page * PAGE + shown.length),
+            total: num(rows.length)
+          })}
+        </span>
+        <div className="actions always">
+          <Button disabled={!page} onClick={() => setPage(page - 1)}>
+            {t('Previous')}
+          </Button>
+          <Button disabled={(page + 1) * PAGE >= rows.length} onClick={() => setPage(page + 1)}>
+            {t('Next')}
+          </Button>
+        </div>
+      </div>
     </>
   );
 };
 
 const Statement = () => {
   const { id } = useParams();
+  useTitle(t('Statement'));
 
   return (
-    <>
-      <Typography variant="h4" component="h1" gutterBottom>
-        Statement
-      </Typography>
+    <div className="ui">
+      <div className="top">
+        <h1>{t('Statement')}</h1>
+      </div>
       {/* the key starts over for another customer */}
-      <PeriodView key={id} url={`users/${id}/statement`} initial={ALL_TIME}>
+      <Period
+        key={id}
+        url={`users/${id}/statement`}
+        initial={ALL_TIME}
+        actions={(statement) => (
+          <Button
+            onClick={() =>
+              downloadCsv(`statement-${statement.user_id}.csv`, statementCsv(statement))
+            }
+          >
+            {t('Export CSV')}
+          </Button>
+        )}
+      >
         {(statement) => (
           <>
-            <Box display="flex" flexWrap="wrap" alignItems="center" gap={2} mb={2}>
-              <Typography variant="h6" component="h2">
-                <span dir="auto">{statement.name}</span> (#{statement.user_id})
-              </Typography>
-              <Button
-                variant="outlined"
-                icon={<Download />}
-                onClick={() =>
-                  downloadCsv(`statement-${statement.user_id}.csv`, statementCsv(statement))
-                }
-              >
-                Export CSV
-              </Button>
-            </Box>
-            <Rows statement={statement} />
-            <Typography variant="body2" color="text.secondary" mt={1}>
-              Amounts are in Toman. A dash under &quot;By&quot; means the customer, the system, or
-              an admin from before names were stored.
-            </Typography>
+            <p>
+              <Link className="link" to={`/users/${statement.user_id}`}>
+                <bdi>{statement.name}</bdi> {numberOf(statement.user_id)}
+              </Link>
+            </p>
+            {statement.difference !== 0 && (
+              <Note red>
+                {t(
+                  'The balance of this customer today is {balance}, but all transactions together make {total}. The difference of {difference} has no transaction.',
+                  {
+                    balance: num(statement.balance),
+                    total: num(statement.balance - statement.difference),
+                    difference: num(statement.difference)
+                  }
+                )}
+              </Note>
+            )}
+            <div className="narrow">
+              <Facts
+                rows={[
+                  [t('Opening balance'), <Amount key="opening" value={statement.opening} />],
+                  [t('Closing balance'), <Amount key="closing" value={statement.closing} />]
+                ]}
+              />
+            </div>
+            <Rows key={statement.rows[0]?.id} rows={statement.rows} />
+            <p className="muted small">
+              {t(
+                'Amounts are in Toman. A dash under By means the customer, the system, or an admin from before names were stored.'
+              )}
+            </p>
           </>
         )}
-      </PeriodView>
-    </>
+      </Period>
+    </div>
   );
 };
 
