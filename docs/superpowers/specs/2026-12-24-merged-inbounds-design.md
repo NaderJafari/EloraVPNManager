@@ -175,7 +175,7 @@ Each key comes from the account's UUID, so replacing a subscription link replace
 |---|---|---|
 | VLESS, VMess | UUID | `vless://`, `vmess://` |
 | Trojan, Shadowsocks | Password = UUID, as today | `trojan://`, `ss://` |
-| Shadowsocks 2022 | SHA-256 of the UUID text, cut to the key length (16 or 32 bytes), in base64. Not with ChaCha: see "Left to the builder" | `ss://` |
+| Shadowsocks 2022 | SHA-256 of the UUID text, cut to the key length (16 or 32 bytes), in base64. Not with ChaCha: see "Not checked" | `ss://` |
 | Hysteria 1 and 2 | Auth = UUID | `hysteria://`, `hysteria2://` |
 | TUIC | ID and password = UUID. An old account whose ID is not a real UUID is skipped, with a warning on the inbound | `tuic://` |
 | MASQUE | Password = UUID; the user is the account's name on the server | `masque://` |
