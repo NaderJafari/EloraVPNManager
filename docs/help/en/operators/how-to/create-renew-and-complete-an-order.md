@@ -11,19 +11,19 @@ Sell a plan to a customer from the panel: a new service, a renewal or a reserve.
 ## Create a new service
 
 1. Open **Orders** and press **New order**.
-2. Choose the customer in **Select User**. The form shows the balance and earlier orders.
-3. Press **Select Service** and choose the plan.
-4. Leave **Account to renew (empty for a new one)** empty.
+2. Choose the customer in **User**. The form shows the balance and earlier orders.
+3. Choose the plan in **Service**.
+4. Leave **Account to renew** on **New account**.
 5. If you want, enter a **Fixed discount** or a **Discount percent**. The form shows the price to pay.
 6. Leave **Order status** on **Paid**.
 7. If you have just received the money, tick **Record a payment of this price now** and choose the bank account, date and method. If you do not tick it, the price is taken from the balance.
 8. Press **Create order**.
 
-If the balance is too low, the form says how much is missing. **Add to discount** lowers the price to what the balance covers. **Allow this debt** lets the balance go below zero.
+If the balance is too low, the form says how much is missing. **Add it to the discount** lowers the price to what the balance covers. **Allow this debt** lets the balance go below zero.
 
 ## Renew a service or add a reserve
 
-Follow the same steps, but choose the account in **Account to renew (empty for a new one)**.
+Open the page of the account or the customer and press **Renew**, or **Sell a reserve** while the account is on. The order form opens with the customer and the account filled in. Then follow the same steps.
 
 | The account now | What happens |
 |---|---|
@@ -35,7 +35,7 @@ Each account can have one reserve.
 ## Take money for an unpaid order
 
 1. Open **Orders** and find the order in the **Open** or **Pending** tab.
-2. Choose **Take payment** in the ⋮ menu.
+2. Open the order and press **Take payment**.
 3. In **Received from the customer now**, enter what arrived. Enter 0 to pay from the balance only.
 4. Choose the bank account, method and date.
 5. Check the balance after the change, then press **Mark as paid**.
@@ -44,7 +44,7 @@ Each account can have one reserve.
 
 Paid orders are delivered automatically, so you rarely need this. Use it only when you already gave the service yourself.
 
-1. Choose **Complete by hand** in the ⋮ menu of the paid order.
+1. Open the paid order and press **Complete by hand**.
 2. Choose the account you gave in **Account given to the customer**.
 3. Press **Mark as completed**.
 

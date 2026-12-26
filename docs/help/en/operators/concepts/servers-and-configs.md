@@ -1,6 +1,6 @@
 # Servers and configs
 
-Four pages describe your servers: **Zones**, **Hosts**, **Inbounds** and **Inbound Configs**. Each one is inside the one before it.
+Four pages describe your servers: **Zones**, **Hosts**, **Inbounds** and **Inbound Configs**. Each one is inside the one before it. The page of a zone shows all of its hosts, inbounds and configs in one table.
 
 ## The four parts
 

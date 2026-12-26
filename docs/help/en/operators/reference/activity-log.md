@@ -10,11 +10,11 @@ The list shows the newest entries first, 50 at a time. Times are in the time zon
 
 | Column | What it shows |
 |---|---|
-| **Time** | When it happened |
-| **Customer** | The customer it is about, with the name they had at that moment. A Telegram number means that the person is not registered. |
 | **Event** | What happened. **Refused** means that the customer was turned down, for example because the balance was too low. **Failed** means that something went wrong. |
-| **Details** | A short description |
-| **By** | Who did it: **Customer**, the username of an admin, or **System** for automatic work |
+| **When** | When it happened |
+| **Customer** | The customer it is about, with the name they had at that moment. A Telegram number means that the person is not registered. |
+| **Details** | A short description, in English |
+| **Done by** | Who did it: **Customer**, the username of an admin, or **System** for automatic work |
 
 There are three tabs:
 
@@ -27,9 +27,8 @@ There are three tabs:
 ## Actions
 
 - **Search.** Type one or more words. An entry is found when each of your words is the start of a word in its description, its reason, or the name or Telegram username of the customer. Persian and English digits count as the same, and so do the Persian and Arabic forms of a letter. Write an amount with or without commas.
-- **Customer** and **Event.** Choose one of each to see only those entries.
-- **Filters.** Choose who did it, the result, an order, payment or account number, and the first and last day (days of Tehran). Press **Apply filters**. **Clear filters** removes them again.
-- **Open an entry.** Click a row. You see all its fields and, for an edit, the values before and after.
+- **Filters.** Choose an event, a customer, who did it, the result, an order, payment or account number, and the first and last day (days of Tehran). **Clear filters** removes them again.
+- **Open an entry.** Press a row. You see all its fields and, for an edit, the values before and after.
 - **Load older.** Shows the next 50 entries. The button disappears when there are no more.
 - **Choose how long entries are kept.** Open **Settings**, then the **Activity Log** tab. Change the numbers and press **Save**. No restart is needed.
 

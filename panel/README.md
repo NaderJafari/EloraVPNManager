@@ -1,6 +1,6 @@
 # Elora VPN Manager Panel
 
-A panel based on MUI for [Elora VPN Manager](https://github.com/NaderJafari/EloraVPNManager/ 'Elora VPN Manager')
+A React panel, in Persian and English, for [Elora VPN Manager](https://github.com/NaderJafari/EloraVPNManager/ 'Elora VPN Manager')
 
 ## Screen Shots
 

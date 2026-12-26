@@ -38,7 +38,7 @@ Add these to the end of the link, for example `?plain=true`. They are for you, n
 - The link is a key. Whoever has it can use the service. If it is shared, replace it: in the bot with «🔗 تعویض لینک اشتراک», or in the panel in the account. The old link then says the account is not found.
 - Apps read the link again every 12 hours by default. After a change of servers, ask the customer to update the subscription in the app.
 - An account that is off keeps its link, and the link shows the status, but the servers refuse the connection.
-- The link starts with **Subscription Base URL** from **Settings**. If that address is wrong, no customer can connect a new device.
+- The link starts with **Subscription address** from **Settings**. If that address is wrong, no customer can connect a new device.
 - The name in the app is the customer's own name for the service, or else the name of the plan.
 - The support button opens the address `SUBSCRIPTION_SUPPORT_URL` from the `/opt/elora/.env` file, or the customer bot if that is empty.
 

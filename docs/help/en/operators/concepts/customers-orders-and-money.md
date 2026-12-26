@@ -1,6 +1,6 @@
 # Customers, orders and money
 
-Every customer has a balance in the panel, like a wallet. Payments fill it and orders spend it. Understanding this one idea explains most of the Sales pages.
+Every customer has a balance in the panel, like a wallet. Payments fill it and orders spend it. Understanding this one idea explains most of the pages under **Money**.
 
 ## The four records
 

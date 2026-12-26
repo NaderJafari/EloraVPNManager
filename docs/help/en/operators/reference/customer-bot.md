@@ -7,7 +7,7 @@ What your customers see in the bot, so that you can guide them. The buttons are 
 | Button | What the customer gets |
 |---|---|
 | «💎 سرویس‌های من» (my services) | The list of their accounts, with a page for each one |
-| «🎁 دریافت سرویس رایگان» (free service) | One free test, if you set **Test service ID** |
+| «🎁 دریافت سرویس رایگان» (free service) | One free test, if you choose a **Test service** |
 | «🛍 خرید سرویس» (buy a service) | A new service, or a renewal or reserve for one they have |
 | «💰 افزایش موجودی» (add balance) | The top-up: bank account, amount, then the receipt |
 | «👤 پروفایل من» (my profile) | The balance, the number of invited friends, the invite link and the history |
@@ -46,7 +46,7 @@ The service is delivered within about a minute. There is no online payment. Cust
 ## Rules and limits
 
 - A customer is registered when they first press Start. A customer who opens an invite link is counted for the person who invited them only then.
-- A customer with **Force Join Channel** must be a member of your channel before the bot answers.
+- A customer with **Force join channel** must be a member of your channel before the bot answers.
 - A banned customer gets a short note for everything except support.
 - A customer has only one open top-up at a time, and one reserve for each service.
 - The free test can be taken again after 3 days by default. It is delivered like any other order.

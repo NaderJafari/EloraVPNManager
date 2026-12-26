@@ -161,7 +161,8 @@
       "covers": [
         "src/referral/",
         "panel/src/pages/campaigns/invite/",
-        "panel/src/pages/settings/add_edit/InviteFriends.js"
+        "panel/src/pages/settings/InviteFriends.js",
+        "panel/src/pages/settings/inviteLogic.js"
       ]
     },
     {
@@ -214,6 +215,19 @@
       "covers": [
         "src/admins/",
         "panel/src/pages/profile/"
+      ]
+    },
+    {
+      "path": "operators/reference/waiting",
+      "audience": "operators",
+      "type": "reference",
+      "title": {
+        "en": "Waiting and search",
+        "fa": "صف کار و جستجو"
+      },
+      "covers": [
+        "panel/src/pages/waiting/",
+        "panel/src/pages/search/"
       ]
     },
     {
@@ -436,8 +450,7 @@
       "covers": [
         "src/config_setting/",
         "src/config.py",
-        "panel/src/pages/settings/",
-        "panel/src/pages/helps/"
+        "panel/src/pages/settings/"
       ]
     },
     {
@@ -486,7 +499,7 @@
       "type": "reference",
       "title": {
         "en": "Activity Log",
-        "fa": "گزارش فعالیت‌ها"
+        "fa": "گزارش فعالیت"
       },
       "covers": [
         "src/activity/",
@@ -689,10 +702,6 @@
     {
       "path": "panel/src/pages/help/",
       "reason": "shows these files"
-    },
-    {
-      "path": "panel/src/pages/Test.js",
-      "reason": "developer page"
     }
   ],
   "pending": []

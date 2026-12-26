@@ -13,16 +13,16 @@ Elora works with these fields:
 | **Host** | The server the inbound is on |
 | **Type** | The protocol: VLESS, VMESS, Trojan or Shadowsocks. It must match 3x-ui |
 | **Flow** | The flow of VLESS customers. Choose **None** if 3x-ui does not use one |
-| **Enable** | Off means Elora does not manage this inbound and its configs disappear from the subscription |
+| **Enabled** | Off means Elora does not manage this inbound and its configs disappear from the subscription |
 
-The other fields are notes about the inbound. What the customer's app receives comes from the **Inbound Configs** page. These notes are **Port**, **Domain**, **Request Host**, **SNI**, **Address**, **Path**, **Security** and **Develop**. The form still asks for **Port**, **Domain** and **Security**.
+The other fields are notes about the inbound. What the customer's app receives comes from the **Inbound Configs** page. These notes are **Port**, **Domain**, **Request host**, **SNI**, **Address**, **Path**, **Security** and **Develop**. The form still asks for **Port**, **Domain** and **Security**.
 
 ## Actions
 
-**New inbound** at the top of the page adds an inbound. The **Host** list above the table shows the inbounds of one server. The other actions are in the ⋮ menu of each row.
+**New inbound** at the top of the page adds an inbound. **Filters** shows the inbounds of one host. Press a row to open the page of an inbound, with its details and its configs. The other actions are there.
 
 - **Edit** changes the fields.
-- **Delete Clients** removes all Elora customers from this inbound on the server. If the inbound is on, active customers are added again within about a minute.
+- **Delete clients** removes all Elora customers from this inbound on the server. If the inbound is on, active customers are added again within about a minute.
 - **Delete** removes the inbound and its configs from Elora. Customers stay on the server.
 
 ## Rules and limits
@@ -32,7 +32,7 @@ The other fields are notes about the inbound. What the customer's app receives c
 - After you add an inbound, all active accounts of its zone are added to it within about a minute.
 - Elora names its customers on the server with the key, an underscore and the client ID, for example `3_ali`. A client you made by hand in 3x-ui with a name like this is removed. Clients with other names are left alone.
 - A change of **Domain** on an existing inbound is not saved. This does not affect customers.
-- **Delete Clients** closes its window even when the server refuses. Check the result in 3x-ui.
+- If the server refuses **Delete clients**, the window stays open and shows the error.
 
 ## Related pages
 

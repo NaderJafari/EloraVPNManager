@@ -19,7 +19,7 @@ The used traffic starts from zero, the days count from that day, and the account
 
 ## What a reserve does
 
-A customer can renew before the end. Because the account is still on, the order waits as a reserve. When the account turns off, the reserve starts within a minute or two. Unused days and traffic of the old period are not carried over.
+A customer can renew before the end. Because the account is still on, the order waits as a reserve. When the account turns off, the reserve starts within a minute or two. The page of the account shows the reserve while it waits. Unused days and traffic of the old period are not carried over.
 
 A customer with a reserve gets no reminders, because there is nothing to buy.
 

@@ -7,7 +7,8 @@ VPN account manager: FastAPI backend (`src/`) + React admin panel (`panel/`), wi
 - Python **3.13** (image, CI and `.venv`). No `match`, no `X | Y` type unions at runtime.
 - FastAPI **0.125** (last line that supports Pydantic v1), **Pydantic v1** (`.dict()`, `class Config`, `orm_mode` — not `model_dump`/`ConfigDict`).
 - SQLAlchemy 2.0, Alembic, PostgreSQL 17 in Docker (SQLite default in `src/db_config.py`).
-- Panel: React 18, CRA (`react-scripts`), MUI **5**, Formik + Yup, Redux, react-router 6.22. Uses **yarn**.
+- Panel: React 18, CRA (`react-scripts`), Formik + Yup, Redux, react-router 6.22. Uses **yarn**. No component library: the parts are in `panel/src/ui/`, one stylesheet `panel/src/ui/app.css`.
+- The panel is in Persian and English. Write `t('English text')` with a literal string and add the Persian to `panel/src/ui/fa.json` (server messages: `fa-server.json`); `ui/translations.test.js` fails on a missing or left-over text.
 
 ## Commands
 

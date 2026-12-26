@@ -12,12 +12,12 @@ Connect a new server, so that customers of a zone can use it.
 
 ## Steps
 
-1. If you need a new zone, open **Zones**, press **New zone** and set **Max Account** higher than 0.
-2. Open **Hosts** and press **New host**. Fill in the sign-in details, choose the **Zone**, turn **Enable** off and **Master** on, then press **Save**.
-3. Choose **Test** in the ⋮ menu of the new host. Continue only when it says that the connection was successful.
+1. If you need a new zone, open **Zones**, press **New zone** and set **Max accounts** higher than 0.
+2. Open **Hosts** and press **New host**. Fill in the sign-in details, choose the **Zone**, turn **Enabled** off and **Master** on, then press **Create host**.
+3. The page of the new host opens. Press **Test connection**. Continue only when it says that the panel signed in.
 4. Open **Inbounds** and press **New inbound**. Choose the **Host** and write the inbound ID in **Key**.
-5. Open **Inbound Configs** and press **New inbound config**. Choose the inbound, write the address and the connection settings, and turn **Develop** on.
-6. Go back to **Hosts**, edit the host and turn **Enable** on. Within about a minute all active accounts of the zone are added to the server.
+5. Open **Inbound Configs** and press **New config**. Choose the inbound, write the address and the connection settings, and turn **Develop** on.
+6. Go back to the host, press **Edit** and turn **Enabled** on. Within about a minute all active accounts of the zone are added to the server.
 7. Test the config yourself: add `?develop=true` to the end of a subscription link of an account in this zone and open it in your app.
 8. When it works, edit the config and turn **Develop** off.
 9. For a new zone only: open **Services** and add the zone to the plans that should use it.
@@ -29,8 +29,7 @@ Connect a new server, so that customers of a zone can use it.
 
 ## If something goes wrong
 
-- **The test says the login failed.** Check the username and password.
-- **The test cannot reach the server.** Check the domain, the port and **Master**. If the 3x-ui panel has a secret path, put it in **API path**.
+- **The test says there is no connection.** The reason stands under it. Check the domain, the port, **Master**, the username and the password. If the 3x-ui panel has a secret path, put it in **API path**.
 - **No customers appear in 3x-ui.** Check that **Key** is right, that the host and the inbound are on, and that the zone has active accounts.
 - **Customers do not see the new line.** Check that **Develop** is off, and ask them to update the subscription.
 

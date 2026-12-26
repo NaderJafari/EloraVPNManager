@@ -8,7 +8,7 @@ A campaign is one message to many customers. The **Campaigns** page lists your c
 |---|---|
 | **Campaign** | The name you gave it. Customers do not see it |
 | **Created** | When you sent it |
-| **Progress** | Messages sent out of the total. Click the failed number to see those messages |
+| **Sent** | Messages sent out of the total. Press the failed number to see those messages |
 | **Status** | **Sending**, **Completed** or **Canceled** |
 
 The list refreshes by itself every 30 seconds.
@@ -33,18 +33,18 @@ Only customers who are enabled, not banned and have opened the bot are counted.
 |---|---|
 | **Campaign name** | A name for you |
 | **Audience**, **Days** | Who receives it. Days can be 1 to 365 |
-| **Discount offer** | An active or scheduled offer, or **No discount code** |
+| **Discount offer** | An active or scheduled offer, or **None** |
 | **Message** | The text. The editor adds bold text, the place of the name and the code, and more |
-| **Photo URL (optional)** | The address of a photo |
+| **Photo address** | The address of a photo. Leave it empty for none |
 | **Buttons** | Buttons under the message, for example to open the buy menu or a link |
 
 `{first_name}` becomes the name of the customer. `{discount_code}` becomes the code; with an offer it must be in the message.
 
 ## Actions
 
-- **New campaign** opens the form. **Send test to me** sends the message to your own linked Telegram. **Send** opens a window with the number of customers before anything is sent.
-- **Invite friends** sends each customer in the audience you choose their own invite link.
-- In the ⋮ menu, **Duplicate** opens a new campaign with the same content. **Cancel campaign** stops the messages that are not sent yet.
+- **New campaign** opens the form. **Send test to me** sends the message to your own linked Telegram. **Send campaign** opens a window with the number of customers before anything is sent.
+- **Invite campaign** sends each customer in the audience you choose their own invite link.
+- Press a row to open the page of a campaign, with its message and its numbers. **Duplicate** opens a new campaign with the same content. **Cancel campaign** stops the messages that are not sent yet.
 
 ## Rules and limits
 

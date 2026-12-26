@@ -10,7 +10,7 @@ Connect your Telegram account to your admin login. Then the bot sends you alerts
 
 ## Link your account
 
-1. Open your profile with your name at the bottom of the menu, then open the **Telegram** tab.
+1. Open **My profile** in the menu, then the **Telegram** tab.
 2. Press **Link Telegram**, enter your password and press **Create link**.
 3. Press **Open in Telegram**. If Telegram is on another device, copy the link and open it there. The link works once, for 10 minutes.
 4. Press Start in the bot. It answers «✅ این حساب تلگرام به مدیر … وصل شد.» (this Telegram account was linked to the admin).
@@ -20,24 +20,24 @@ Connect your Telegram account to your admin login. Then the bot sends you alerts
 
 An owner can make the link for somebody else.
 
-1. Open **Admins** and choose **Telegram link** in the row's actions.
+1. Open **Admins**, press the admin and choose **Telegram link**.
 2. Enter your password and press **Create link**.
 3. Send the link to that admin in a safe way. It works once, for 10 minutes, and gives that admin's rights in the bot.
 
 ## Unlink
 
-Press **Unlink** in the **Telegram** tab. The alerts stop, and you can no longer approve anything in the bot. To use another Telegram account, unlink the old one, then link the new one.
+Press **Unlink Telegram** in the **Telegram** tab and confirm. The alerts stop, and you can no longer approve anything in the bot. To use another Telegram account, unlink the old one, then link the new one.
 
 ## Check that it worked
 
-- The **Telegram** tab shows **Linked to** and your Telegram name.
+- The **Telegram** tab shows that it is linked, and your Telegram name.
 - The bot tells you, the account linked before and every linked owner about each link and unlink. If you get such a message and do not know why, check **Admins**, and unlink the account there.
 
 ## If something goes wrong
 
 - **The bot says the link is not valid or has expired.** The link was used, is older than 10 minutes, or a newer one was made. Create a new link.
 - **The bot says this account is linked to another admin.** Unlink it from that admin first, or use another Telegram account.
-- **You get no receipts.** Open the payment bot and press Start. Then check **Bot alerts** in [your preferences](my-profile.md).
+- **You get no receipts.** Open the payment bot and press Start. Then check **Bot alerts** in the **Telegram** tab of [your profile](my-profile.md).
 - **The page shows no Link Telegram button.** The bot is not set up. Ask an owner.
 
 ## Related pages

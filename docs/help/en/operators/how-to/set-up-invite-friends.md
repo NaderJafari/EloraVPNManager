@@ -11,13 +11,13 @@ Reward customers who bring their friends, and send each customer their own invit
 ## Steps
 
 1. Open **Settings** and choose the **Invite Friends** tab.
-2. Set the reward levels. Each level has the number of friends already rewarded, the points, and when to pay: **After first purchase** or **On joining**. The first level always starts at 0. **Add level** adds one.
-3. Set **Friend bonus (points)**, the reward of the new friend. 0 means no reward.
-4. Set **Order percent (%)**. The inviter gets this percent of every completed order of the friend, not only the first one. 0 turns it off.
-5. Set **Monthly cap (rewarded invites per inviter)**. 0 means no limit.
-6. Check **Invite message**, **Share text** and **Button label**. Keep `{invite_link}` in the invite message.
+2. Set the reward levels. Each level has the number of friends already rewarded, the points, and when to pay: **After the first purchase** or **On joining**. The first level always starts at 0. **Add level** adds one.
+3. Set **Points for the new friend**, the reward of the new friend. 0 means no reward.
+4. Set **Percent of every order**. The inviter gets this percent of every completed order of the friend, not only the first one. 0 turns it off.
+5. Set **Most rewarded friends in a month**. 0 means no limit.
+6. Check **Invite message**, **Share text** and **Label of the share button**. The page shows what the customer and the friend get. Keep `{invite_link}` in the invite message.
 7. Press **Save**. These settings work at once, without a restart.
-8. To send the links, open **Campaigns** and press **Invite friends**. Choose the audience, press **Send test to me**, and then **Send**.
+8. To send the links, open **Campaigns** and press **Invite campaign**. Choose the audience, press **Send test to me**, and then **Send campaign**.
 
 An example with invented numbers: with 5 points for a level, a point value of 1000 toman and 5 percent of orders, a friend who buys for 200,000 toman brings the inviter 5,000 toman for the invite and 10,000 toman for the order.
 
@@ -28,7 +28,7 @@ Customers find their link in «👤 پروفایل من» in the bot. After a fr
 ## If something goes wrong
 
 - **An inviter got no reward.** Check that the friend was new and opened the bot with the link the first time. A friend counts for one inviter only.
-- **The friend joined, but nothing was paid.** With **After first purchase**, the reward comes after a completed order above 0. With **On joining**, the friend must be in your main channel, if one is set in **Settings**. Without a channel, opening the bot with the link is enough.
+- **The friend joined, but nothing was paid.** With **After the first purchase**, the reward comes after a completed order above 0. With **On joining**, the friend must be in your main channel, if one is set in **Settings**. Without a channel, opening the bot with the link is enough.
 - **The inviter reached the monthly cap.** The reward is not lost. It is paid in a later month.
 
 ## Related pages

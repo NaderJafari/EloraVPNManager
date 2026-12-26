@@ -10,16 +10,16 @@ A discount code lowers the price when a customer pays for a service in the bot. 
 |---|---|
 | **Name** | The name of the offer. The customer sees it when a code is saved |
 | **Kind** | **Shared code**: one code for everyone. **Personal codes**: one code for each customer, made when a campaign or an automatic message sends it |
-| **Code** | Only for a shared code: 4 to 32 English letters, digits, `_` or `-`. **Generate** makes one for you |
-| **Type** | **Percent** (1 to 100) or **Fixed amount** in toman |
-| **Largest discount (Toman)** | Only for a percent: the most a code can take off. Empty means no limit |
+| **Code** | Only for a shared code: 4 to 32 English letters, digits, `_` or `-`. **Generate code** makes one for you |
+| **Discount type** | **Percent** (1 to 100) or **Fixed amount** in Toman |
+| **Largest discount, Toman** | Only for a percent: the most a code can take off. Empty means no limit |
 
 ### When
 
 | Field | Meaning |
 |---|---|
 | **Starts**, **Ends** | The time the offer is valid, in the time zone of your profile. The form shows which one. Both can be empty |
-| **Each code works for (days)** | Only for personal codes: how many days a code works after it is sent. Empty means until the offer ends |
+| **Each code works for, days** | Only for personal codes: how many days a code works after it is sent. Empty means until the offer ends |
 
 ### Which services
 
@@ -34,9 +34,9 @@ A discount code lowers the price when a customer pays for a service in the bot. 
 |---|---|
 | **First purchase only** | Only customers who have not bought before |
 | **Purchases so far** | The least and the most number of earlier purchases |
-| **Order amount** | The price after the service's own discount |
-| **Total spent so far** | The sum of earlier purchases |
-| **Wallet balance** | The balance of the customer |
+| **Order amount, Toman** | The price after the service's own discount |
+| **Total spent so far, Toman** | The sum of earlier purchases |
+| **Wallet balance, Toman** | The balance of the customer |
 | **Days since joining** | How long the customer has been registered |
 | **Required channel** | A public Telegram channel the customer must join, besides your main channel. The bot must be an admin there |
 
@@ -53,8 +53,8 @@ A discount code lowers the price when a customer pays for a service in the bot. 
 |---|---|
 | **Code** | The shared code, or "Personal" |
 | **Uses** | The uses so far, and the limit if there is one |
-| **Sales** | What customers paid in orders with this offer |
-| **Cost** | The discount given |
+| **Sales (Toman)** | What customers paid in orders with this offer |
+| **Cost (Toman)** | The discount given |
 | **Status** | See the next table |
 
 | Status | Meaning |
@@ -67,7 +67,7 @@ A discount code lowers the price when a customer pays for a service in the bot. 
 
 ## Actions
 
-**New discount** at the top of the page makes an offer. The ⋮ menu of each row has:
+**New discount** at the top of the page makes an offer. Press a row to open the page of an offer. It has:
 
 | Action | What happens |
 |---|---|

@@ -9,12 +9,12 @@ An order is one purchase: a new service, a renewal or a reserve. The **Orders** 
 | **User** | The customer |
 | **Account** | The account the order created or renews. Empty until a new account is made |
 | **Service** | The plan that was bought |
-| **Final price (Toman)** | The price after all discounts |
-| **Paid (Toman)** | What was taken from the balance for this order and not given back |
+| **Final price** | The price after all discounts |
+| **Paid** | What was taken from the balance for this order and not given back |
 | **Status** | See the next table |
 | **Created** | When it was made, and under it when it last changed |
 
-The tabs filter by status. The search box finds an order by its ID, customer, account or service. The **Filters** icon limits the list to one customer.
+The tabs filter by status. The search box finds an order by its ID, customer, account or service. **Filters** limits the list to one customer. Amounts are in Toman.
 
 | Status | Meaning | What can follow |
 |---|---|---|
@@ -25,9 +25,8 @@ The tabs filter by status. The search box finds an order by its ID, customer, ac
 
 ## Actions
 
-**New order** at the top of the page creates an order for a customer. The other actions are in the ⋮ menu at the end of each row. An action is shown only when the status allows it.
+**New order** at the top of the page creates an order for a customer. Press a row to open the page of an order, with the price, the payments, the transactions and the history. The other actions are there. An action is shown only when the status allows it.
 
-- **Details** opens a page with the price, the payments, the transactions and the history of the order.
 - **Take payment** records money for an unpaid order and marks it paid.
 - **Complete by hand** marks a paid order as delivered. It does not create or renew anything.
 - **Refund** returns money for a delivered order to the customer's balance, in full or in part. It normally turns the service off, also after a part refund. See the rules below.
@@ -38,16 +37,16 @@ The tabs filter by status. The search box finds an order by its ID, customer, ac
 
 | Field | Meaning |
 |---|---|
-| **Select User** | The customer |
-| **Select Service** | The plan. It fixes the price, the days and the data size |
-| **Account to renew (empty for a new one)** | Choose an account to renew it or to buy a reserve for it |
+| **User** | The customer |
+| **Service** | The plan. It fixes the price, the days and the data size |
+| **Account to renew** | Choose an account to renew it or to buy a reserve for it. **New account** makes a new one |
 | **Fixed discount** | An amount in Toman, on top of the discount of the plan |
 | **Discount percent** | A percentage of what is left after the fixed discount |
 | **Order status** | **Open**, **Pending** or **Paid** |
 | **Record a payment of this price now** | Also records the money you received. More fields appear for the bank account, date, method and status |
 | **Allow this debt** | Shown when the balance is too low. Tick it to let the balance go below zero |
 
-Without a plan you can type the price, days, IP limit and size yourself, but such an order cannot be paid. Choose a plan before you take payment.
+**Custom plan** lets you type the price, days, IP limit and size yourself, but such an order cannot be paid. Choose a plan before you take payment.
 
 ## Rules and limits
 

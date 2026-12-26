@@ -7,28 +7,28 @@ An inbound config is one line in the customer's app: an address and the settings
 | Field | Meaning |
 |---|---|
 | **Remark** | The name the customer sees in the app |
-| **Inbounds** | The inbound this config connects to |
+| **Inbound** | The inbound this config connects to |
 | **Address** | The domain or IP the app connects to. Do not leave it empty |
 | **Port** | The port the app connects to |
-| **Request Host** | The host header, for example for a CDN |
+| **Request host** | The host header, for example for a CDN |
 | **SNI** | The server name used in TLS or REALITY |
 | **Path** | The path, for example of a Websocket |
 | **PBK**, **SID**, **SPX** | The public key, short ID and spider path. Used only with REALITY |
 | **ALPN** | The allowed HTTP versions |
 | **Security** | TLS, REALITY or None |
-| **Finger Print** | The browser the app imitates |
+| **Finger print** | The browser the app imitates |
 | **Network** | The transport, for example Websocket, TCP or gRPC |
 | **Domain** | A note. It is required, but the app does not receive it |
 | **Type** | A note. Links are always VLESS |
-| **Enable** | Off hides the config from the subscription |
+| **Enabled** | Off hides the config from the subscription |
 | **Develop** | On hides the config from customers, so you can test it first |
 
 ## Actions
 
-**New inbound config** at the top of the page adds a config. The **Inbounds** list above the table shows the configs of one inbound. In the ⋮ menu of each row:
+**New config** at the top of the page adds a config. **Filters** shows the configs of one inbound. Press a row to open the page of a config:
 
 - **Edit** changes the fields.
-- **Copy** makes a copy with **Develop** on, so customers do not see it yet.
+- **Copy** makes a copy with **Develop** on and opens it, so customers do not see it yet.
 - **Delete** removes the config from the subscription.
 
 ## Rules and limits
