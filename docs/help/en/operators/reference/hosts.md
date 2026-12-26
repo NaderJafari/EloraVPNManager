@@ -81,7 +81,7 @@ The **Zone** list above the table shows the hosts of one zone.
 - A link takes its address from the first of these that has one: the link itself, x-ui, **Address for customer links**, **Panel address**.
 - Elora does not follow the 3x-ui panel to another address, because the password would go there too. If the panel redirects, for example from `http` to `https`, the message says so. Write the final address and port, and turn **Use HTTPS** on for `https`.
 - Elora needs 3x-ui 3.5.0 or newer.
-- **Test** cannot try addresses that use UDP, such as those of Hysteria, TUIC and MASQUE. It says how many there are.
+- **Test** cannot try addresses that use UDP, such as those of Hysteria, TUIC and MASQUE. It does try MASQUE when its ALPN has `h2` and not `h3`. It says how many there are.
 - The addresses of customers are tried from the Elora server. Customers may see something else.
 
 ## Related pages
