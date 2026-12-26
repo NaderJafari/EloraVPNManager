@@ -41,6 +41,7 @@ def _build_inbound_links(
     develop: bool = False,
     address: Optional[str] = None,
     resolve: bool = False,
+    shadowrocket: bool = False,
 ):
     rows = []
     for link in links:
@@ -55,7 +56,9 @@ def _build_inbound_links(
                 remark = remark + " " + (own_address or "")
 
             name = MHSANAEI.get_account_email_prefix(link.inbound.key, email)
-            rows.append(write_link(link, uuid, link_address, remark, name))
+            rows.append(
+                write_link(link, uuid, link_address, remark, name, shadowrocket)
+            )
         except Exception as error:  # the other links must still reach the customer
             logger.warning(f"Link {link.id} was left out: {type(error).__name__}")
     return rows
@@ -119,6 +122,7 @@ def sub(
             develop=develop,
             address=address,
             resolve=resolve,
+            shadowrocket="shadowrocket" in (user_agent or "").lower(),
         )
     )
 

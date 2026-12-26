@@ -2,6 +2,7 @@
 
 import base64
 import json
+from types import SimpleNamespace
 from unittest.mock import patch
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -128,6 +129,28 @@ class SubscriptionTest(FollowingCase):
         self.assertEqual(json.loads(headers), {"Authorization": SIGN_IN})
         (found,) = self.links(q="quic.example")
         self.assertEqual(found, links["tuic"])
+
+    def test_shadowrocket_gets_shadowsocks_2022_in_base64(self):
+        self.add_each_type()
+        others = [link for link in self.links() if not link.startswith("ss://")]
+        for agent, encoded in (
+            ("Shadowrocket/2100 CFNetwork", True),
+            ("Hiddify", False),
+        ):
+            request = SimpleNamespace(headers={"user-agent": agent})
+            answer = subscription.sub(
+                UUID, request=request, plain=True, info=False, db=self.db
+            )
+            links = answer.body.decode().splitlines()
+            (found,) = [link for link in links if link.startswith("ss://")]
+            user = found[len("ss://") :].split("@")[0]
+            if encoded:
+                self.assertNotIn("=", user)
+                user = base64.urlsafe_b64decode(user + "=" * (-len(user) % 4)).decode()
+            method, server, key = unquote(user).split(":")
+            self.assertEqual((method, server), ("2022-blake3-aes-128-gcm", "made-up"))
+            self.assertEqual(len(base64.b64decode(key)), 16)
+            self.assertEqual([link for link in links if link != found], others)
 
     def test_a_link_that_cannot_be_written_costs_no_other(self):
         self.add_each_type()

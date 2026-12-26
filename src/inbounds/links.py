@@ -57,7 +57,12 @@ def name_of(link: InboundLink) -> Optional[str]:
 
 
 def write_link(
-    link: InboundLink, uuid: str, address: Optional[str], remark: str, email: str
+    link: InboundLink,
+    uuid: str,
+    address: Optional[str],
+    remark: str,
+    email: str,
+    shadowrocket: bool = False,
 ) -> str:
     """Raises NoLink with a text for the admin when a following link cannot work.
     `email` is the customer's name on the server."""
@@ -73,6 +78,7 @@ def write_link(
             email=email,
             flow=flow,
             name=remark,
+            shadowrocket=shadowrocket,
         )
     return xray.generate_vless_config(
         address=address,

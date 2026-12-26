@@ -114,6 +114,7 @@ def write(
     email: str,
     flow: Optional[str],
     name: str,
+    shadowrocket: bool = False,
 ) -> str:
     """Raises NoLink when no working link can be written. `email` is the customer's
     name on the server."""
@@ -166,7 +167,9 @@ def write(
     if kind == "shadowsocks":
         method, password = settings["method"], keys["password"]
         if method.startswith("2022"):
-            user = _user(method, settings["password"], password)
+            parts = (method, settings["password"], password)
+            # that app does not decode the percent signs of the standard form
+            user = _base64(":".join(parts), url=True) if shadowrocket else _user(*parts)
         else:
             user = _base64(f"{method}:{password}", url=True)
         if values.get("headerType") == "http":
