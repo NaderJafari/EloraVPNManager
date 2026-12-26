@@ -409,14 +409,6 @@ class MHSANAEI:
         return str(flow)
 
     @staticmethod
-    def _normalize_protocol(protocol: Optional[Any]) -> Optional[str]:
-        if protocol is None:
-            return None
-        if isinstance(protocol, Enum):
-            return str(protocol.value).lower()
-        return str(protocol).lower()
-
-    @staticmethod
     def _dedupe_emails(emails: List[str]) -> List[str]:
         seen = set()
         result: List[str] = []
@@ -433,15 +425,6 @@ class MHSANAEI:
             skipped = obj.get("skipped")
             if skipped:
                 logger.warning(f"{action} skipped {len(skipped)} item(s)")
-
-    @staticmethod
-    def extract_client_uuid(client: Dict[str, Any]) -> Optional[str]:
-        """Return the primary credential identifier across 3x-ui protocols."""
-        for key in ("id", "uuid", "password", "auth", "secret", "publicKey"):
-            val = client.get(key)
-            if isinstance(val, str) and val:
-                return val
-        return None
 
     @staticmethod
     def get_account_email_prefix(inbound_key: int, email: str) -> str:
@@ -582,40 +565,12 @@ class MHSANAEI:
             logger.warning(f"reset_clients_traffic failed: {type(error).__name__}")
             return False
 
-    def delete_client(
-        self,
-        inbound_id: int,
-        uuid: Optional[str] = None,
-        email: Optional[str] = None,
-    ) -> bool:
+    def delete_client(self, email: str) -> bool:
         try:
-            client_email = email
-
-            if not client_email:
-                if not uuid:
-                    logger.warning("delete_client requires either email or uuid")
-                    return False
-
-                clients = self.get_inbound_clients(inbound_id)
-                if not clients:
-                    logger.warning(f"No clients found in inbound {inbound_id}")
-                    return False
-
-                for client in clients:
-                    if self.extract_client_uuid(client) == uuid:
-                        client_email = client.get("email")
-                        break
-
-                if not client_email:
-                    logger.warning(f"Client not found in inbound {inbound_id}")
-                    return False
-
-            if client_email in _RESERVED_DOT_EMAILS:
-                data = self._request(
-                    "POST", "/clients/del", params={"email": client_email}
-                )
+            if email in _RESERVED_DOT_EMAILS:
+                data = self._request("POST", "/clients/del", params={"email": email})
             else:
-                encoded_email = self._encode_path_segment(client_email)
+                encoded_email = self._encode_path_segment(email)
                 data = self._request("POST", f"/clients/del/{encoded_email}")
 
             if data and data.get("success") is True:
@@ -654,6 +609,7 @@ class MHSANAEI:
         *,
         email: str,
         uuid: str,
+        key: Dict[str, str],
         inbound_id: int,
         data_limit: int = 0,
         expire_time: int = 0,
@@ -662,13 +618,13 @@ class MHSANAEI:
         enable: bool = True,
         tg_id: int = 0,
         sub_id: Optional[str] = None,
-        protocol: Optional[Any] = None,
     ) -> Dict[str, Any]:
+        """`key` as `client_key` gives it."""
         normalized_flow = cls._normalize_flow(flow)
-        proto_str = cls._normalize_protocol(protocol)
 
         client_obj: Dict[str, Any] = {
             "id": uuid,
+            **key,
             "email": email,
             "limitIp": ip_limit,
             "totalGB": data_limit,
@@ -680,8 +636,6 @@ class MHSANAEI:
             client_obj["flow"] = normalized_flow
         if sub_id:
             client_obj["subId"] = sub_id
-        if proto_str in ("trojan", "shadowsocks") and uuid:
-            client_obj["password"] = uuid
 
         return {
             "client": client_obj,
@@ -697,21 +651,21 @@ class MHSANAEI:
         expire_time: int,
         inbound_id: int,
         uuid: str,
+        key: Dict[str, str],
         ip_limit: int = 0,
         flow: str = "",
-        protocol: Optional[Any] = None,
     ) -> str:
         """Build 3x-ui v3 `/clients/add` JSON payload string."""
         entry = cls.build_client_entry(
             email=email,
             uuid=uuid,
+            key=key,
             inbound_id=inbound_id,
             data_limit=data_limit,
             expire_time=expire_time,
             ip_limit=ip_limit,
             flow=flow,
             enable=enable,
-            protocol=protocol,
         )
         return json.dumps(entry)
 
@@ -720,24 +674,24 @@ class MHSANAEI:
         inbound_id: int,
         email: str,
         uuid: str,
+        key: Dict[str, str],
         data_limit: int = 0,
         expire_time: int = 0,
         ip_limit: int = 0,
         flow: Optional[Any] = "",
         enable: bool = True,
-        protocol: Optional[Any] = None,
     ) -> bool:
         try:
             payload = self.build_client_entry(
                 email=email,
                 uuid=uuid,
+                key=key,
                 inbound_id=inbound_id,
                 data_limit=data_limit,
                 expire_time=expire_time,
                 ip_limit=ip_limit,
                 flow=flow,
                 enable=enable,
-                protocol=protocol,
             )
             data = self._request("POST", "/clients/add", json_body=payload)
             if data and data.get("success") is True:
@@ -782,7 +736,7 @@ class MHSANAEI:
         enable: Optional[bool] = None,
         tg_id: Optional[int] = None,
         sub_id: Optional[str] = None,
-        protocol: Optional[Any] = None,
+        key: Optional[Dict[str, str]] = None,
     ) -> bool:
         """Update an existing client using 3x-ui v3 partial-update semantics.
 
@@ -796,10 +750,7 @@ class MHSANAEI:
             payload: Dict[str, Any] = {"email": email}
 
             if uuid:
-                payload["id"] = uuid
-                proto_str = self._normalize_protocol(protocol)
-                if proto_str in ("trojan", "shadowsocks"):
-                    payload["password"] = uuid
+                payload.update({"id": uuid, **(key or {})})
 
             normalized_flow = self._normalize_flow(flow)
             if normalized_flow is not None:

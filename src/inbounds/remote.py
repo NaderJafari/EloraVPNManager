@@ -337,15 +337,24 @@ def _packet_size(value: str) -> str:
 
 
 def _tuic(settings, stream, option):
-    server = (
-        _dict(option.get("tuicServer")) or _dict(settings.get("server")) or settings
-    )
+    # As x-ui works them out, field by field. Its options hold the same values, but not
+    # every read asks for them: with two sources the saved copy would change each time.
+    server = _dict(settings.get("server"))
+
+    def text(name: str) -> str:
+        return _text(server.get(name)) or _text(settings.get(name))
+
+    control = text("congestion_control").strip().lower() or "bbr"
     return _filled(
         {
-            "congestion_control": _text(server.get("congestion_control")) or "bbr",
-            "udp_relay_mode": _text(server.get("udp_relay_mode")),
-            "sni": _text(server.get("sni")),
-            "alpn": _texts(server.get("alpn")),
+            "congestion_control": (
+                control if control in ("bbr", "cubic") else "new_reno"
+            ),
+            "udp_relay_mode": text("udp_relay_mode") or "native",
+            "sni": text("sni"),
+            "alpn": _texts(server.get("alpn"))
+            or _texts(settings.get("alpn"))
+            or ["h3", "spdy/3.1"],
         }
     )
 
