@@ -129,6 +129,16 @@ PaymentSortingOptions = Enum(
     },
 )
 
+PaymentAccountSortingOptions = Enum(
+    "PaymentAccountSortingOptions",
+    {
+        "created": PaymentAccount.created_at.asc(),
+        "-created": PaymentAccount.created_at.desc(),
+        "modified": PaymentAccount.modified_at.asc(),
+        "-modified": PaymentAccount.modified_at.desc(),
+    },
+)
+
 
 def _refresh_committed(db: Session, *rows):
     """Reload after a commit. The money has moved, so a failure here is only logged."""
@@ -2105,6 +2115,7 @@ def get_payment_accounts(
     user_id: int = 0,
     enable: Optional[bool] = None,
     q: Optional[str] = None,
+    sort: Optional[PaymentAccountSortingOptions] = None,
 ) -> Tuple[List[PaymentAccount], int]:
     query = db.query(PaymentAccount)
 
@@ -2125,6 +2136,9 @@ def get_payment_accounts(
         )
 
     total = query.count()
+
+    if sort:
+        query = query.order_by(sort.value, PaymentAccount.id)
 
     if offset:
         query = query.offset(offset)

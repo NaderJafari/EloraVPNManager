@@ -78,6 +78,7 @@ class Admin(BaseModel):
 
 
 START_PAGES = (
+    "waiting",
     "dashboard",
     "users",
     "accounts",

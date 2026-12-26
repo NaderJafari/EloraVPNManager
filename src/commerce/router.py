@@ -969,9 +969,13 @@ def modify_payment_account(
             details={"payment_account_id": account_id, **changes},
             ip=ip,
         )
-    return commerce_service.update_payment_account(
-        db=db, db_account=db_account, modify=account
-    )
+    try:
+        return commerce_service.update_payment_account(
+            db=db, db_account=db_account, modify=account
+        )
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Payment account already exists")
 
 
 @payment_account_router.get(
@@ -1034,11 +1038,24 @@ def get_payment_accounts(
     user_id: int = 0,
     enable: bool = None,
     q: str = None,
+    sort: str = None,
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.get_current),
 ):
+    try:
+        order = sort and commerce_service.PaymentAccountSortingOptions[sort]
+    except KeyError:
+        raise HTTPException(
+            status_code=400, detail=f'"{sort}" is not a valid sort option'
+        )
     accounts, count = commerce_service.get_payment_accounts(
-        db=db, offset=offset, limit=limit, user_id=user_id, enable=enable, q=q
+        db=db,
+        offset=offset,
+        limit=limit,
+        user_id=user_id,
+        enable=enable,
+        q=q,
+        sort=order,
     )
 
     return {"payment_accounts": accounts, "total": count}

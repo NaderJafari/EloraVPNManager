@@ -239,7 +239,9 @@ def update_notification(
     db_notification.message = modify.message
     db_notification.approve = modify.approve
     db_notification.engine = modify.engine
-    db_notification.status = modify.status
+    # an edit that does not name a status keeps it: the message may have just been sent
+    if "status" in modify.__fields_set__:
+        db_notification.status = modify.status
     db_notification.type = modify.type
 
     db_notification.keyboard = (

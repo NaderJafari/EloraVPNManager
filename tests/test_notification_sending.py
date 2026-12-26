@@ -10,7 +10,9 @@ from src.campaign.models import Campaign
 from src.campaign.schemas import CampaignSegment
 from src.jobs import notification_jobs
 from src.notification.models import Notification
+from src.notification import service as notification_service
 from src.notification.schemas import (
+    NotificationModify,
     NotificationStatus,
     NotificationType,
 )
@@ -225,6 +227,47 @@ class TestNotificationSending(unittest.TestCase):
             notification_jobs.process_pending_notifications()
 
         self.assertEqual(order, ["rollback", "update_status"])
+
+
+class TestEditKeepsTheStatus(unittest.TestCase):
+    """The job may send a message while an admin has it open in a form."""
+
+    def setUp(self):
+        self.db = sessionmaker(bind=make_engine(), expire_on_commit=False)()
+        self.addCleanup(self.db.close)
+        user = User(username="ali", telegram_chat_id=100, enable=True, banned=False)
+        self.db.add(user)
+        self.db.flush()
+        self.saved = Notification(
+            user_id=user.id,
+            message="Hi",
+            level=0,
+            approve=True,
+            status=NotificationStatus.sent,
+            type=NotificationType.general,
+        )
+        self.db.add(self.saved)
+        self.db.commit()
+
+    def edit(self, **fields):
+        modify = NotificationModify(
+            id=self.saved.id,
+            user_id=self.saved.user_id,
+            level=0,
+            message="Hello",
+            type=NotificationType.general,
+            **fields,
+        )
+        with patch.object(notification_service, "_record_notification"):
+            return notification_service.update_notification(self.db, self.saved, modify)
+
+    def test_without_a_status_it_is_not_sent_again(self):
+        self.assertEqual(self.edit().status, NotificationStatus.sent)
+        self.assertEqual(self.saved.message, "Hello")
+
+    def test_an_admin_can_send_it_again(self):
+        edited = self.edit(status=NotificationStatus.pending)
+        self.assertEqual(edited.status, NotificationStatus.pending)
 
 
 if __name__ == "__main__":

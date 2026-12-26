@@ -93,7 +93,11 @@ def modify_user(
     if not db_user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    db_user = service.update_user(db=db, db_user=db_user, modify=user)
+    try:
+        db_user = service.update_user(db=db, db_user=db_user, modify=user)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="User already exists")
     service.attach_user_stats(db, [db_user])
     return db_user
 

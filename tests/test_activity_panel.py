@@ -556,6 +556,13 @@ class ServersTest(PanelCase):
             {"host_zone_id": zone_id, "changed": {"max_account": [5, 9]}},
         )
 
+    def test_zone_with_accounts_is_not_deleted(self):
+        self.db.add(Account(id=1, user_id=1, host_zone_id=1, uuid=UUID, email="a"))
+        self.db.commit()
+        self.router = host_zone_router
+        self.call("DELETE", "/host-zones/1", status=409)
+        self.assertEqual(self.db.query(HostZone).count(), 1)
+
     def add_host(self):
         self.db.add(Host(id=1, **self.HOST))
         self.db.commit()
