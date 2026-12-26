@@ -12,7 +12,7 @@ import re
 from typing import Any, Dict, List, NamedTuple, Optional
 from urllib.parse import quote, quote_plus
 
-from src.inbounds.keys import client_key
+from src.inbounds.keys import SHADOWSOCKS_2022_BYTES, client_key
 
 # control characters, and halves of a pair, which cannot be written as UTF-8
 UNSAFE_TEXT = re.compile("[\x00-\x1f\x7f\ud800-\udfff]")
@@ -281,8 +281,11 @@ def _check(
             raise NoLink("Shadowsocks has no links with REALITY.")
         if not settings.get("method"):
             raise NoLink("The Shadowsocks method is missing.")
-        if settings["method"].startswith("2022") and not settings.get("password"):
-            raise NoLink("The Shadowsocks server password is missing.")
+        if settings["method"].startswith("2022"):
+            if settings["method"] not in SHADOWSOCKS_2022_BYTES:
+                raise NoLink("Elora does not support this Shadowsocks method.")
+            if not settings.get("password"):
+                raise NoLink("The Shadowsocks server password is missing.")
 
 
 def _transport(network: str, transport: Dict[str, Any]) -> Dict[str, Any]:

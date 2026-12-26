@@ -683,7 +683,10 @@ class RefusedTest(unittest.TestCase):
         nobody = "This customer cannot use this type."
         self.assertEqual(self.refused(masque(), email="7_a:b"), nobody)
         self.assertEqual(self.refused(tuic(), uuid="old-key"), nobody)
-        self.assertEqual(self.refused(ss_2022(CHACHA)), nobody)
+        self.assertEqual(
+            self.refused(ss_2022(CHACHA)),
+            "Elora does not support this Shadowsocks method.",
+        )
 
     def test_an_odd_email_costs_only_the_link_that_holds_it(self):
         for email in ("7_a:b", "7_a\nb", "7_\ud800"):

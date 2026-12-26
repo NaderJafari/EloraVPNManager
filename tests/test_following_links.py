@@ -129,6 +129,11 @@ class SubscriptionTest(FollowingCase):
         self.assertEqual(json.loads(headers), {"Authorization": SIGN_IN})
         (found,) = self.links(q="quic.example")
         self.assertEqual(found, links["tuic"])
+        # its own security never counts there, so the SNI is still in the link
+        self.db.query(InboundLink).update({"security": "reality"})
+        self.db.commit()
+        (found,) = self.links(q="quic.example")
+        self.assertEqual(found, links["tuic"])
 
     def test_shadowrocket_gets_shadowsocks_2022_in_base64(self):
         self.add_each_type()

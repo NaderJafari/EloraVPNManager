@@ -1122,15 +1122,17 @@ def db_host(*links, enable=True, inbound_enable=True):
 
 class CustomerAddressesTest(unittest.TestCase):
     def test_types_on_udp_are_not_tried_over_tcp(self):
-        for protocol, udp in (
-            ("hysteria", True),
-            ("tuic", True),
-            ("masque", True),
-            ("mtproto", False),
+        for protocol, alpns, udp in (
+            ("hysteria", None, True),
+            ("tuic", None, True),
+            ("masque", None, True),
+            ("masque", "h3,h2", True),
+            ("masque", "h2", False),
+            ("mtproto", None, False),
         ):
-            with self.subTest(protocol):
+            with self.subTest(protocol, alpns=alpns):
                 # its own network never counts there
-                host = db_host(link(pinned=False, network="ws"))
+                host = db_host(link(pinned=False, network="ws", alpns=alpns))
                 host.link_address = None
                 host.inbounds[0].settings = {
                     "protocol": protocol,

@@ -180,7 +180,12 @@ def link_search(q: str):
                 blank(
                     InboundLink.sni,
                     and_(
-                        as_in_x_ui(InboundLink.security, "security"),
+                        or_(
+                            as_in_x_ui(InboundLink.security, "security"),
+                            Inbound.settings["protocol"]
+                            .as_string()
+                            .in_(writer.OWN_FORMATS),
+                        ),
                         or_(
                             in_x_ui("tls", "sni"),
                             in_x_ui("reality", "sni"),
