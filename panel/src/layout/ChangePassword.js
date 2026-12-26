@@ -1,9 +1,10 @@
 import { useDispatch } from 'react-redux';
-import { Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import Button from 'components/button';
-import PasswordForm from 'components/password_form';
+import PasswordForm from 'pages/profile/PasswordForm';
 import { loadMe } from 'store/action/me';
+import Gate from 'ui/Gate';
+import { clearSession, t } from 'ui/i18n';
+import { Button } from 'ui/kit';
 
 /** All an admin with a temporary password can see. */
 const ChangePassword = () => {
@@ -11,27 +12,17 @@ const ChangePassword = () => {
   const navigate = useNavigate();
 
   const logout = () => {
-    localStorage.clear();
+    clearSession();
     navigate('/login');
   };
 
   return (
-    <main className="login">
-      <div className="login__panel">
-        <div className="login__card">
-          <Typography variant="h1" component="h1" className="login__title">
-            Choose your own password
-          </Typography>
-          <Typography className="login__hint">
-            The password you signed in with is temporary. Change it to open the panel.
-          </Typography>
-          <PasswordForm onDone={() => dispatch(loadMe())} />
-          <Button variant="text" onClick={logout} sx={{ mt: 2 }}>
-            Logout
-          </Button>
-        </div>
-      </div>
-    </main>
+    <Gate>
+      <h1>{t('Choose a new password')}</h1>
+      <p>{t('The password you signed in with is temporary. Change it to open the panel.')}</p>
+      <PasswordForm onDone={() => dispatch(loadMe())} />
+      <Button onClick={logout}>{t('Log out')}</Button>
+    </Gate>
   );
 };
 

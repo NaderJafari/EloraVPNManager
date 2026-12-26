@@ -5,9 +5,11 @@ import ReduxThunk from 'redux-thunk';
 import reducers from './store/reducers';
 import { memo } from 'react';
 
+const store = createStore(reducers, {}, applyMiddleware(ReduxThunk));
+
 function App() {
   return (
-    <Provider store={createStore(reducers, {}, applyMiddleware(ReduxThunk))}>
+    <Provider store={store}>
       <Routes />
     </Provider>
   );

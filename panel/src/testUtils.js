@@ -20,7 +20,7 @@ export const ADMIN = {
   payment_bot_url: null,
   time_zone: 'Asia/Tehran',
   date_format: 'jalali',
-  language: 'fa',
+  language: 'en',
   start_page: 'dashboard',
   rows_per_page: 10,
   alert_receipts: true,

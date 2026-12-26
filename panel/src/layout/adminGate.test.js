@@ -86,7 +86,7 @@ test('a repeated password that differs is not sent', async () => {
   get.mockResolvedValue({ data: { ...ADMIN, must_change_password: true } });
   show();
   await fill('something else');
-  expect(await screen.findByText('The two passwords are not the same')).toBeInTheDocument();
+  expect(await screen.findByText('The two passwords are not the same.')).toBeInTheDocument();
   expect(post).not.toHaveBeenCalled();
 }, 20000);
 
