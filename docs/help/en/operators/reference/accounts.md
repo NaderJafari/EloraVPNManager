@@ -46,7 +46,7 @@ Above the list are the numbers of active, disabled and all accounts. Test accoun
 - When you turn a host or an inbound off, its accounts are turned off there only. They stay **Active** here and work on the other hosts and inbounds of the zone. See [Hosts](hosts.md).
 - A new **IP Limit** on an existing account is saved in the panel, but it does not reach the servers until the link is replaced or the zone changes.
 - When you change the zone, the link stays the same, but the customer must update the subscription in their app.
-- Changing the UUID stops the current link. Send the customer the new one.
+- Changing the UUID stops the current link and changes all keys of the customer on the servers. Send the customer the new one.
 - An account with a paid reserve cannot be deleted. Cancel the reserve order first.
 - Adding days or traffic to all active accounts at once has no button in the panel. Developers can do it with the API: `PUT /api/accounts/bulk_extend`.
 

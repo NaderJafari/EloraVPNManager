@@ -205,6 +205,34 @@ test('a new host is saved with its ticked inbounds in one request', async () => 
   expect(form.refrence.current.close).toHaveBeenCalledTimes(1);
 });
 
+test('the names of the newer types, and what opens an MTProto link', async () => {
+  const TELEGRAM = 'Opens in Telegram, not in VPN apps.';
+  const plain = { flow: null, can_flow: false };
+  const types = ['hysteria', 'tuic', 'masque', 'mtproto'];
+  openForm(row, {
+    inbounds: [saved(1009, 9, 'Chat', { protocol: 'mtproto' })],
+    check: [
+      listed(
+        ...types.map((protocol, idx) => found(idx + 1, '', { ...plain, protocol })),
+        found(5, 'Hidden', { ...plain, protocol: 'mtproto', internal_only: true })
+      )
+    ]
+  });
+  expect(await screen.findByText(TELEGRAM)).toBeInTheDocument();
+  await connect();
+
+  for (const name of ['Hysteria 8001', 'TUIC 8002', 'MASQUE 8003', 'MTProto 8004'])
+    expect(tick(name)).toBeEnabled();
+  const noteIn = (name) => within(tick(name).closest('tr')).queryByText(TELEGRAM);
+  expect(noteIn('MTProto 8004')).toBeInTheDocument();
+  expect(noteIn('Chat (MTProto 8009)')).toBeInTheDocument();
+  expect(noteIn('TUIC 8002')).not.toBeInTheDocument();
+  // beside the other notes, not in their place
+  expect(noteIn('Hidden (MTProto 8005)')).toBeInTheDocument();
+  expect(screen.getByText(/^Only on the server itself/)).toBeInTheDocument();
+  expect(screen.getByText('Missing in x-ui, or cannot be read')).toBeInTheDocument();
+});
+
 test('select all covers only what can be ticked', async () => {
   openForm(row, {
     inbounds: [FAST],

@@ -53,7 +53,12 @@ describe('x-ui state', () => {
         note: 'Entered as trojan, x-ui says vless.'
       }
     ],
-    ['ok', { type: 'vless' }, { text: 'OK', color: 'success', note: '' }]
+    ['ok', { type: 'vless' }, { text: 'OK', color: 'success', note: '' }],
+    [
+      'ok, with a type that is saved as vless',
+      { type: 'vless', protocol: 'hysteria' },
+      { text: 'OK', color: 'success', note: '' }
+    ]
   ])('%s', (_, change, expected) => {
     expect(inboundState({ ...inbound, ...change })).toEqual(expected);
   });

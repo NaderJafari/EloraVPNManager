@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Http from 'components/httpService/Http';
 import Notification from 'components/toast';
-import { following, inbound, link, second } from '../testing/data';
+import { following, inbound, link, linkDefaults, second } from '../testing/data';
 import { click, openLinks, openPage, reachable } from '../testing/page';
 
 jest.mock('axios', () => ({}));
@@ -55,6 +55,18 @@ test('the links of an inbound, and their problems in words', async () => {
   expect(broken.getByText('No address:443 · ws · tls')).toBeInTheDocument();
   expect(broken.getByText('Reason')).toBeInTheDocument();
   expect(broken.queryByRole('button', { name: /^Copy sample/ })).not.toBeInTheDocument();
+});
+
+test('a type with its own link format ignores the network and security of a link', async () => {
+  const defaults = { ...linkDefaults, network: 'tuic', security: 'tls' };
+  const old = { ...following, network: 'ws', security: 'none' };
+  // x-ui has no security field for it
+  const row = { ...inbound, protocol: 'tuic', network: null, security: 'none' };
+  await openPage([{ ...row, link_defaults: defaults, links: [old] }]);
+  expect(screen.getByText('tuic')).toBeInTheDocument();
+  expect(screen.queryByText('none')).not.toBeInTheDocument();
+  const dialog = await openLinks();
+  expect(within(dialog).getByText('x-ui.example.com:8443 · tuic · tls')).toBeInTheDocument();
 });
 
 test('a link that follows x-ui shows what customers get now', async () => {

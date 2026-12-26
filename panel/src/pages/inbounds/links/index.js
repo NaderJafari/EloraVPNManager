@@ -10,6 +10,7 @@ import Modal from 'components/modal_v2';
 import Notification from 'components/toast';
 import Tooltip from 'components/tooltip';
 import { Alert, Danger } from 'pages/components/alert';
+import OWN_FORMATS from '../ownFormats';
 import { linkState } from '../state';
 import AddEdit from './AddEdit';
 import FollowForm from './FollowForm';
@@ -34,6 +35,8 @@ const LinkItem = ({ link, inbound, onEdit, onCopy, onDelete, onSwitch }) => {
   const name = linkName(link, inbound);
   const defaults = link.pinned ? null : inbound.link_defaults;
   const value = (field) => link[field] || defaults?.[field];
+  // there the link's own network and security do not count
+  const fixed = OWN_FORMATS[defaults?.network] && defaults;
   return (
     <ListItem disableGutters divider sx={{ display: 'block', py: 2, overflowWrap: 'anywhere' }}>
       <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
@@ -46,8 +49,8 @@ const LinkItem = ({ link, inbound, onEdit, onCopy, onDelete, onSwitch }) => {
       <Typography variant="body2" color="text.secondary">
         {[
           `${value('address') || 'No address'}:${value('port') ?? ''}`,
-          value('network'),
-          value('security')
+          fixed ? fixed.network : value('network'),
+          fixed ? fixed.security : value('security')
         ]
           .filter(Boolean)
           .join(' · ')}

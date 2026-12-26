@@ -124,6 +124,55 @@ test('before the first reading every field is shown', async () => {
   expect(field('sni')).toBeInTheDocument();
 });
 
+// what `link_defaults` holds for a type with its own link format
+const ownFormat = (network) => ({
+  ...linkDefaults,
+  network,
+  security: network === 'mtproto' ? 'none' : 'tls',
+  path: null,
+  uses_path: network === 'masque'
+});
+const CHANGING = ['security', 'network', 'sni', 'finger_print', 'alpns', 'host', 'path'];
+// the list of ALPNs has only a label
+const shownFields = () =>
+  [...CHANGING, 'pbk', 'sid', 'spx'].filter(
+    (name) => field(name) || document.querySelector(`label#${name}`)
+  );
+
+test.each([
+  ['hysteria', ['sni', 'finger_print', 'alpns']],
+  ['tuic', ['sni', 'alpns']],
+  ['masque', ['sni', 'finger_print', 'alpns', 'path']],
+  ['mtproto', []]
+])('%s: only the fields that count for its links', async (network, fields) => {
+  // x-ui's own texts say something else; the old values are those of a VLESS link
+  const row = { ...inbound, protocol: network, link_defaults: ownFormat(network) };
+  const old = { security: 'none', network: 'ws', host: 'old', pbk: 'key', sid: 'id', spx: '/' };
+  const { put } = await openForm(row, old);
+  expect(shownFields()).toEqual(fields);
+  for (const name of ['remark', 'address', 'port', 'domain']) expect(field(name)).toBeEnabled();
+  if (fields.length) {
+    expect(field('sni')).toHaveAttribute('placeholder', 'From x-ui: x-ui-sni.example.com');
+    expect(screen.getByText('From x-ui: h2, http/1.1')).toBeInTheDocument();
+  }
+  expect(screen.queryAllByText("The customer's link has no name.")).toHaveLength(
+    network === 'mtproto' ? 1 : 0
+  );
+  await click('Save');
+  await waitFor(() => expect(put).toHaveBeenCalled());
+  expect(put.mock.calls[0][1]).toMatchObject(old);
+});
+
+test('the fields follow the inbound that is chosen', async () => {
+  await openPage([inbound, { ...second, link_defaults: ownFormat('tuic') }]);
+  const dialog = await openLinks();
+  await click('New link', within(dialog));
+  await waitFor(() => expect(field('inbound_id')).toHaveValue('3'));
+  expect(shownFields()).toEqual(['security', 'sni', 'finger_print', 'alpns', 'host', 'path']);
+  await choose('inbound_id', 'Germany: Second');
+  expect(shownFields()).toEqual(['sni', 'alpns']);
+});
+
 const linkFields = {
   pinned: true,
   id: 11,

@@ -10,7 +10,7 @@ An inbound in Elora stands for one inbound on an x-ui server. Its links are what
 |---|---|
 | **Name** | The name in Elora. Customers see it only when a link has no name of its own. |
 | **Host** | The x-ui server it is on. |
-| **Type** | Protocol, network and security. After the first read they come from x-ui. |
+| **Type** | Protocol, network and security. After the first read they come from x-ui. Hysteria, TUIC, MASQUE and MTProto show only the protocol. |
 | **Port** | The port in x-ui. It is empty until x-ui was read. |
 | **Accounts** | Whether the accounts of this inbound are on. See the next table. |
 | **x-ui state** | What x-ui said last. See the table below that. |
@@ -59,11 +59,34 @@ A link takes its values from x-ui. When you change the port or the security in x
 | **Inbound** | The inbound it belongs to. You can move a link to another one. |
 | **Address**, **Port** | Where the customer's app connects. Fill them in when customers connect through another address, for example a CDN. |
 | **Security**, **SNI**, **Finger Print**, **ALPN** | Security of the connection. The form shows only those that the inbound uses. |
-| **Request Host**, **Path** | Shown only when the network of the inbound uses them. |
+| **Request Host**, **Path** | Shown only when the network of the inbound uses them. MASQUE has only **Path**. |
 | **Network**, **Public key**, **Short ID**, **SpiderX** | Shown only when the link already has its own value. |
 | **Search label** | Never in the link itself. The search uses it. |
 | **Show to customers** | Off: no customer gets the link. |
 | **Develop (test only)** | On: customers do not get the link in their normal subscription. |
+
+Some types have fewer fields. Besides the name, the address, the port, the search label and the two switches, the form shows:
+
+| Type | Fields |
+|---|---|
+| Hysteria | **SNI**, **Finger Print**, **ALPN** |
+| TUIC | **SNI**, **ALPN** |
+| MASQUE | **SNI**, **Finger Print**, **ALPN**, **Path** |
+| MTProto | None. The customer's link has no name either: the name is only for you |
+
+### Types that have links
+
+| Type | What opens the links |
+|---|---|
+| VLESS, VMess, Trojan, Shadowsocks | VPN apps |
+| Shadowsocks 2022 with AES | VPN apps that know it. Shadowrocket reads it only from the subscription: one link that you copy and paste there does not work |
+| Hysteria 1 and 2, TUIC, MASQUE | Only VPN apps that know the type |
+| MTProto | Telegram, not VPN apps |
+
+- Not every app reads every type. Try a new type in the apps that your customers use, with **Develop (test only)** on, before you show it to them.
+- Shadowsocks 2022 with ChaCha is not supported, because it has one key for everybody. Choose an AES method in x-ui.
+- An older 3x-ui may not have all of these types. Update it if a type is missing there.
+- For any other type, for example WireGuard, the link shows the reason, and customers do not get it.
 
 ### A link with fixed values
 
@@ -98,7 +121,8 @@ Links from older versions of Elora have the mark **Fixed values**. They stay exa
 - If a server is gone and an inbound stays **Turning off**, choose **Stop trying** in the ⋮ menu of its host on the **Hosts** page.
 - When you change the **Flow**, here or in the form of the host, Elora also changes it for the accounts that are already on the server. This takes a few minutes and needs 3x-ui 3.5.0 or newer. Connections may drop. Ask customers to update the subscription if they cannot connect.
 - A very large inbound can take too long to delete. Turn it off first, wait until it says **Off**, and then delete it. If that fails too, choose **Remove from Elora only**: its accounts are already off.
-- Elora writes links for VLESS, VMess, Trojan and Shadowsocks, but not for Shadowsocks 2022. For another type the link shows the reason, and customers do not get it.
+- The customer's key on every inbound comes from the UUID of the account, the last part of the subscription link. Replacing the subscription link replaces all keys, on all types. If someone changes the key of a customer in x-ui, Elora puts its own back.
+- A customer's VPN app does not show an MTProto link, and neither does the page that opens in a browser. To send it, open the customer's subscription link in your browser with `?plain=true` at the end, copy the line that starts with `tg://`, and send it to the customer. It holds the key of this customer, so send it to nobody else. Send the new one after the subscription link is replaced.
 - When a link has a problem, only that link is left out. Customers keep the others. The reason is in the list of links.
 - When an inbound listens only on its own server, for example behind a web server, x-ui does not say where customers connect. Its first link starts hidden. Fill in **Address** and **Port**, and then turn **Show to customers** on.
 - When x-ui does not answer, links keep the last values that Elora read.

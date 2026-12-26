@@ -1,5 +1,6 @@
 import { Stack } from '@mui/material';
 import Chip from 'components/chip';
+import OWN_FORMATS from './ownFormats';
 import { accountsState, inboundState, linkState, StateCell } from './state';
 
 const shownLinks = (row) => {
@@ -28,7 +29,10 @@ const columns = [
     minWidth: 210,
     renderCell: ({ row }) => (
       <Stack direction="row" gap={0.5} flexWrap={{ xs: 'wrap', sm: 'nowrap' }}>
-        {[row.protocol, row.network, row.security].filter(Boolean).map((label, idx) => (
+        {(OWN_FORMATS[row.protocol]
+          ? [row.protocol]
+          : [row.protocol, row.network, row.security].filter(Boolean)
+        ).map((label, idx) => (
           <Chip key={idx} size="small" color="secondary" label={label} sx={{ m: 0 }} />
         ))}
       </Stack>
