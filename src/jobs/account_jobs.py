@@ -221,9 +221,9 @@ def update_client_in_all_inbounds(
         _close_xui_cache(xui_cache)
 
 
-def _new_key(xui: XUI, inbound: Inbound, account: Account, client: dict):
+def _new_key(xui: XUI, inbound: Inbound, params: dict, account: Account, client: dict):
     """The key that this client must get, or None when it can keep what it has."""
-    params, name = params_of(inbound), client["email"]
+    name = client["email"]
     if is_derived(params) and name != xui.api.get_account_email_prefix(
         inbound.key, account.email
     ):
@@ -277,6 +277,7 @@ def clean_up_inbounds() -> None:
                     # else the same object: this reply could not be read, and the
                     # old copy may hold an old method or domain
                     fresh = inbound.settings is not saved
+                    params = params_of(inbound)
                     key_seconds = 0.0
                     remote_inbound_clients = xui.api.clients_in(remote_inbound)
 
@@ -313,11 +314,12 @@ def clean_up_inbounds() -> None:
                         # without time left it is still turned on or off below
                         key = None
                         if fresh and key_seconds < KEY_SECONDS:
-                            key = _new_key(xui, inbound, account, client)
+                            key = _new_key(xui, inbound, params, account, client)
                         if key:
                             # Link replaced, or a new method or domain in x-ui. Never
                             # delete for a key: the traffic would go with the client.
-                            db.commit()
+                            if not still_on(db, inbound):
+                                break
                             began = time.monotonic()
                             if not xui.api.update_client(
                                 inbound_id=inbound.key,
@@ -345,7 +347,12 @@ def clean_up_inbounds() -> None:
                             )
                             emails_to_enable.append(client_email)
 
-                    db.commit()
+                    # the new keys may have taken a while
+                    if not still_on(db, inbound):
+                        logger.warning(
+                            f"Inbound {inbound.id} is off or edited meanwhile: cleanup stopped"
+                        )
+                        continue
                     if emails_to_disable:
                         if not xui.api.bulk_disable_clients(emails_to_disable):
                             logger.error(

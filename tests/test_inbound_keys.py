@@ -300,6 +300,35 @@ class KeyJobsTest(AccountsCase):
             {len(c["password"]) for c in self.xui.inbounds[1].values()}, {44}
         )
 
+    def test_an_inbound_that_is_switched_off_between_two_keys(self):
+        self.inbound(1, "shadowsocks", {"method": AES_128})
+        for name in ("eve", "ann"):
+            self.add_account(name)
+        self.run_jobs()
+        self.xui.add(1, "1_gone")
+        self.xui.settings[1]["method"] = AES_256
+        self.xui.after["update"] = lambda: self.switch(False)
+        self.assertEqual(self.clean_up(), ["update"])
+
+    def test_nothing_else_is_sent_after_the_last_key_of_a_switched_off_inbound(self):
+        self.inbound(1, "shadowsocks", {"method": AES_128})
+        self.run_jobs()
+        self.xui.add(1, "1_gone")
+        self.xui.settings[1]["method"] = AES_256
+        self.xui.after["update"] = lambda: self.switch(False)
+        self.assertEqual(self.clean_up(), ["update"])
+
+    def test_a_failed_save_still_gives_all_the_new_key(self):
+        self.inbound(1, "shadowsocks", {"method": AES_128})
+        self.add_account("eve")
+        self.run_jobs()
+        self.xui.settings[1]["method"] = AES_256
+        self.fail_for = 1000
+        self.assertEqual(self.clean_up(), ["update", "update"])
+        self.assertEqual(
+            {len(c["password"]) for c in self.xui.inbounds[1].values()}, {44}
+        )
+
     def test_an_update_of_one_account(self):
         self.inbound(1, "tuic")
         self.inbound(2, "hysteria")
