@@ -282,6 +282,43 @@ class KeyJobsTest(AccountsCase):
         self.assertEqual(self.xui.calls[-1], ("update", ("7_bob",)))
         self.assertEqual(self.xui.names().index("update"), 3)
 
+    def test_a_client_shared_by_two_inbounds_keeps_the_key_of_its_own(self):
+        self.inbound(5, "shadowsocks", {"method": AES_256})
+        self.inbound(8, "trojan")
+        self.run_jobs()
+        # one client in x-ui: an update reaches both inbounds
+        shared = self.xui.inbounds[5]["5_bob"]
+        self.xui.inbounds[8]["5_bob"] = shared
+        shared["id"] = shared["id"].upper()
+        before = dict(shared)
+        for _ in range(3):
+            self.assertEqual(self.run_jobs(), [])
+            self.assertEqual(shared, before)
+        self.replace_link()
+        self.run_jobs()
+        self.assert_key(5)
+        self.assertEqual(shared["id"], self.uuid())
+        self.assertEqual(self.run_jobs(), [])
+
+    def test_a_replaced_link_reaches_a_client_of_another_inbound(self):
+        self.inbound(8, "trojan")
+        self.run_jobs()
+        old = self.uuid()
+        self.xui.add(8, "7_bob", uuid=old, password=old)
+        new = self.replace_link()
+        self.assertEqual(self.run_jobs(), ["update", "update"])
+        self.assertEqual(self.xui.client("7_bob")["password"], new)
+
+    def test_a_refused_key_still_turns_an_expired_account_off(self):
+        self.inbound(1, "trojan")
+        self.run_jobs()
+        self.xui.client("1_bob")["password"] = "other"
+        self.elsewhere(Account, self.bob.id, enable=False)
+        with patch.object(self.xui, "update_client", return_value=False) as update:
+            self.assertEqual(self.clean_up(), ["disable"])
+        update.assert_called_once()
+        self.assertIs(self.xui.client("1_bob")["enable"], False)
+
     def test_the_time_limit_and_the_next_runs(self):
         self.inbound(1, "shadowsocks", {"method": AES_128})
         for name in ("eve", "ann"):

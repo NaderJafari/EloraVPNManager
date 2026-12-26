@@ -35,6 +35,7 @@ def run_cleanup(clients, accounts_by_email, zone=1, update_ok=True, protocol="tr
     api = MagicMock()
     api.clients_in.return_value = clients
     api.get_account_real_email.side_effect = MHSANAEI.get_account_real_email
+    api.get_account_email_prefix.side_effect = MHSANAEI.get_account_email_prefix
     api.update_client.return_value = update_ok
     api.bulk_delete_clients.return_value = True
     api.bulk_disable_clients.return_value = True
@@ -68,7 +69,12 @@ def run_cleanup(clients, accounts_by_email, zone=1, update_ok=True, protocol="tr
 
 def acc(uuid_=NEW, enable=True, zone=1, ip_limit=2):
     return SimpleNamespace(
-        id=5, uuid=uuid_, enable=enable, host_zone_id=zone, ip_limit=ip_limit
+        email="bob",
+        id=5,
+        uuid=uuid_,
+        enable=enable,
+        host_zone_id=zone,
+        ip_limit=ip_limit,
     )
 
 

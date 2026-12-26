@@ -224,10 +224,12 @@ def update_client_in_all_inbounds(
 def _new_key(xui: XUI, inbound: Inbound, params: dict, account: Account, client: dict):
     """The key that this client must get, or None when it can keep what it has."""
     name = client["email"]
-    if is_derived(params) and name != xui.api.get_account_email_prefix(
-        inbound.key, account.email
-    ):
-        return None
+    if name != xui.api.get_account_email_prefix(inbound.key, account.email):
+        # x-ui holds one key for a client that an admin attached to more inbounds:
+        # its own inbound decides, else they would replace it in turns
+        current = str(client.get("id")).lower() == account.uuid.lower()
+        if current or is_derived(params):
+            return None
     key = client_key(params, account.uuid, name)
     return key if key and is_wrong(params, client, key) else None
 
@@ -321,7 +323,7 @@ def clean_up_inbounds() -> None:
                             if not still_on(db, inbound):
                                 break
                             began = time.monotonic()
-                            if not xui.api.update_client(
+                            updated = xui.api.update_client(
                                 inbound_id=inbound.key,
                                 email=client_email,
                                 uuid=account.uuid,
@@ -329,12 +331,13 @@ def clean_up_inbounds() -> None:
                                 ip_limit=account.ip_limit,
                                 flow=inbound.flow,
                                 key=key,
-                            ):
-                                logger.error(
-                                    f"Failed to update account {account.id} in inbound {inbound.key}; will retry"
-                                )
+                            )
                             key_seconds += time.monotonic() - began
-                            continue
+                            if updated:
+                                continue
+                            logger.error(
+                                f"Failed to update account {account.id} in inbound {inbound.key}; will retry"
+                            )
 
                         if not account.enable and enable:
                             logger.info(
