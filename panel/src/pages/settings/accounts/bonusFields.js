@@ -1,4 +1,5 @@
 import * as yup from 'yup';
+import { m } from 'ui/i18n';
 
 // Empty bonus inputs mean "no bonus": send null, not '' (the API rejects '').
 export const toNullableInt = (value) =>
@@ -10,6 +11,7 @@ export const optionalBonusNumber = (max) =>
     .number()
     .nullable()
     .transform((value, original) => (original === '' ? null : value))
-    .integer('Must be a whole number')
-    .min(0, 'Must be 0 or more')
-    .max(max, `Must be at most ${max}`);
+    .typeError(m('Enter a whole number.'))
+    .integer(m('Enter a whole number.'))
+    .min(0, m('Enter a whole number.'))
+    .max(max, m('This number is too large.'));

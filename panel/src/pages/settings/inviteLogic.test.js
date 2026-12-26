@@ -1,11 +1,10 @@
 import {
   validateLevels,
-  renderInvitePreview,
   shareTextFits,
   inviteMessageFits,
   shareTextPlacementError,
   renderSharePreview
-} from './inviteFriendsLogic';
+} from './inviteLogic';
 
 // The same limits the server applies, see src/referral/settings.py.
 describe('length limits', () => {
@@ -83,29 +82,6 @@ describe('validateLevels', () => {
         { from_count: 81, points: 25 }
       ])
     ).toBeNull();
-  });
-});
-
-describe('renderInvitePreview', () => {
-  test('replaces both macros', () => {
-    expect(
-      renderInvitePreview('سلام {first_name} {invite_link}', { firstName: 'Ali', link: 'L' })
-    ).toBe('سلام Ali L');
-  });
-
-  test('replaces every occurrence of each macro', () => {
-    expect(
-      renderInvitePreview('{first_name} {invite_link} {first_name} {invite_link}', {
-        firstName: 'Ali',
-        link: 'L'
-      })
-    ).toBe('Ali L Ali L');
-  });
-
-  test('does not re-expand macros that appear inside a substituted value', () => {
-    expect(
-      renderInvitePreview('{first_name}|{invite_link}', { firstName: '{invite_link}', link: 'L' })
-    ).toBe('{invite_link}|L');
   });
 });
 

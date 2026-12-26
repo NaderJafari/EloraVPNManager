@@ -24,11 +24,11 @@ describe('optionalBonusNumber', () => {
   });
 
   it('rejects percent above 100 and below 0', async () => {
-    await expect(percent.validate(101)).rejects.toThrow('Must be at most 100');
-    await expect(percent.validate(-1)).rejects.toThrow('Must be 0 or more');
+    await expect(percent.validate(101)).rejects.toThrow('This number is too large.');
+    await expect(percent.validate(-1)).rejects.toThrow('Enter a whole number.');
   });
 
   it('rejects non-integer values', async () => {
-    await expect(percent.validate(15.5)).rejects.toThrow('Must be a whole number');
+    await expect(percent.validate(15.5)).rejects.toThrow('Enter a whole number.');
   });
 });

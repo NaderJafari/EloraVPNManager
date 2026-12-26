@@ -1,418 +1,311 @@
-import RefreshIcon from '@mui/icons-material/Refresh';
-import {
-  Alert,
-  Box,
-  Button,
-  Fade,
-  Grid,
-  IconButton,
-  Link,
-  Skeleton,
-  Stack,
-  Typography
-} from '@mui/material';
-import Card from 'components/card';
-import { AttentionDot } from 'components/chip/Status';
-import PageHeader from 'components/page_header';
-import Mixed from 'components/chart/Mixed';
-import SelectBadge from 'components/formik/badge';
-import Date from 'components/formik/date_picker';
-import FormObserver from 'components/formik/observer';
-import Select from 'components/formik/select';
-import SecondarySelect from 'components/formik/select/dashboardUI';
-import HttpService from 'components/httpService';
-import api from 'components/httpService/api';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Formik } from 'formik';
+import { Link } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { Form, Formik, useField, useFormikContext } from 'formik';
-import useHostZones from 'hooks/useHostZones';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
-import { getReportAccount } from 'services/reportService';
-import { getReportAccounts } from 'services/reportsService';
+import { TRAFFIC } from 'pages/accounts/Usage';
+import Chart from 'ui/Chart';
+import { refreshAll, useGet } from 'ui/data';
+import { DateField } from 'ui/fields';
+import { clockOf, day, num } from 'ui/format';
+import { digits, m, t } from 'ui/i18n';
+import { Button, Failed, Loading, Segments } from 'ui/kit';
+import { useZones } from 'ui/pickers';
 import { convertByteToInt } from 'utils';
-import { showClock, showDay, showMoment } from 'utils/moments';
-import { VersionInfo } from '../../components/version';
-import { tokens } from 'theme/tokens';
+import { showClock } from 'utils/moments';
 import { buildRange } from './range';
 
 const REFRESH_MS = 600000;
+const CUSTOM = 4;
+const RANGES = [
+  { id: 24, name: m('24 hours') },
+  { id: 1, name: m('Today') },
+  { id: 7, name: m('1 week') },
+  { id: 30, name: m('1 month') },
+  { id: CUSTOM, name: m('Custom') }
+];
+const PEOPLE = '#1b1b1a';
 
-const Zone = (props) => {
-  const { setFieldValue } = useFormikContext();
-  const [field] = useField(props.name);
+const size = (value) => t('{size} GB', { size: num(value, 2) });
 
-  useEffect(() => {
-    // Only seed an unset value. A plain falsy check treats the valid id 0 ("All zones") as unset,
-    // so it re-set 0 on every render and, with `options` rebuilt each render, looped forever.
-    if (field?.value == null) setFieldValue(props.name, props.options[0]?.id);
-  }, [setFieldValue, props.name, props.options, field?.value]);
-
-  return <Select {...props} />;
+/** A figure that did not load is never shown as 0, nor as an old number. */
+const Figure = ({ name, state, to, children, sub }) => {
+  const content = (
+    <>
+      <span>{name}</span>
+      <b>{state.failed ? '—' : children ?? '…'}</b>
+      <span className={state.failed ? 'bad small' : 'muted small'}>
+        {state.failed ? t('Not loaded') : sub}
+      </span>
+    </>
+  );
+  return to ? (
+    <Link className="figure" to={to}>
+      {content}
+    </Link>
+  ) : (
+    <div className="figure">{content}</div>
+  );
 };
 
-const countOf = async (endpoint, params) => {
-  const { data } = await HttpService().get(endpoint, { params });
-  return data.total ?? 0;
-};
-
-// Shown in place of a figure that failed to load, so a failed request never reads as a real 0.
-const NO_VALUE = '—';
-
-// Label small and muted, figure large: the number is what the eye should land on. The title sits
-// in the content (not a CardHeader) so label, figure and note read as one tight group.
-const KpiCard = ({ title, value, sub, loading, failed, to, attention }) => (
-  <Card sx={{ height: '100%', minWidth: 0 }} sxContent={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-    <Typography component="h2" variant="subtitle2" color="textSecondary">
-      <Box display="flex" alignItems="center" gap={1}>
-        {attention && !failed && !loading && <AttentionDot />}
-        {title}
-        {to && (
-          <Link component={RouterLink} to={to} sx={{ ml: 'auto', fontWeight: 600 }}>
-            View
-          </Link>
-        )}
-      </Box>
-    </Typography>
-    {loading ? (
-      <Skeleton width={90} height={40} />
-    ) : (
-      <Typography
-        variant="body2"
-        color="textPrimary"
-        fontWeight={700}
-        fontSize={28}
-        lineHeight={1.3}
-        mt={0.5}
-        sx={{ fontVariantNumeric: 'tabular-nums' }}
-      >
-        {failed ? NO_VALUE : value}
-      </Typography>
-    )}
-    {failed && !loading ? (
-      <Typography variant="caption" component="p" sx={{ color: tokens.errorStrong }}>
-        Not loaded
-      </Typography>
-    ) : (
-      sub && (
-        <Typography variant="caption" component="p" color="textSecondary">
-          {sub}
-        </Typography>
-      )
-    )}
-  </Card>
-);
-
-const Dashboard = () => {
-  const [reportHosts, setReportHosts] = useState([]);
-  const [labelReportHost, setLabelReportHost] = useState([]);
-  const [totalUsage, setTotalUsage] = useState({ download: 0, upload: 0, avg: 0, per: 'hour' });
-  const [isLoadingGetReport, setIsLoadingGetReport] = useState(false);
-  const [lastUpdated, setLastUpdated] = useState(null);
-  const [kpis, setKpis] = useState({ active: 0, total: 0, pendingPayments: 0, openOrders: 0 });
-  const [isLoadingKpis, setIsLoadingKpis] = useState(false);
-  const [reportError, setReportError] = useState(false);
-  const [kpiError, setKpiError] = useState(false);
-  const { hostZones, isLoading, getHostZones } = useHostZones();
-
-  // Latest selected range, so the auto-refresh keeps the user's choice instead of resetting to 24 H.
-  const filterRef = useRef({ date: 24 });
-
-  const fetchReport = useCallback(async (values) => {
-    const range = buildRange(values);
-    if (!range) return;
-    setIsLoadingGetReport(true);
-    setReportError(false);
-    try {
-      const { data: newestFirst } = await getReportAccount({
-        ...range,
-        account_id: 0,
-        host_zone_id: values.zone_id || 0
-      });
-      const data = [...newestFirst].reverse(); // the chart reads left to right
-      setReportHosts(data);
-      setLabelReportHost(
-        data.map((i) =>
-          range.trunc === 'hour' ? showClock(i.date, 'Asia/Tehran') : showDay(i.date.slice(0, 10))
-        )
-      );
-      setTotalUsage({
-        download: data.reduce((acc, curr) => acc + curr.download, 0),
-        upload: data.reduce((acc, curr) => acc + curr.upload, 0),
-        avg:
-          data.length > 0
-            ? (data.reduce((acc, curr) => acc + curr.count, 0) / data.length).toFixed(0)
-            : 0,
-        per: range.trunc
-      });
-      setLastUpdated(dayjs());
-    } catch (e) {
-      console.log(e);
-      setReportError(true);
-      setReportHosts([]);
-      setLabelReportHost([]);
-    } finally {
-      setIsLoadingGetReport(false);
-    }
-  }, []);
-
-  const fetchKpis = useCallback(async () => {
-    setIsLoadingKpis(true);
-    setKpiError(false);
-    try {
-      const [accounts, pendingPayments, openOrders] = await Promise.all([
-        getReportAccounts(),
-        countOf(api.payments, { status: 'PENDING', limit: 1 }),
-        countOf(api.orders, { status: 'OPEN', limit: 1 })
-      ]);
-      setKpis({
-        active: accounts.active ?? 0,
-        total: accounts.total ?? 0,
-        pendingPayments,
-        openOrders
-      });
-    } catch (e) {
-      console.log(e);
-      setKpiError(true);
-    } finally {
-      setIsLoadingKpis(false);
-    }
-  }, []);
-
-  const refresh = useCallback(() => {
-    fetchReport(filterRef.current);
-    fetchKpis();
-  }, [fetchReport, fetchKpis]);
-
-  useEffect(() => {
-    refresh();
-    getHostZones();
-    const timer = setInterval(refresh, REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [refresh, getHostZones]);
-
-  const handleFilterChange = (values) => {
-    filterRef.current = values;
-    fetchReport(values);
+/** The report with sizes in GB, the oldest first, as the chart reads. */
+export const trafficOf = (report) => {
+  const rows = [...report].reverse().map(({ date, download, upload, count }) => ({
+    date,
+    download: convertByteToInt(download || 0),
+    upload: convertByteToInt(upload || 0),
+    count: count || 0
+  }));
+  const sum = (name) => rows.reduce((all, row) => all + row[name], 0);
+  return {
+    rows,
+    download: sum('download'),
+    upload: sum('upload'),
+    people: rows.length ? Math.round(sum('count') / rows.length) : 0
   };
+};
 
+const Traffic = ({ traffic, hourly }) => {
+  const [table, setTable] = useState(false);
+  // the server counts whole days of Tehran, so the hours are of Tehran too
+  const at = ({ date }) =>
+    hourly ? digits(showClock(date, 'Asia/Tehran')) : day(date.slice(0, 10));
+  if (!traffic.rows.length) return <p>{t('No traffic in this period.')}</p>;
   return (
     <>
-      <PageHeader title="Dashboard" />
-      <Formik initialValues={{ zone_id: null, date: 24 }}>
-        {({ values }) => (
-          <Form>
-            <FormObserver onChange={handleFilterChange} />
-            {/* Page rhythm: 24px between sections, 16px inside a section. */}
-            <Stack spacing={3}>
-              {/* Toolbar: range controls lead on the left; freshness and refresh sit on the right. */}
-              <Box
-                display="flex"
-                flexWrap="wrap"
-                alignItems="center"
-                justifyContent="space-between"
-                gap={1}
-              >
-                <Box display="flex" flexWrap="wrap" alignItems="center" gap={1}>
-                  <Box display="flex" alignItems="center" bgcolor={tokens.subtle} borderRadius={50}>
-                    <SelectBadge
-                      px={{ xs: 0.5, sm: 0.9 }}
-                      py={0.5}
-                      width={'auto'}
-                      borderRadius={50}
-                      options={[
-                        { name: '24 H', id: 24 },
-                        { name: '1 Day', id: 1 },
-                        { name: '1 Week', id: 7 },
-                        { name: '1 Month', id: 30 },
-                        { name: 'Custom', id: 4 }
-                      ]}
-                      name="date"
-                      aria-label="Time range"
-                    />
-                  </Box>
-                  {values.date === 4 && (
-                    <Fade in={values.date === 4}>
-                      <Box display="flex" flexWrap="wrap" gap={1}>
-                        <Date
-                          day
-                          name="start_date"
-                          label={'Start At'}
-                          slotProps={{
-                            textField: {
-                              size: 'small',
-                              variant: 'filled',
-                              focused: true,
-                              color: 'secondary'
-                            }
-                          }}
-                        />
-                        <Date
-                          day
-                          name="end_date"
-                          label={'End At'}
-                          slotProps={{
-                            textField: {
-                              size: 'small',
-                              variant: 'filled',
-                              focused: true,
-                              color: 'secondary'
-                            }
-                          }}
-                        />
-                      </Box>
-                    </Fade>
-                  )}
-                </Box>
-                <Box display="flex" alignItems="center" ml="auto">
-                  {lastUpdated && (
-                    <Typography variant="caption" color="textSecondary" mr={0.5}>
-                      {`Updated ${showMoment(lastUpdated)}`}
-                    </Typography>
-                  )}
-                  <IconButton
-                    aria-label="Refresh dashboard"
-                    onClick={refresh}
-                    sx={{ '@media (pointer: coarse)': { width: 44, height: 44 } }}
-                  >
-                    <RefreshIcon fontSize="small" />
-                  </IconButton>
-                </Box>
-              </Box>
-
-              {(kpiError || reportError) && (
-                <Alert
-                  severity="error"
-                  action={
-                    <Button
-                      color="inherit"
-                      size="small"
-                      onClick={refresh}
-                      disabled={isLoadingKpis || isLoadingGetReport}
-                    >
-                      Retry
-                    </Button>
-                  }
-                >
-                  {kpiError && reportError
-                    ? 'Dashboard data could not be loaded. Figures marked "Not loaded" are unknown, not zero.'
-                    : kpiError
-                      ? 'Account, payment and order counts could not be loaded. They are unknown, not zero.'
-                      : 'The traffic report could not be loaded for this range and zone.'}
-                </Alert>
-              )}
-
-              {/* Key figures. The Box keeps Stack's child margin reset off the Grid, whose negative
-                  margins create the gutters. */}
-              <Box>
-                <Grid container spacing={2}>
-                  <Grid item xs={12} sm={6} lg={3}>
-                    <KpiCard
-                      title="Active accounts"
-                      loading={isLoadingKpis}
-                      failed={kpiError}
-                      value={kpis.active}
-                      sub={`of ${kpis.total} total (${kpis.total - kpis.active} disabled), test accounts not counted`}
-                    />
-                  </Grid>
-                  <Grid item xs={12} sm={6} lg={3}>
-                    <KpiCard
-                      title="Pending payments"
-                      loading={isLoadingKpis}
-                      failed={kpiError}
-                      value={kpis.pendingPayments}
-                      attention={kpis.pendingPayments > 0}
-                      to="/payments?status=PENDING"
-                      sub="Waiting for your decision"
-                    />
-                  </Grid>
-                  <Grid item xs={12} sm={6} lg={3}>
-                    <KpiCard
-                      title="Open orders"
-                      loading={isLoadingKpis}
-                      failed={kpiError}
-                      value={kpis.openOrders}
-                      to="/orders?status=OPEN"
-                      sub="Not yet paid"
-                    />
-                  </Grid>
-                  <Grid item xs={12} sm={6} lg={3}>
-                    <KpiCard
-                      title="Traffic in range"
-                      loading={isLoadingGetReport}
-                      failed={reportError}
-                      value={`${(
-                        convertByteToInt(totalUsage.download) + convertByteToInt(totalUsage.upload)
-                      ).toFixed(2)} GB`}
-                      sub={`Avg ${totalUsage.avg} active users per ${totalUsage.per}`}
-                    />
-                  </Grid>
-                </Grid>
-              </Box>
-
-              {/* Traffic: the chart's own header holds only what scopes or summarises the chart. */}
-              <Card
-                title="Traffic (Tehran time)"
-                subheader={
-                  isLoadingGetReport ? (
-                    <Skeleton width={180} height={20} />
-                  ) : reportError ? (
-                    `Download ${NO_VALUE} · Upload ${NO_VALUE}`
-                  ) : (
-                    `Download ${convertByteToInt(totalUsage.download).toFixed(2)} GB · Upload ${convertByteToInt(totalUsage.upload).toFixed(2)} GB`
-                  )
-                }
-                action={
-                  <Zone
-                    fullWidth={false}
-                    isLoading={isLoading}
-                    name={'zone_id'}
-                    options={[{ id: 0, name: 'All zones' }, ...hostZones]}
-                    input={<SecondarySelect fullWidth={false} />}
-                  />
-                }
-              >
-                <Mixed
-                  isLoading={isLoadingGetReport}
-                  error={reportError}
-                  count
-                  type={'area'}
-                  data={{
-                    labels: labelReportHost,
-                    data: [
-                      {
-                        type: 'column',
-                        data: reportHosts.map(({ download }) =>
-                          convertByteToInt(download).toFixed(2)
-                        ),
-                        name: 'Download'
-                      },
-                      {
-                        type: 'column',
-                        data: reportHosts.map(({ upload }) => convertByteToInt(upload).toFixed(2)),
-                        name: 'Upload'
-                      },
-                      {
-                        type: 'line',
-                        data: reportHosts.map(({ count }) => count),
-                        name: 'Count'
-                      }
-                    ]
-                  }}
-                  max={Math.max(
-                    0,
-                    ...reportHosts.map(({ download }) => convertByteToInt(download).toFixed(2))
-                  )}
-                  height={350}
-                />
-              </Card>
-
-              {/* Panel version is reference info, not a metric: a quiet footer, not a dashboard column. */}
-              <VersionInfo />
-            </Stack>
-          </Form>
-        )}
-      </Formik>
+      <p className="counts">
+        <span>
+          {t('Download')} <b>{size(traffic.download)}</b>
+        </span>
+        <span>
+          {t('Upload')} <b>{size(traffic.upload)}</b>
+        </span>
+        <Button onClick={() => setTable(!table)}>
+          {table ? t('Show chart') : t('Show table')}
+        </Button>
+      </p>
+      {table ? (
+        <div className="scroll">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">{t('Time')}</th>
+                {[t('Download, GB'), t('Upload, GB'), t('Active users')].map((head) => (
+                  <th key={head} scope="col" className="num">
+                    {head}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {[...traffic.rows].reverse().map((row) => (
+                <tr key={row.date}>
+                  <td>{at(row)}</td>
+                  <td className="num" data-label={t('Download, GB')}>
+                    {num(row.download, 2)}
+                  </td>
+                  <td className="num" data-label={t('Upload, GB')}>
+                    {num(row.upload, 2)}
+                  </td>
+                  <td className="num" data-label={t('Active users')}>
+                    {num(row.count)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <>
+          <Chart
+            label={t('Traffic, GB')}
+            series={TRAFFIC.map((series) => ({ ...series, name: t(series.name) }))}
+            rows={traffic.rows.map((row) => ({
+              label: at(row),
+              title: `${at(row)}, ${t('Download')} ${size(row.download)}, ${t('Upload')} ${size(row.upload)}`,
+              values: [row.download, row.upload]
+            }))}
+          />
+          <h2>{t('Active users')}</h2>
+          <Chart
+            line
+            label={t('Active users')}
+            series={[{ name: t('Active users'), color: PEOPLE }]}
+            rows={traffic.rows.map((row) => ({
+              label: at(row),
+              title: `${at(row)}, ${num(row.count)}`,
+              values: [row.count]
+            }))}
+          />
+        </>
+      )}
     </>
+  );
+};
+
+const Version = () => {
+  const { data } = useGet('version');
+  if (!data) return null;
+  const built = dayjs(data.build_date);
+  return (
+    <p className="muted small">
+      {t('Version {version}, built {date}', {
+        version: String(data.version),
+        date: built.isValid() ? day(built.format('YYYY-MM-DD')) : String(data.build_date)
+      })}
+    </p>
+  );
+};
+
+const every = { every: REFRESH_MS };
+
+const Dashboard = () => {
+  const accounts = useGet('accounts/report', undefined, every);
+  const payments = useGet('payments', { status: 'PENDING', limit: 1 }, every);
+  const orders = useGet('orders', { status: 'OPEN', limit: 1 }, every);
+  const zones = useZones();
+
+  const [date, setDate] = useState(24);
+  const [zone, setZone] = useState(0);
+  const [days, setDays] = useState({ start_date: null, end_date: null });
+  // the range ends now, so each refresh asks for a new one
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTurn((old) => old + 1), REFRESH_MS);
+    return () => clearInterval(timer);
+  }, []);
+  const range = useMemo(() => buildRange({ date, ...days }), [date, days, turn]);
+  const report = useGet(range && 'accounts/report_used_traffic', {
+    ...range,
+    account_id: 0,
+    host_zone_id: zone
+  });
+
+  // while the same range is read again its last answer stays
+  const choice = JSON.stringify([date, zone, days]);
+  const last = useRef({});
+  if (report.data && last.current.data !== report.data)
+    last.current = { choice, data: report.data, at: dayjs() };
+  const known = last.current.choice === choice && !report.failed ? last.current.data : null;
+  const traffic = useMemo(() => known && trafficOf(known), [known]);
+
+  const active = accounts.data?.active ?? 0;
+  const total = accounts.data?.total ?? 0;
+  const pending = payments.data?.total;
+  const hourly = range?.trunc === 'hour';
+  const failed = [accounts, payments, orders].filter((state) => state.failed);
+
+  return (
+    <div className="ui">
+      <div className="top">
+        <h1>{t('Dashboard')}</h1>
+        <div className="actions">
+          {last.current.at && (
+            <span className="muted">
+              {t('Updated {time}', { time: clockOf(last.current.at.toISOString()) })}
+            </span>
+          )}
+          <Button
+            busy={report.loading && Boolean(known)}
+            onClick={() => {
+              refreshAll();
+              setTurn(turn + 1);
+            }}
+          >
+            {t('Refresh')}
+          </Button>
+        </div>
+      </div>
+      <div className="figures">
+        <Figure
+          name={t('Active accounts')}
+          state={accounts}
+          to="/accounts"
+          sub={
+            accounts.data &&
+            t('of {total}, {off} off. Test accounts are left out', {
+              total: num(total),
+              off: num(total - active)
+            })
+          }
+        >
+          {accounts.data && num(active)}
+        </Figure>
+        <Figure
+          name={t('Pending payments')}
+          state={payments}
+          to="/payments?status=PENDING"
+          sub={t('Waiting for your decision')}
+        >
+          {payments.data && (
+            <>
+              {num(pending)} {pending > 0 && <i className="dot" />}
+            </>
+          )}
+        </Figure>
+        <Figure
+          name={t('Open orders')}
+          state={orders}
+          to="/orders?status=OPEN"
+          sub={t('Not yet paid')}
+        >
+          {orders.data && num(orders.data.total)}
+        </Figure>
+        <Figure
+          name={t('Traffic')}
+          state={report}
+          sub={
+            traffic &&
+            (hourly
+              ? t('{n} active users an hour, on average', { n: traffic.people })
+              : t('{n} active users a day, on average', { n: traffic.people }))
+          }
+        >
+          {traffic && size(traffic.download + traffic.upload)}
+        </Figure>
+      </div>
+      {failed.length > 0 && (
+        <p className="error" role="alert">
+          {t('Some figures could not be loaded. They are unknown, not zero.')}{' '}
+          <Button onClick={() => failed.forEach(({ reload }) => reload())}>{t('Retry')}</Button>
+        </p>
+      )}
+      <h2>{t('Traffic, Tehran time')}</h2>
+      <div className="tools">
+        <Segments
+          label={t('Period')}
+          options={RANGES.map(({ id, name }) => ({ id, name: t(name) }))}
+          value={date}
+          onChange={setDate}
+        />
+        <label className="field">
+          {t('Zone')}
+          <select value={zone} onChange={(event) => setZone(Number(event.target.value))}>
+            <option value={0}>{t('All zones')}</option>
+            {zones.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {date === CUSTOM && (
+        <Formik initialValues={days} onSubmit={setDays}>
+          {({ submitForm }) => (
+            <div className="tools">
+              <DateField day name="start_date" label={t('First day')} />
+              <DateField day name="end_date" label={t('Last day|range')} />
+              <Button onClick={submitForm}>{t('Show')}</Button>
+            </div>
+          )}
+        </Formik>
+      )}
+      {!range && <p className="muted">{t('Choose the first and the last day.')}</p>}
+      {range && report.failed && <Failed onRetry={report.reload} />}
+      {range && !report.failed && !traffic && <Loading />}
+      {range && traffic && <Traffic traffic={traffic} hourly={hourly} />}
+      <Version />
+    </div>
   );
 };
 
