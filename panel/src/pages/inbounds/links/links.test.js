@@ -93,6 +93,13 @@ test('a hidden link with the shared account says why, and what the links hold', 
   expect(within(dialog).queryByText(/are samples/)).not.toBeInTheDocument();
 });
 
+test('with only fixed values no link holds the shared account', async () => {
+  await openPage([{ ...inbound, protocol: 'http', links: [link] }]);
+  const dialog = await openLinks();
+  expect(within(dialog).getByText(/are samples/)).toBeInTheDocument();
+  expect(within(dialog).queryByText(/hold the real account/)).not.toBeInTheDocument();
+});
+
 test.each(['tunnel', 'tun'])('%s has no links, and none can be added', async (protocol) => {
   await openPage([{ ...inbound, protocol, network: null, security: 'none', links: [] }]);
   expect(screen.getByText(protocol)).toBeInTheDocument();

@@ -273,22 +273,24 @@ def save_addresses(db: Session, inbound: Inbound, clients: List[Any]) -> None:
                     if address:
                         found[ids[email]] = address
             saved = db.query(InboundAddress).filter_by(inbound_id=inbound.id)
+            holders = saved.with_entities(InboundAddress.account_id)
+            # before the addresses, as when a customer is deleted. An account that is
+            # gone by now must not cost the others their address
+            left = db.query(Account.id).filter(
+                or_(Account.id.in_(list(found)), Account.id.in_(holders))
+            )
+            left = left.order_by(Account.id).with_for_update(read=True, key_share=True)
+            left = {id_ for id_, in left}
+            found = {id_: found[id_] for id_ in found if id_ in left}
             for old in saved.populate_existing().all():
                 if old.account_id in found:
                     old.address = found.pop(old.account_id)
                 else:
                     db.delete(old)
-            if found:
-                db.flush()  # the addresses are locked before the accounts
-                left = db.query(Account.id).filter(Account.id.in_(list(found)))
-                left = left.order_by(Account.id)
-                # one that is deleted meanwhile must not cost the others their address
-                db.add_all(
-                    InboundAddress(
-                        account_id=id_, inbound_id=inbound.id, address=found[id_]
-                    )
-                    for id_, in left.with_for_update(read=True, key_share=True)
-                )
+            db.add_all(
+                InboundAddress(account_id=id_, inbound_id=inbound.id, address=address)
+                for id_, address in found.items()
+            )
         db.commit()
     except Exception as error:
         db.rollback()

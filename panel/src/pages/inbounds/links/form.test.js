@@ -178,6 +178,47 @@ test('the fields follow the inbound that is chosen', async () => {
   expect(shownFields()).toEqual(['sni', 'alpns']);
 });
 
+test('the list of inbounds has no types without links, except the one of the link', async () => {
+  const tunnel = { ...second, protocol: 'tunnel', link_defaults: ownFormat('tunnel') };
+  const tun = { ...tunnel, id: 5, remark: 'Third', protocol: 'tun' };
+  await openPage([inbound, { ...tunnel, links: [{ ...following, inbound_id: 4 }] }, tun]);
+  const options = async (id, button) => {
+    await click(button, within(await openLinks(id)));
+    await waitFor(() => expect(field('inbound_id')).toHaveValue(`${id}`));
+    await userEvent.click(field('inbound_id').parentElement.querySelector('[role]'));
+    const list = within(await screen.findByRole('listbox'));
+    return list.getAllByRole('option').map(({ textContent }) => textContent);
+  };
+  expect(await options(4, 'Edit Second')).toEqual(['Germany: Main', 'Germany: Second']);
+});
+
+test('a wrong value in a field that is hidden now blocks nothing and is not sent', async () => {
+  const tuic = { ...second, protocol: 'tuic', link_defaults: ownFormat('tuic') };
+  const { put } = await openPage([{ ...inbound, links: [{ ...following, path: '/old' }] }, tuic]);
+  put.mockResolvedValue({ data: following });
+  await click('Edit Main', within(await openLinks()));
+  await waitFor(() => expect(field('inbound_id')).toHaveValue('3'));
+  fill('path', 'p'.repeat(401));
+  fill('sni', 's'.repeat(129));
+  await click('Save');
+  expect(await screen.findByText('Path must be at most 400 characters')).toBeInTheDocument();
+  await choose('inbound_id', 'Germany: Second');
+  expect(field('path')).not.toBeInTheDocument();
+  await click('Save');
+  // still shown, so still checked
+  expect(await screen.findByText('SNI must be at most 128 characters')).toBeInTheDocument();
+  expect(put).not.toHaveBeenCalled();
+  fill('sni', 'new.example.com');
+  await click('Save');
+  await waitFor(() => expect(put).toHaveBeenCalled());
+  // the server clears what is not sent, so it gets the saved value
+  expect(put.mock.calls[0][1]).toMatchObject({
+    inbound_id: 4,
+    path: '/old',
+    sni: 'new.example.com'
+  });
+});
+
 test('a VLESS inbound with the old network "http" is not one of type HTTP', async () => {
   await openForm({ ...inbound, link_defaults: { ...linkDefaults, network: 'http' } }, {});
   expect(shownFields()).toContain('security');
@@ -204,6 +245,7 @@ test('a shared account is shown only after a second yes', async () => {
   await userEvent.click(field('enable'));
   await click('Save');
   expect(await screen.findByText(QUESTION)).toBeInTheDocument();
+  expect(screen.getByRole('dialog')).toHaveAccessibleDescription(QUESTION);
   expect(Http.error).not.toHaveBeenCalled();
   await click('Cancel');
   await waitFor(() => expect(screen.queryByText(QUESTION)).not.toBeInTheDocument());

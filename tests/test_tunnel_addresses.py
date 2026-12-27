@@ -215,14 +215,21 @@ class SaveTest(AddressCase):
     def test_an_account_that_is_deleted_meanwhile(self):
         def delete(table):
             if table == "account":
-                # what is saved already is locked first
-                self.assertEqual(len(self.changes), 1)
+                # locked before any address, as when a customer is deleted
+                self.assertEqual(self.changes, [])
                 with sa.orm.Session(self.engine) as other:
-                    other.query(Account).filter_by(id=self.eve.id).delete()
+                    for model, key in (
+                        (InboundAddress, InboundAddress.account_id),
+                        (Account, Account.id),
+                    ):
+                        other.query(model).filter(key == self.eve.id).delete()
                     other.commit()
 
         self.add_account("carl")
-        self.save({"email": "1_bob", "allowedIPs": [ADDRESS]})
+        self.save(
+            {"email": "1_bob", "allowedIPs": [ADDRESS]},
+            {"email": "1_eve", "allowedIPs": ["10.0.0.9/32"]},
+        )
         self.changes.clear()
         locks = record_locks(self, delete)
         logs = self.save(
