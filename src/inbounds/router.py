@@ -273,6 +273,8 @@ def copy_link(
     if not db_link:
         raise HTTPException(status_code=404, detail="Link not found")
     db_inbound = service.get_inbound_for_link(db, db_link.inbound_id)
+    if not db_inbound:  # deleted meanwhile
+        raise HTTPException(status_code=404, detail="Inbound not found")
     if db_inbound.protocol in NO_LINK_TYPES:
         raise HTTPException(status_code=400, detail=NO_LINKS)
 

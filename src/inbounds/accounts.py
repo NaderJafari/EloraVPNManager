@@ -54,6 +54,7 @@ ADMIN_SECONDS = 20  # the same, while an admin waits for the answer
 RESET_SECONDS = 60  # that failed resets may take together, for one inbound
 LOCK_SECONDS = 30  # how long a request waits for the work of a job
 MAX_ADDRESSES = 4  # inside the tunnel, for one account
+MAX_ENTRIES = 16  # of an address list that are looked at
 REMOVE_SECONDS = 60  # then a request starts no new step on the server
 
 BUSY = "Elora is working on this host now, or it was just changed. Try again."
@@ -225,9 +226,9 @@ def still_on(db: Session, inbound: Inbound) -> bool:
 def _tunnel_address(allowed_ips: Any) -> str:
     """The host addresses in it with their mask, joined with commas, or ""."""
     if isinstance(allowed_ips, str):
-        allowed_ips = allowed_ips.split(",")
+        allowed_ips = allowed_ips.split(",", MAX_ENTRIES)
     found = ""
-    for text in allowed_ips if isinstance(allowed_ips, list) else ():
+    for text in allowed_ips[:MAX_ENTRIES] if isinstance(allowed_ips, list) else ():
         # an IPv6 address may name an interface after "%", with any characters
         if not isinstance(text, str) or "%" in text:
             continue

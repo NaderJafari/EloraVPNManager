@@ -17,7 +17,8 @@ from src.hosts.schemas import (
     slashed_path,
 )
 from src.inbounds.accounts import is_on, switched
-from src.inbounds.models import Inbound
+from src.inbounds.keys import SHARED_TYPES
+from src.inbounds.models import Inbound, InboundLink
 from src.inbounds.service import ask_flow, lock_inbounds, switches_only
 from src.middleware.x_ui import uses_token
 
@@ -171,6 +172,16 @@ def update_host(db: Session, db_host: Host, modify: HostModify):
         if moved:
             ask_flow(db_inbound)
         flag_modified(db_inbound, "modified_at")  # nobody edited the inbound
+    if moved:
+        # they would show the shared account of another server: an owner agrees again.
+        # In one query, as a link may be deleted meanwhile
+        shared = db.query(Inbound.id).filter(
+            Inbound.host_id == db_host.id,
+            Inbound.settings["protocol"].as_string().in_(SHARED_TYPES),
+        )
+        db.query(InboundLink).filter(
+            InboundLink.inbound_id.in_(shared), InboundLink.pinned.is_(False)
+        ).update({"enable": False}, synchronize_session=False)
     changes = diff("host", before, db_host)
     if changes:
         _record_host(db, "host.edited", db_host, changes)
