@@ -21,9 +21,9 @@ from tests.test_x25519 import PRIVATE, PUBLIC
 UUID = "22222222-2222-4222-8222-222222222222"
 AES_128, AES_256 = "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm"
 # from `hashlib` by hand, never from the code
-KEY_16 = "tFT4LFhX66vzQrcljlz33g=="
-KEY_32 = "tFT4LFhX66vzQrcljlz33veLfNl1gUEZRilz3po43xA="
-SECRET = "eeb454f82c5857ebabf342b7258e5cf7de"
+KEY_16 = "dF/bs1osz3gojCIjUCilhg=="
+KEY_32 = "dF/bs1osz3gojCIjUCilhgH9KLK9uHwXgxuemp9PO/k="
+SECRET = "eeb10ffec6c11678f943ade40906a519a3"
 TUNNEL = {  # the public key from OpenSSL
     "privateKey": "eF0h/Q2jgXzfGlPNSDMcv1/PjwUGfSrJ6VuhG1zqz0E=",
     "publicKey": "/ffKCv/4Q4/oZnyhn+TKRTn3QPetJhUf6oYmDvvPqH8=",
@@ -80,6 +80,15 @@ class ClientKeyTest(unittest.TestCase):
         ):
             with self.subTest(protocol=protocol, settings=settings):
                 self.assertEqual(self.key(protocol, settings), key)
+
+    def test_an_mtproto_link_does_not_give_the_shadowsocks_key_away(self):
+        secret = self.key("mtproto", {"domain": "front.example.com"})["secret"]
+        secret = bytes.fromhex(secret)[1:17]
+        for method in (AES_128, AES_256):
+            password = self.key("shadowsocks", {"method": method})["password"]
+            password = base64.b64decode(password)
+            self.assertNotIn(secret, password)
+            self.assertNotIn(password, secret)
 
     def test_tuic_takes_only_a_uuid_in_its_usual_form(self):
         self.assertIsNone(self.key("tuic", uuid_="old-name"))
@@ -328,6 +337,50 @@ class KeyJobsTest(AccountsCase):
         self.assertEqual(self.clean_up(), ["update"])
         self.assert_key(1)
 
+    def test_a_replaced_link_reaches_x_ui_after_an_unreadable_reply(self):
+        for key, protocol in ((1, "vless"), (2, "trojan")):
+            with self.subTest(protocol):
+                self.inbound(key, protocol)
+                self.run_jobs()
+                self.replace_link()
+                with patch.object(refresh, "settings_of", side_effect=ValueError):
+                    self.assertEqual(self.clean_up(), ["update"] * key)
+                    self.assertEqual(self.clean_up(), [])
+                self.assert_key(key)
+
+    def test_an_unread_inbound_of_another_type_gets_no_key(self):
+        self.inbound(1, "hysteria")  # saved as vless
+        self.xui.add(1, "1_bob", uuid="filled", auth="its-own")
+        self.add_account("eve")
+        with patch.object(refresh, "settings_of", side_effect=ValueError):
+            self.assertEqual(self.run_jobs(), [])
+        self.assertEqual(self.run_jobs(), ["add", "update"])
+
+    def test_nobody_is_added_with_a_key_from_old_settings(self):
+        self.inbound(1, "shadowsocks", {"method": AES_128})
+        self.inbound(2, "mtproto", {"fakeTlsDomain": "front.example.com"})
+        self.inbound(3, "trojan")
+        self.run_jobs()
+        self.add_account("eve")
+        self.xui.settings[1]["method"] = AES_256
+        sync = account_jobs.sync_new_accounts
+        with patch.object(refresh, "settings_of", side_effect=ValueError):
+            self.assertEqual(self.run_jobs(sync), ["add"])
+        self.assertIn("3_eve", self.xui.inbounds[3])
+        self.assertEqual(self.run_jobs(sync), ["add", "add"])
+        self.assertEqual(len(self.xui.client("1_eve")["password"]), 44)
+
+    def test_broken_clients_stop_no_job(self):
+        self.inbound(1, "trojan")
+        self.elsewhere(Account, self.add_account("eve").id, enable=False)
+        clients = [None, "x", {}, {"email": 5}, {"email": ["1_x"]}]
+        clients += [{"email": "1_gone"}, {"email": "1_eve", "enable": True}]
+        self.xui.changes[1] = {"settings": {"clients": clients}}
+        self.assertEqual(self.run_jobs(), ["add", "disable", "delete"])
+        self.assertEqual(
+            self.xui.calls[-2:], [("disable", ("1_eve",)), ("delete", ("1_gone",))]
+        )
+
     def test_types_without_customers_get_none(self):
         for key, protocol in enumerate(("tun", "tunnel", "http"), 1):
             self.inbound(key, protocol)
@@ -379,6 +432,24 @@ class KeyJobsTest(AccountsCase):
         self.assertEqual(shared["id"], self.uuid())
         self.assertEqual(self.run_jobs(), [])
 
+    def test_a_shared_client_without_an_id_keeps_the_key_of_its_own(self):
+        self.inbound(5, "shadowsocks", {"method": AES_256})
+        self.inbound(8, "trojan")
+        self.run_jobs()
+        shared = self.xui.inbounds[5]["5_bob"]
+        self.xui.inbounds[8]["5_bob"] = shared
+        for id_ in ("", None, "***"):
+            shared["id"] = id_
+            self.assertEqual(self.run_jobs(), [])
+        del shared["id"]
+        self.xui.after["update"] = lambda: shared.pop("id", None)
+        for _ in range(2):
+            self.assertEqual(self.run_jobs(), [])
+        self.replace_link()
+        self.run_jobs()
+        self.assert_key(5)
+        self.assertEqual(self.run_jobs(), [])
+
     def test_a_replaced_link_reaches_a_client_of_another_inbound(self):
         self.inbound(8, "trojan")
         self.run_jobs()
@@ -397,6 +468,35 @@ class KeyJobsTest(AccountsCase):
             self.assertEqual(self.clean_up(), ["disable"])
         update.assert_called_once()
         self.assertIs(self.xui.client("1_bob")["enable"], False)
+
+    def test_a_key_that_x_ui_only_says_it_took_still_turns_the_account_off(self):
+        self.inbound(1, "trojan")
+        self.run_jobs()
+        self.xui.client("1_bob")["password"] = "other"
+        self.elsewhere(Account, self.bob.id, enable=False)
+        with patch.object(self.xui, "update_client", return_value=True):
+            self.assertEqual(self.clean_up(), ["disable"])
+        self.assertNotIn("Failed to update", self.logs)
+        self.assertIs(self.xui.client("1_bob")["enable"], False)
+
+    def test_a_client_that_always_fails_does_not_keep_the_others_waiting(self):
+        self.inbound(1, "shadowsocks", {"method": AES_128})
+        self.add_account("eve")
+        self.run_jobs()
+        self.xui.settings[1]["method"] = AES_256
+        now = [100.0]
+        self.xui.after["update"] = lambda: now.__setitem__(0, now[0] + 21)
+        self.xui.skipped = {"1_bob"}
+        with patch.object(account_jobs.time, "monotonic", lambda: now[0]):
+            self.assertEqual(self.clean_up(), ["update"])
+            self.assertEqual(self.xui.calls[-1], ("update", ("1_bob",)))
+            # who is not in turn is still turned off or deleted
+            self.elsewhere(Account, self.bob.id, enable=False)
+            self.xui.add(1, "1_gone")
+            self.assertEqual(self.clean_up(), ["update", "disable", "delete"])
+            self.assertEqual(len(self.xui.client("1_eve")["password"]), 44)
+            self.clean_up()
+            self.assertEqual(self.xui.calls[1], ("update", ("1_bob",)))
 
     def test_the_time_limit_and_the_next_runs(self):
         self.inbound(1, "shadowsocks", {"method": AES_128})

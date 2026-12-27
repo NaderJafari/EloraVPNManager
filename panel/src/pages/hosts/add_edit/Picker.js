@@ -110,6 +110,7 @@ const noteOf = ({ id, missing, available, internal_only }) => {
 // memo: each key typed in the form would draw up to 500 of them
 const Row = memo(({ row, disabled, showErrors, onChange }) => {
   const { key, id, type, network, security, port, remark, flow, saved, ticked, label } = row;
+  const ownFormat = OWN_FORMATS[type];
   const note = noteOf(row);
   const nameless = showErrors && (isAdded(row) || isEdited(row)) && !remark.trim();
   return (
@@ -123,8 +124,10 @@ const Row = memo(({ row, disabled, showErrors, onChange }) => {
         />
       </TableCell>
       <TableCell>{typeName(type)}</TableCell>
-      <TableCell>{network}</TableCell>
-      <TableCell>{security && security !== 'none' ? security.toUpperCase() : ''}</TableCell>
+      <TableCell>{ownFormat ? '' : network}</TableCell>
+      <TableCell>
+        {!ownFormat && security && security !== 'none' ? security.toUpperCase() : ''}
+      </TableCell>
       <TableCell>{port}</TableCell>
       <TableCell className="wide" data-label="Name">
         {id || row.available ? (

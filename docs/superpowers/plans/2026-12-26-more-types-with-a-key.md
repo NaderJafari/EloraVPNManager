@@ -27,8 +27,8 @@
 - **An account whose UUID is not a UUID** (possible only for very old rows, the model refuses them now) is skipped on TUIC with one log line per run and inbound that holds a count, and its link is left out.
 - **Only the type's own field is compared**, not every field Elora sends. An `id` that x-ui drops or fills for a Trojan client must not cause an update on each run.
 - **TUIC's values are read from the inbound only**, not from x-ui's options row: x-ui works that row out from the same settings, and the cleanup job does not ask for it. Two sources would let the saved copy change back and forth.
-- **Keys are compared only with settings that this run read.** When the reply cannot be read, the old copy may hold an old method or domain. The rest of the cleanup goes on (as `apply_flow` does it today with `inbound.settings is not saved`).
-- **Key updates have a time limit:** 20 seconds per inbound and run (`KEY_SECONDS`), then the next run goes on. A changed Shadowsocks 2022 method means one request per customer, all under the host's lock.
+- **Keys that depend on x-ui's settings (Shadowsocks of any method, MTProto) are compared, and given to new accounts, only with settings that this run read.** When the reply cannot be read, the old copy may hold an old method or domain. The keys of the other types are always compared, so a replaced link reaches x-ui; before the first read only when the reply names the type that Elora has. The rest of the cleanup goes on (as `apply_flow` does it today with `inbound.settings is not saved`).
+- **Key updates have a time limit:** 20 seconds per inbound and run (`KEY_SECONDS`), then the next run goes on after the client that was tried last. A changed Shadowsocks 2022 method means one request per customer, all under the host's lock.
 - **Derived keys** (Shadowsocks 2022, MTProto) are compared only when the number before `_` in the client's name is this inbound's key: a client that x-ui shares between inbounds would get another key on each of them. Keys that are the plain UUID are compared as today.
 - The key always comes from the account's saved `uuid`, never from the text in the address of `/sub`.
 
@@ -63,12 +63,12 @@ def params_of(inbound) -> Dict[str, Any]   # its settings, or {"protocol": inbou
 | vless, vmess | `{"id": uuid}` |
 | trojan | `{"password": uuid}` |
 | shadowsocks, other methods or none known | `{"password": uuid}` |
-| `2022-blake3-aes-128-gcm` / `2022-blake3-aes-256-gcm` | `{"password": base64(sha256(uuid)[:16 / :32])}`, standard base64 with padding |
+| `2022-blake3-aes-128-gcm` / `2022-blake3-aes-256-gcm` | `{"password": base64(sha256("elora-shadowsocks:" + uuid)[:16 / :32])}`, standard base64 with padding |
 | any other `2022` method | None |
 | hysteria | `{"auth": uuid}` |
 | tuic | `{"id": canonical, "password": canonical}` with `canonical = str(UUID(uuid))`; None when it is not a UUID |
 | masque | `{"password": uuid}`; None when `email` holds `:` |
-| mtproto | `{"secret": "ee" + sha256(uuid)[:16] as hex + domain as UTF-8 in hex}`, domain from `settings["domain"]` |
+| mtproto | `{"secret": "ee" + sha256("elora-mtproto:" + uuid)[:16] as hex + domain as UTF-8 in hex}`, domain from `settings["domain"]` |
 | everything else | None |
 
 - [ ] Test the table with fixed expected texts (work them out once by hand with `hashlib`), a non-UUID for TUIC, a `:` for MASQUE.

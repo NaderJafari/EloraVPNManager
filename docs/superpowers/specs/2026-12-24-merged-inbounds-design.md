@@ -175,11 +175,11 @@ Each key comes from the account's UUID, so replacing a subscription link replace
 |---|---|---|
 | VLESS, VMess | UUID | `vless://`, `vmess://` |
 | Trojan, Shadowsocks | Password = UUID, as today | `trojan://`, `ss://` |
-| Shadowsocks 2022 | SHA-256 of the UUID text, cut to the key length (16 or 32 bytes), in base64. Not with ChaCha: see "Not checked" | `ss://` |
+| Shadowsocks 2022 | SHA-256 of `elora-shadowsocks:` and the UUID text, cut to the key length (16 or 32 bytes), in base64. Not with ChaCha: see "Not checked" | `ss://` |
 | Hysteria 1 and 2 | Auth = UUID | `hysteria://`, `hysteria2://` |
 | TUIC | ID and password = UUID. An old account whose ID is not a real UUID is skipped, with a warning on the inbound | `tuic://` |
 | MASQUE | Password = UUID; the user is the account's name on the server | `masque://` |
-| MTProto | FakeTLS secret from the SHA-256 of the UUID text and the inbound's domain | `tg://proxy`, which has no place for a name |
+| MTProto | FakeTLS secret from the first 16 bytes of the SHA-256 of `elora-mtproto:` and the UUID text, and the inbound's domain. Customers share this link, so it must not hold their Shadowsocks key | `tg://proxy`, which has no place for a name |
 | WireGuard, AmneziaWG | Private key from the SHA-256 of the UUID text with a fixed label; x-ui works out the public key and assigns the address | `wireguard://`, `vpn://` |
 | HTTP, Mixed | The inbound's own shared account | `http://`, `socks5://` |
 | Tunnel, TUN | None | None |

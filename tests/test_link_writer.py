@@ -301,10 +301,10 @@ AES_256 = "2022-blake3-aes-256-gcm"
 CHACHA = "2022-blake3-chacha20-poly1305"
 SERVER_KEY = "invented+server/key+for/tests+0000000000000="
 # from `hashlib` by hand, never from the code
-UUID_2022 = "11111111-2222-4333-8444-000000000000"
-KEY_16 = "QNjjgkZBcKl+0dt/jFUW7A=="
-KEY_32 = "QNjjgkZBcKl+0dt/jFUW7LEdcwspRdN2eUmAhGyuQgM="
-SECRET = "eecf4c4732fd3b8f8a55b60871950a2f22742e6578616d706c652e636f6d"  # t.example.com
+UUID_2022 = "11111111-2222-4333-8444-000000000005"
+KEY_16 = "qCqtfa/kRRfBp8P8tB+P8g=="
+KEY_32 = "qCqtfa/kRRfBp8P8tB+P8vR6DSggZ4bnLV7p067OEY0="
+SECRET = "eeabcaa565c0d40ba92ef3c9bff8afae60742e6578616d706c652e636f6d"  # t.example.com
 PIN = "00112233445566778899aabbccddeeff" * 2
 PIN_64 = "ABEiM0RVZneImaq7zN3u/wARIjNEVWZ3iJmqu8zd7v8="
 
@@ -367,8 +367,8 @@ class OwnFormatTest(unittest.TestCase):
     def test_shadowsocks_2022(self):
         server = "invented%2Bserver%2Fkey%2Bfor%2Ftests%2B0000000000000%3D"
         for method, key in (
-            ("2022-blake3-aes-128-gcm", "QNjjgkZBcKl%2B0dt%2FjFUW7A%3D%3D"),
-            (AES_256, "QNjjgkZBcKl%2B0dt%2FjFUW7LEdcwspRdN2eUmAhGyuQgM%3D"),
+            ("2022-blake3-aes-128-gcm", "qCqtfa%2FkRRfBp8P8tB%2BP8g%3D%3D"),
+            (AES_256, "qCqtfa%2FkRRfBp8P8tB%2BP8vR6DSggZ4bnLV7p067OEY0%3D"),
         ):
             self.assertEqual(unquote(key), KEY_16 if "128" in method else KEY_32)
             self.assertEqual(

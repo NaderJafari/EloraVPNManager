@@ -17,7 +17,7 @@ Connect a new server, so that customers of a zone can use it.
 3. Leave **Use HTTPS** on if the 3x-ui panel has a certificate. If the panel has a secret path, put it first in **Panel path**, for example `/secret/panel/api`.
 4. In **Sign in with**, choose **Username and password** or **API token**, and fill it in.
 5. Press **Connect**. Continue only when no step says **Failed**. If a step says **Warning**, read its reason.
-6. Tick the inbounds that customers should use, and check the **Name** of each. An MTProto inbound opens in Telegram, not in VPN apps. Customers see this name in their app until you give the link its own name.
+6. Tick the inbounds that customers should use, and check the **Name** of each. Customers see this name in their app until you give the link its own name. An MTProto inbound opens in Telegram, not in VPN apps.
 7. If customers connect through another address, for example a CDN, write it in **Address for customer links**. Otherwise leave it empty.
 8. To test the server before customers see it, turn **Host is on** off now, and read the next section after you save.
 9. Press **Save**. If the host is on, all active accounts of the zone are added to the server within about a minute.
