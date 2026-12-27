@@ -10,6 +10,11 @@
   --red: #ab2316;
   --red-soft: #fbe9e6;
   --green: #1d6b3a;
+  --ground: #f1f0ea;
+  --round-s: 6px;
+  --round: 10px;
+  --round-l: 16px;
+  --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
 }
 
 /* `:where` keeps these below every class. */
@@ -134,7 +139,7 @@ body,
   align-items: center;
   font-weight: 600;
   font-size: 19px;
-  padding: 0 16px 16px;
+  padding: 0 20px 16px;
 }
 .menu input {
   width: calc(100% - 24px);
@@ -144,7 +149,7 @@ body,
   background: #2b2b29;
   color: #fff;
   padding: 0 12px;
-  border-radius: 0;
+  border-radius: var(--round);
 }
 .menu input::placeholder {
   color: #bdbdb7;
@@ -153,14 +158,16 @@ body,
   font-size: 14px;
   font-weight: 500;
   color: #b5b5ae;
-  margin: 12px 16px 2px;
+  margin: 12px 20px 2px;
 }
 .menu a,
 .menu button {
   display: flex;
   justify-content: space-between;
-  width: 100%;
-  padding: 4px 16px;
+  width: calc(100% - 16px);
+  margin: 0 8px;
+  padding: 4px 12px;
+  border-radius: var(--round);
   min-height: 32px;
   align-items: center;
   font-weight: 500;
@@ -175,6 +182,7 @@ body,
   color: var(--ink);
   padding: 0 8px;
   font-weight: 600;
+  border-radius: var(--round-s);
 }
 .menu a[aria-current] b {
   background: var(--ink);
@@ -191,6 +199,7 @@ body,
   height: 100%;
   min-width: 0;
   overflow: hidden;
+  background: var(--ground);
 }
 .path {
   display: flex;
@@ -208,6 +217,7 @@ body,
   padding: 0 8px;
   font-weight: 500;
   text-decoration: none;
+  border-radius: var(--round-s);
 }
 .path a:hover {
   background: var(--yellow-soft);
@@ -234,9 +244,9 @@ body,
 }
 .side {
   flex: 0 0 310px;
-  border-inline-end: 1px solid var(--line);
   overflow: auto;
-  background: #fafaf7;
+  padding: 4px 8px 16px;
+  padding-inline-start: 16px;
 }
 .cols:has(.panel) .side {
   display: none;
@@ -257,10 +267,12 @@ body,
 .panel {
   flex: 0 0 440px;
   min-width: 0;
-  border-inline-start: 3px solid var(--yellow);
   overflow: auto;
-  padding: 16px 24px 28px;
-  background: #fff;
+  border-radius: var(--round-l);
+  margin: 0 0 16px;
+  margin-inline-end: 16px;
+  padding: 24px 24px 28px;
+  background: linear-gradient(var(--yellow) 0 6px, #fff 6px);
 }
 .panel > header {
   display: flex;
@@ -280,6 +292,7 @@ body,
   font-size: 24px;
   margin: -8px 0 0;
   margin-inline-end: -12px;
+  border-radius: var(--round);
 }
 .close:hover {
   background: var(--yellow-soft);
@@ -312,6 +325,7 @@ body,
   align-items: center;
   justify-content: center;
   text-decoration: none;
+  border-radius: var(--round);
 }
 .btn:hover:not(:disabled) {
   background: var(--yellow-soft);
@@ -353,17 +367,21 @@ body,
 /* Tables; in a narrow page each row is a card */
 .table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #fff;
+  border-radius: var(--round-l);
+  overflow: hidden;
 }
 .table th {
   text-align: start;
   font-weight: 500;
   color: var(--muted);
   font-size: 14px;
-  padding: 8px 0;
-  padding-inline-end: 16px;
-  border-bottom: 2px solid var(--ink);
   white-space: nowrap;
+  padding: 12px 0 8px;
+  padding-inline-end: 16px;
+  border-bottom: 1px solid var(--line);
 }
 .table td {
   border-bottom: 1px solid var(--line);
@@ -371,12 +389,15 @@ body,
   padding-inline-end: 16px;
   overflow-wrap: break-word;
 }
+.table tbody:last-child tr:last-child td {
+  border-bottom: 0;
+}
 .table td.num {
   overflow-wrap: normal;
 }
 .table td:first-child,
 .table th:first-child {
-  padding-inline-start: 12px;
+  padding-inline-start: 20px;
 }
 .table .num {
   text-align: end;
@@ -410,6 +431,8 @@ html[lang='fa'] .table .num {
   background: #e4e4de;
   margin-top: 4px;
   max-width: 260px;
+  border-radius: 4px;
+  overflow: hidden;
 }
 td .bar {
   width: 128px;
@@ -418,6 +441,7 @@ td .bar {
   display: block;
   height: 100%;
   background: var(--ink);
+  border-radius: 4px;
 }
 .bar.hot i {
   background: var(--red);
@@ -429,6 +453,7 @@ td .bar {
   font-weight: 600;
   border: 1px solid #a5a59e;
   white-space: nowrap;
+  border-radius: var(--round-s);
 }
 .chip.ok {
   border-color: var(--green);
@@ -483,20 +508,20 @@ td .bar {
 .segs {
   display: flex;
   flex-wrap: wrap;
-  padding: 1px 0 0;
-  padding-inline-start: 1px;
+  gap: 8px;
 }
 .segs button {
-  border: 1px solid var(--ink);
-  margin: -1px 0 0;
-  margin-inline-start: -1px;
   min-height: 40px;
   padding: 0 12px;
   font-weight: 500;
+  border: 1px solid #a5a59e;
+  border-radius: var(--round);
+  background: #fff;
 }
 .segs [aria-pressed='true'],
 .segs [aria-checked='true'] {
   background: var(--ink);
+  border-color: var(--ink);
   color: #fff;
 }
 .segs button:hover:not([aria-pressed='true'], [aria-checked='true'], :disabled) {
@@ -531,6 +556,7 @@ td .bar {
   padding: 0 12px;
   min-height: 36px;
   font-weight: 500;
+  border-radius: var(--round-s);
 }
 
 /* Form fields */
@@ -553,7 +579,7 @@ td .bar {
   min-height: 44px;
   min-width: 0;
   border: 1px solid var(--edge);
-  border-radius: 0;
+  border-radius: var(--round);
   background: #fff;
   padding: 0 12px;
   font-size: 16px;
@@ -617,20 +643,27 @@ td .bar {
 .joined {
   display: flex;
 }
+.joined input {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
 .joined .btn {
   border-inline-start: 0;
   border-color: var(--edge);
   flex: none;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
 .option {
   display: flex;
   justify-content: space-between;
   gap: 12px;
   width: 100%;
-  margin: 0 0 -1px;
   padding: 12px 12px;
   border: 1px solid #8b8b86;
   font-size: 16px;
+  margin: 0 0 8px;
+  border-radius: var(--round);
 }
 .option[aria-pressed='true'],
 .option[aria-checked='true'] {
@@ -643,9 +676,10 @@ td .bar {
   background: var(--quiet);
 }
 .calendar {
-  border: 1px solid var(--ink);
   padding: 8px;
   max-width: 328px;
+  border: 1px solid var(--edge);
+  border-radius: var(--round);
 }
 .calendar header {
   display: flex;
@@ -657,6 +691,7 @@ td .bar {
   width: 44px;
   height: 44px;
   text-align: center;
+  border-radius: var(--round-s);
 }
 .calendar .days {
   display: grid;
@@ -666,6 +701,7 @@ td .bar {
 .calendar .days button {
   min-height: 40px;
   text-align: center;
+  border-radius: var(--round-s);
 }
 .calendar button:hover {
   background: var(--yellow-soft);
@@ -683,6 +719,7 @@ td .bar {
   background: var(--yellow-soft);
   padding: 12px 16px;
   margin: 8px 0;
+  border-radius: var(--round);
 }
 .split {
   display: flex;
@@ -699,6 +736,7 @@ td .bar {
   grid-template-columns: 1fr 1fr 1.4fr auto;
   align-items: end;
   gap: 0 12px;
+  border-radius: var(--round);
 }
 .level legend {
   font-weight: 600;
@@ -711,8 +749,8 @@ td .bar {
   background: var(--red-soft);
 }
 .sums {
-  border-top: 2px solid var(--ink);
   margin: 16px 0;
+  border-top: 1px solid var(--line);
 }
 .sums p {
   display: flex;
@@ -722,6 +760,10 @@ td .bar {
   padding: 8px 0;
   border-bottom: 1px solid var(--line);
 }
+.sums p:last-child,
+.facts div:last-child {
+  border-bottom: 0;
+}
 .sums .total {
   font-weight: 600;
 }
@@ -729,14 +771,26 @@ td .bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 12px;
-  width: 100%;
-  padding: 12px 0;
-  padding-inline-end: 24px;
-  border-bottom: 1px solid var(--line);
   align-items: center;
   position: relative;
   text-decoration: none;
   overflow-wrap: anywhere;
+  width: calc(100% + 24px);
+  margin: 0 -12px;
+  padding: 12px;
+  padding-inline-end: 28px;
+  border-radius: var(--round);
+}
+.row + .row::before {
+  content: '';
+  position: absolute;
+  inset: 0 12px auto;
+  height: 1px;
+  background: var(--line);
+}
+.row:is(:hover, [aria-current])::before,
+.row:is(:hover, [aria-current]) + .row::before {
+  opacity: 0;
 }
 .row::after {
   content: '';
@@ -759,17 +813,19 @@ td .bar {
 .row:hover {
   background: var(--quiet);
 }
-.side .row {
-  padding-inline-start: 16px;
+.side .row,
+.pick .row {
+  width: 100%;
+  margin: 0;
+}
+.side .row:hover:not([aria-current]) {
+  background: #fff;
 }
 .side .row[aria-current] {
   background: var(--yellow);
 }
 .side .row[aria-current] .muted {
   color: var(--ink);
-}
-.pick .row {
-  padding-inline-start: 12px;
 }
 .pick .row::after {
   content: none;
@@ -797,7 +853,7 @@ td .bar {
 .write,
 .help {
   display: grid;
-  gap: 0 48px;
+  gap: 16px;
 }
 .half > *,
 .record > *,
@@ -810,14 +866,52 @@ td .bar {
 }
 .record {
   grid-template-columns: minmax(300px, 430px) minmax(0, 1fr);
-  column-gap: 56px;
 }
+/* Tiles: what belongs together stands on one */
+.record > :first-child,
+.record section,
+.half section,
+.section,
+.write > *,
+.help > * {
+  background: #fff;
+  border-radius: var(--round-l);
+  padding: 20px 24px;
+}
+.record > :first-child {
+  align-self: start;
+}
+.record section + section,
+.half section + section {
+  margin-top: 16px;
+}
+/* a part inside a tile gets no tile of its own */
+.half section section {
+  padding: 0;
+}
+.half,
+.write {
+  margin-top: 16px;
+}
+.panel .segs {
+  margin: 8px 0;
+}
+.narrow > h2:first-child,
+.narrow > form > h2:first-child {
+  margin-top: 8px;
+}
+:is(section, .write > *, .panel, .dialog) .table {
+  border-radius: 0;
+}
+:is(section, .write > *, .panel, .dialog) .table :is(td, th):first-child {
+  padding-inline-start: 0;
+}
+:is(.record, .half) section > h2:first-child,
 .record section:first-child h2 {
   margin-top: 0;
 }
 .write {
   grid-template-columns: minmax(0, 620px) minmax(0, 1fr);
-  column-gap: 56px;
   align-items: start;
 }
 .write aside {
@@ -843,6 +937,7 @@ td .bar {
   display: block;
   padding: 8px 12px;
   text-decoration: none;
+  border-radius: var(--round-s);
 }
 .help nav a:hover {
   text-decoration: underline;
@@ -883,16 +978,19 @@ td .bar {
   margin: 16px 0;
   padding: 4px 16px;
   background: var(--yellow-soft);
+  border-radius: var(--round);
 }
 .article code {
   background: var(--quiet);
   padding: 0 4px;
+  border-radius: 4px;
 }
 .article pre {
   background: var(--quiet);
   padding: 12px 16px;
   overflow-x: auto;
   text-align: left;
+  border-radius: var(--round);
 }
 .article pre code {
   padding: 0;
@@ -919,11 +1017,13 @@ td .bar {
   background: var(--yellow-soft);
   padding: 12px 16px;
   margin: 8px 0;
+  border-radius: var(--round);
 }
 .context {
   background: var(--quiet);
   padding: 12px 16px;
   font-size: 16px;
+  border-radius: var(--round);
 }
 .context p {
   display: flex;
@@ -936,15 +1036,15 @@ td .bar {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   margin: 8px 0 20px;
-  border-top: 2px solid var(--ink);
+  gap: 12px;
 }
 .figure {
   display: grid;
   align-content: start;
-  padding: 12px 0;
-  padding-inline-end: 16px;
-  border-bottom: 1px solid var(--line);
   text-decoration: none;
+  padding: 16px 20px;
+  background: #fff;
+  border-radius: var(--round-l);
 }
 .figure b {
   font-size: 30px;
@@ -972,19 +1072,22 @@ a.figure:hover {
   vertical-align: middle;
 }
 .narrow {
-  max-width: 560px;
+  max-width: 608px;
+  margin: 8px 0 16px;
+  background: #fff;
+  border-radius: var(--round-l);
+  padding: 12px 24px 16px;
 }
 .line {
   border-bottom: 1px solid var(--line);
   padding-bottom: 8px;
 }
 .section {
-  border-top: 2px solid var(--ink);
-  padding-bottom: 16px;
-  margin-top: 24px;
+  margin-top: 16px;
+  padding: 20px 24px;
 }
 .section h2 {
-  margin: 12px 0 2px;
+  margin: 0 0 4px;
 }
 .state {
   padding: 40px 0;
@@ -992,9 +1095,10 @@ a.figure:hover {
 }
 .waiting-line {
   height: 20px;
-  background: #ecece7;
   margin: 20px 0;
   max-width: 820px;
+  background: #e2e1d9;
+  border-radius: var(--round-s);
 }
 .waiting-line:nth-child(odd) {
   max-width: 640px;
@@ -1061,6 +1165,7 @@ a.figure:hover {
   border: 1px solid var(--line);
   padding: 4px 16px;
   margin: 8px 0;
+  border-radius: var(--round);
 }
 
 /* Charts are always read left to right */
@@ -1069,6 +1174,12 @@ a.figure:hover {
   max-width: 980px;
   display: block;
   direction: ltr;
+}
+.chart-box {
+  background: #fff;
+  border-radius: var(--round-l);
+  padding: 16px 20px 8px;
+  max-width: 1020px;
 }
 .chart text {
   font-size: 12px;
@@ -1082,6 +1193,7 @@ a.figure:hover {
   width: 12px;
   height: 12px;
   margin-inline-end: 8px;
+  border-radius: 3px;
 }
 .legend span {
   margin-inline-end: 16px;
@@ -1097,10 +1209,10 @@ a.figure:hover {
   padding: 20px;
 }
 .box {
-  background: #fff;
-  padding: 28px 32px 24px;
   width: min(400px, 100%);
-  border-top: 8px solid var(--yellow);
+  border-radius: var(--round-l);
+  padding: 36px 32px 24px;
+  background: linear-gradient(var(--yellow) 0 8px, #fff 8px);
 }
 .box.wide {
   width: min(1040px, 100%);
@@ -1126,10 +1238,11 @@ a.figure:hover {
 
 .dialog {
   border: 0;
-  border-top: 8px solid var(--yellow);
-  padding: 24px 24px;
   width: min(480px, calc(100vw - 32px));
   color: inherit;
+  border-radius: var(--round-l);
+  padding: 32px 24px 24px;
+  background: linear-gradient(var(--yellow) 0 8px, #fff 8px);
 }
 .dialog::backdrop {
   background: #0009;
@@ -1147,11 +1260,12 @@ a.figure:hover {
     600 17px/1.4 ui-monospace,
     monospace;
   overflow-wrap: anywhere;
+  border-radius: var(--round);
 }
 .toast {
   background: var(--ink) !important;
   color: #fff !important;
-  border-radius: 0 !important;
+  border-radius: var(--round) !important;
   border-inline-start: 8px solid var(--yellow);
   max-width: min(480px, calc(100vw - 32px)) !important;
 }
@@ -1170,16 +1284,21 @@ a.figure:hover {
   .table,
   .table tbody {
     display: block;
+    background: none;
+    border-radius: 0;
   }
   .table tr {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px 16px;
-    border-bottom: 1px solid #a5a59e;
-    padding: 12px 0;
+    background: #fff;
+    border-radius: var(--round-l);
+    padding: 16px;
+    margin-bottom: 12px;
   }
   .table td,
   .table td:first-child,
+  .table .num,
   .table .num + :not(.num) {
     min-width: 0;
     border: 0;
@@ -1229,8 +1348,9 @@ a.figure:hover {
 @media (max-width: 1180px) {
   .panel {
     position: absolute;
-    inset-block: 0;
-    inset-inline: auto 0;
+    inset-block: 0 16px;
+    inset-inline: auto 16px;
+    margin: 0;
     width: 440px;
     z-index: 3;
     box-shadow: 0 0 24px #0003;
@@ -1298,6 +1418,7 @@ a.figure:hover {
     padding: 0 12px;
     margin: 0;
     border: 0;
+    border-radius: 0;
     border-inline-end: 1px solid #55554f;
     flex: none;
     max-width: 48vw;
@@ -1326,10 +1447,9 @@ a.figure:hover {
     position: fixed;
     inset: 0;
     width: 100%;
-    border: 0;
-    border-top: 6px solid var(--yellow);
+    border-radius: 0;
     z-index: 6;
-    padding: 16px 16px 28px;
+    padding: 20px 16px 28px;
   }
   .page > .segs {
     flex-wrap: nowrap;
@@ -1350,6 +1470,67 @@ a.figure:hover {
   }
   .page > .actions .btn {
     flex: 1 1 auto;
+  }
+}
+/* Small answers to the hand, and a short entrance */
+@media (prefers-reduced-motion: no-preference) {
+  .btn,
+  .row,
+  .segs button,
+  .option,
+  .menu a,
+  .menu button,
+  .path a,
+  .table tr.opens td,
+  .field :is(input, select, textarea) {
+    transition:
+      background-color 140ms var(--ease),
+      border-color 140ms var(--ease),
+      transform 140ms var(--ease);
+  }
+  :is(.btn, .segs button, .option):active:not(:disabled, div) {
+    transform: scale(0.97);
+  }
+  a.figure {
+    transition:
+      background-color 180ms var(--ease),
+      transform 180ms var(--ease);
+  }
+  a.figure:hover {
+    transform: translateY(-3px);
+  }
+  .page > * {
+    animation: enter 260ms var(--ease);
+  }
+  .panel,
+  .dialog {
+    animation: enter 220ms var(--ease);
+  }
+  .bar i {
+    transform-origin: left;
+    animation: grow 600ms var(--ease);
+  }
+  [dir='rtl'] .bar i {
+    transform-origin: right;
+  }
+  .waiting-line {
+    animation: wait 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes wait {
+  to {
+    opacity: 0.45;
   }
 }
 @media (prefers-reduced-motion: reduce) {
