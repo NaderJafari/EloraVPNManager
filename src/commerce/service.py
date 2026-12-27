@@ -72,6 +72,7 @@ from src.hosts import service as host_service
 from src.exc import EloraApplicationError
 from src.topup import resume, service as topup_service
 from src.users.models import User
+from src.utils.search import text_like
 
 TransactionSortingOptions = Enum(
     "TransactionSortingOptions",
@@ -364,7 +365,7 @@ def get_transactions(
                 cast(Transaction.id, String).ilike(f"%{q}%"),
                 cast(Transaction.order_id, String).ilike(f"%{q}%"),
                 cast(Transaction.payment_id, String).ilike(f"%{q}%"),
-                Transaction.description.ilike(f"%{q}%"),
+                text_like(Transaction.description, f"%{q}%"),
             )
         )
 
@@ -511,7 +512,7 @@ def get_services(
         query = query.filter(
             or_(
                 cast(Service.id, String).ilike(f"%{q}%"),
-                Service.name.ilike(f"%{q}%"),
+                text_like(Service.name, f"%{q}%"),
             )
         )
 
@@ -1248,8 +1249,8 @@ def get_orders(
             or_(
                 cast(Order.id, String).ilike(f"%{q}%"),
                 Order.user.has(user_service.matches(q)),
-                Order.account.has(Account.email.ilike(f"%{q}%")),
-                Order.service.has(Service.name.ilike(f"%{q}%")),
+                Order.account.has(text_like(Account.email, f"%{q}%")),
+                Order.service.has(text_like(Service.name, f"%{q}%")),
             )
         )
         # digits also match phone numbers: the order with this very ID comes first
@@ -2130,8 +2131,8 @@ def get_payment_accounts(
             or_(
                 PaymentAccount.card_number.ilike(f"%{q}%"),
                 PaymentAccount.account_number.ilike(f"%{q}%"),
-                PaymentAccount.owner_name.ilike(f"%{q}%"),
-                PaymentAccount.owner_family.ilike(f"%{q}%"),
+                text_like(PaymentAccount.owner_name, f"%{q}%"),
+                text_like(PaymentAccount.owner_family, f"%{q}%"),
             )
         )
 

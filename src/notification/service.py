@@ -19,6 +19,7 @@ from src.notification.schemas import (
     NotificationModify,
 )
 from src.users.models import User
+from src.utils.search import text_like
 
 NotificationSortingOptions = Enum(
     "NotificationSortingOptions",
@@ -176,8 +177,8 @@ def get_notifications(
     if q:
         query = query.filter(
             or_(
-                Notification.message.ilike(f"%{q}%"),
-                Notification.details.ilike(f"%{q}%"),
+                text_like(Notification.message, f"%{q}%"),
+                text_like(Notification.details, f"%{q}%"),
             )
         )
 

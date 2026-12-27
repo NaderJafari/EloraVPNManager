@@ -45,6 +45,7 @@ from src.discount.schemas import (
 from src.notification.models import Notification
 from src.notification.schemas import NotificationStatus
 from src.users.models import User
+from src.utils.search import text_like
 
 # no 0 O 1 I L, so a code read aloud or typed from a screenshot survives
 PERSONAL_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -563,7 +564,7 @@ def list_offers(
         )
         query = query.filter(
             or_(
-                DiscountOffer.name.ilike(like, escape="\\"),
+                text_like(DiscountOffer.name, like, escape="\\"),
                 exists().where(
                     DiscountCode.offer_id == DiscountOffer.id,
                     DiscountCode.code.ilike(like, escape="\\"),

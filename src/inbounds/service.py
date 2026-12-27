@@ -21,6 +21,7 @@ from src.inbounds.schemas import (
     InboundModify,
     PinnedLink,
 )
+from src.utils.search import text_like
 
 InboundSortingOptions = Enum(
     "InboundSortingOptions",
@@ -178,8 +179,8 @@ def get_inbounds(
     if q:
         query = query.filter(
             or_(
-                Inbound.remark.ilike(f"%{q}%"),
-                Inbound.host.has(Host.name.ilike(f"%{q}%")),
+                text_like(Inbound.remark, f"%{q}%"),
+                Inbound.host.has(text_like(Host.name, f"%{q}%")),
                 Inbound.links.any(link_search(q)),
             )
         )

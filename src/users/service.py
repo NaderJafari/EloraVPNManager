@@ -20,6 +20,7 @@ from src.inbounds.models import Inbound, InboundAddress
 from src.referral.models import Referral
 from src.users.models import User, USERNAME_REGEXP
 from src.users.schemas import UserCreate, UserModify
+from src.utils.search import text_like
 
 # Table alias (not orm.aliased) so importing this module never forces mapper setup.
 _Referred = User.__table__.alias("referred")
@@ -322,10 +323,10 @@ def matches(q: str):
     text = f"%{q}%"
     name = func.coalesce(User.first_name, "") + " " + func.coalesce(User.last_name, "")
     return or_(
-        name.ilike(text),
+        text_like(name, text),
         User.username.ilike(text),
         User.telegram_username.ilike(text),
-        User.phone_number.ilike(text),
+        text_like(User.phone_number, text),
         cast(User.telegram_chat_id, String).ilike(text),
         cast(User.id, String) == q,
     )
@@ -391,9 +392,9 @@ def get_users(
         account_match = exists().where(
             Account.user_id == User.id,
             or_(
-                Account.email.ilike(f"%{q}%"),
+                text_like(Account.email, f"%{q}%"),
                 Account.uuid.ilike(f"%{q}%"),
-                Account.user_title.ilike(f"%{q}%"),
+                text_like(Account.user_title, f"%{q}%"),
             ),
         )
         query = query.filter(

@@ -23,7 +23,7 @@ Each row shows the customer, the amount and how long it has waited. Above the li
 2. Press Enter. The results are in four groups: **Users**, **Accounts**, **Orders** and **Payments**.
 3. Press a result to open it. **Show all** opens the full list of a group.
 
-You can write a name, a phone number, a Telegram username, the title or UUID of an account, or a number. A `#` or `@` before it does not matter, and Persian digits work too.
+You can write a name, a phone number, a Telegram username, the title or UUID of an account, or a number. A `#` or `@` before it does not matter, and Persian digits work too, also for a name saved with them.
 
 ## Rules and limits
 
