@@ -18,7 +18,8 @@ import AccountForm from './AccountForm';
 import { period } from './list';
 import { withMoreDays } from './rows';
 
-const AddTime = ({ id }) => {
+const AddTime = ({ account }) => {
+  const { id } = account;
   const [adding, setAdding] = useState(0);
   const add = (count) => {
     setAdding(count);
@@ -46,6 +47,9 @@ const AddTime = ({ id }) => {
   return (
     <>
       <h3>{t('Add time')}</h3>
+      {!account.enable && withMoreDays(account, 1).enable && (
+        <p className="muted">{t('This account is off. Adding days turns it on.')}</p>
+      )}
       <div className="actions">
         {[1, 3, 7].map((count) => (
           <Button
@@ -127,7 +131,7 @@ const Details = ({ account }) => {
             </Button>
           </>
         }
-        extra={account.expired_at && <AddTime id={account.id} />}
+        extra={account.expired_at && <AddTime account={account} />}
         sections={[
           [t('Belongs to'), user && <Row {...userRow(user)} />],
           reserve && [t('Reserve'), <Row key="reserve" {...orderRow(reserve)} />],

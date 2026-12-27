@@ -19,7 +19,7 @@ Above the list are the numbers of active, disabled and all accounts. Test accoun
 At the top of the list, **New account** makes an account by hand. Press a row to open the page of an account. The other actions are there.
 
 - **Renew** or **Sell a reserve** opens a new order for this account.
-- **Add time** adds days at once, without an order. An account that ended counts from now, and turns on again if it has data left.
+- **Add time** adds days at once, without an order. An account that ended counts from now, and turns on again if it has data left, also when an admin had turned it off.
 - **Edit** changes the fields below.
 - **Usage** shows download and upload by hour or by day. **Download image** saves a Persian table for the customer. On a phone the button is **Share image**.
 - **Copy link** copies the subscription link.

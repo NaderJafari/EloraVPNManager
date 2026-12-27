@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import HttpService from 'components/httpService';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AccountForm from './AccountForm';
+import Account from './details';
 import dayjs from 'dayjs';
 import { withMoreDays } from './rows';
 import { usageOf } from './Usage';
@@ -76,4 +78,26 @@ test('an edit keeps the days that were added while the form was open', async () 
     data_limit: later.data_limit,
     expired_at: '2027-01-08T00:00:00.000Z'
   });
+});
+
+test('the buttons say it when more days turn an account on', async () => {
+  const off = { ...account, user_id: 1, enable: false, expired_at: '2026-01-01T00:00:00' };
+  const show = async (data) => {
+    HttpService.mockReturnValue({
+      get: jest.fn((url) => Promise.resolve({ data: url === 'accounts/1' ? data : {} }))
+    });
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/accounts/1']}>
+        <Routes>
+          <Route path="/accounts/:id" element={<Account />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    await screen.findByText('Add time');
+    const said = screen.queryByText('This account is off. Adding days turns it on.');
+    unmount();
+    return Boolean(said);
+  };
+  expect(await show(off)).toBe(true);
+  expect(await show({ ...off, used_traffic: 5 * GB })).toBe(false);
 });
