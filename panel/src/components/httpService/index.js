@@ -39,7 +39,8 @@ const HttpService = () => {
       const { status, data } = error?.response || {};
       if (status === 403 && RIGHTS_ANSWERS.includes(data?.detail))
         window.dispatchEvent(new Event(ADMIN_CHANGED));
-      if (error.code === 'ERR_NETWORK') notifyError(error);
+      // `quiet` is for a caller that shows the error itself
+      if (error.code === 'ERR_NETWORK' && !error.config?.quiet) notifyError(error);
 
       return Promise.reject(error);
     }

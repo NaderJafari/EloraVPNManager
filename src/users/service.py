@@ -16,6 +16,7 @@ from src.commerce.schemas import OrderStatus, PaymentStatus
 from src.commerce.schemas import TransactionCreate, TransactionType
 from src.commerce.service import create_transaction
 from src.discount.rules import spent_amount
+from src.inbounds.models import Inbound, InboundAddress
 from src.referral.models import Referral
 from src.users.models import User, USERNAME_REGEXP
 from src.users.schemas import UserCreate, UserModify
@@ -428,6 +429,16 @@ def remove_user(db: Session, db_user: User):
         raise HasHistoryError(
             "This customer has orders, payments or transactions. Disable them instead"
         )
+    # lazy: src.inbounds.service imports the hosts
+    from src.inbounds.service import lock_inbounds
+
+    # their saved addresses go too: a change of one of these inbounds must not wait
+    # for this and this for it
+    accounts = db.query(Account.id).filter(Account.user_id == db_user.id)
+    tunnels = db.query(InboundAddress.inbound_id).filter(
+        InboundAddress.account_id.in_(accounts)
+    )
+    lock_inbounds(db, Inbound.id.in_(tunnels))
     record(db, "customer.deleted", user_id=db_user.id, summary="Customer deleted")
     db.query(Referral).filter(
         or_(Referral.inviter_id == db_user.id, Referral.friend_id == db_user.id)

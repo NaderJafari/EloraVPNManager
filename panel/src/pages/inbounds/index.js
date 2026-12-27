@@ -1,10 +1,20 @@
-import { m } from 'ui/i18n';
-import { ListWithForm } from 'ui/List';
-import InboundForm from './InboundForm';
+import { t } from 'ui/i18n';
+import { Button } from 'ui/kit';
+import { List } from 'ui/List';
 import { inboundList } from './list';
 
+/** Inbounds are added in the form of their host, which reads them from x-ui. */
 const Inbounds = () => (
-  <ListWithForm list={inboundList} add={m('New inbound')} Form={InboundForm} />
+  <div className="ui">
+    <List
+      list={inboundList}
+      actions={
+        <Button kind="pri" to="/hosts">
+          {t('Add inbounds')}
+        </Button>
+      }
+    />
+  </div>
 );
 
 export default Inbounds;

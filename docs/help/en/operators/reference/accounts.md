@@ -44,9 +44,10 @@ At the top of the list, **New account** makes an account by hand and **Extend al
 - An account made here has no order and costs the customer nothing. To sell, create an order.
 - The system turns an account off when its time or traffic ends. More days or more traffic in **Edit** does not turn it on again: turn **Active** on in the same form, use **Add time**, or sell a renewal.
 - Changes reach the servers within a minute or two.
+- When you turn a host or an inbound off, its accounts are turned off there only. They stay **Active** here and work on the other hosts and inbounds of the zone. See [Hosts](hosts.md).
 - A new **IP limit** on an existing account is saved in the panel, but it does not reach the servers until the link is replaced or the zone changes.
 - When you change the zone, the link stays the same, but the customer must update the subscription in their app.
-- Changing the UUID stops the current link. Send the customer the new one.
+- Changing the UUID stops the current link and changes all keys of the customer on the servers. Send the customer the new one.
 - An account with a paid reserve cannot be deleted. Cancel the reserve order first.
 - **Extend all active accounts** changes every active account except test accounts, and sends each customer a message. It cannot be undone. If no answer comes, look at a few accounts before you try again: they may be extended already.
 

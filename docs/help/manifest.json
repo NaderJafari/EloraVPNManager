@@ -107,8 +107,20 @@
       "covers": [
         "src/hosts/",
         "panel/src/pages/hosts/",
-        "panel/src/pages/inbounds/",
-        "panel/src/pages/inbounds_configs/"
+        "panel/src/pages/inbounds/"
+      ]
+    },
+    {
+      "path": "operators/how-to/let-old-links-follow-x-ui",
+      "audience": "operators",
+      "type": "how-to",
+      "title": {
+        "en": "Let old links follow x-ui",
+        "fa": "پیروی لینک‌های قدیمی از x-ui"
+      },
+      "covers": [
+        "src/inbounds/",
+        "panel/src/pages/inbounds/"
       ]
     },
     {
@@ -417,26 +429,13 @@
       "audience": "operators",
       "type": "reference",
       "title": {
-        "en": "Inbounds",
-        "fa": "اینباندها"
+        "en": "Inbounds and links",
+        "fa": "اینباندها و لینک‌ها"
       },
       "covers": [
         "src/inbounds/",
         "src/middleware/",
         "panel/src/pages/inbounds/"
-      ]
-    },
-    {
-      "path": "operators/reference/inbound-configs",
-      "audience": "operators",
-      "type": "reference",
-      "title": {
-        "en": "Inbound Configs",
-        "fa": "کانفیگ‌ها"
-      },
-      "covers": [
-        "src/inbound_configs/",
-        "panel/src/pages/inbounds_configs/"
       ]
     },
     {
@@ -536,13 +535,12 @@
       "audience": "operators",
       "type": "concepts",
       "title": {
-        "en": "Servers and configs",
-        "fa": "سرورها و کانفیگ‌ها"
+        "en": "Servers and links",
+        "fa": "سرورها و لینک‌ها"
       },
       "covers": [
         "src/hosts/",
-        "src/inbounds/",
-        "src/inbound_configs/"
+        "src/inbounds/"
       ]
     },
     {

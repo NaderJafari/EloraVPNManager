@@ -1,14 +1,15 @@
 import json
 import urllib.parse
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 import urllib3
 
 from src import config
-from src.hosts.schemas import HostResponse, HostType
+from src.hosts.schemas import HostConnection, HostType
 from src.logger import logger
+from src.middleware.bounded import BoundedAdapter
 
 _VERIFY_SSL: bool = bool(getattr(config, "X_UI_VERIFY_SSL", False))
 if not _VERIFY_SSL:
@@ -18,14 +19,76 @@ _RESERVED_DOT_EMAILS = frozenset({".", ".."})
 _BEARER_USERNAME_MARKERS = frozenset({"bearer", "api_token"})
 
 
+def uses_token(username: Optional[str]) -> bool:
+    """True when the password of this host is an API token."""
+    return (username or "").strip().lower() in _BEARER_USERNAME_MARKERS
+
+
+# By kind of refusal. An endpoint returns these texts, so they never quote x-ui.
+SIGN_IN_MESSAGES = {
+    "plain_http": "Port {port} expects HTTPS. Turn HTTPS on.",
+    "path": "x-ui did not answer at this path. "
+    "Check the panel path; it ends with /panel/api.",
+    "credentials": "x-ui refused the username or password. "
+    "After several wrong tries it also blocks correct ones for a while.",
+    "two_factor": "This x-ui asks for a two-factor code. Use an API token instead.",
+    "token": "x-ui refused the API token.",
+    "no_password": "This host has no password. Enter it first.",
+    "unavailable": "x-ui stopped answering during sign-in.",
+    "redirect": "The panel redirects to another address. "
+    "Enter the final address, port and HTTPS setting here.",
+}
+
+# A POST stays a POST and keeps its body; after the others it becomes a GET
+KEEPING_REDIRECTS = {307, 308}
+
+
 class XUIAuthenticationError(RuntimeError):
-    """Raised when authenticating or verifying a 3x-ui host fails."""
+    """Raised when authenticating or verifying a 3x-ui host fails.
+
+    `kind` is a key of SIGN_IN_MESSAGES."""
+
+    def __init__(self, message: str, kind: str):
+        super().__init__(message)
+        self.kind = kind
+
+
+class _PanelSession(requests.Session):
+    """Follows a redirect only on the same server: the password goes with it."""
+
+    def get_redirect_target(self, resp: requests.Response) -> Optional[str]:
+        try:
+            target = super().get_redirect_target(resp)
+            if not target or self._origin(resp.url) == self._origin(
+                urllib.parse.urljoin(resp.url, target)
+            ):
+                return target
+        except ValueError:
+            pass  # an address that cannot be read
+        raise XUIAuthenticationError(SIGN_IN_MESSAGES["redirect"], "redirect")
+
+    @staticmethod
+    def _origin(url: str) -> Tuple[str, Optional[str], Optional[int]]:
+        parts = urllib.parse.urlsplit(url)
+        default = {"http": 80, "https": 443}.get(parts.scheme)
+        return parts.scheme, parts.hostname, parts.port or default
 
 
 class XUI:
-    def __init__(self, host: HostResponse, api_token: Optional[str] = None):
+    def __init__(
+        self,
+        host: HostConnection,
+        api_token: Optional[str] = None,
+        timeout: Optional[float] = None,
+        sign_in_timeout: Optional[float] = None,
+    ):
         if host.type is HostType.x_ui_sanaei:
-            self.api = MHSANAEI(host=host, api_token=api_token)
+            self.api = MHSANAEI(
+                host=host,
+                api_token=api_token,
+                timeout=timeout,
+                sign_in_timeout=sign_in_timeout,
+            )
         elif host.type is HostType.x_ui_kafka:
             self.api = FRANZKAFKAYU(host=host)
         else:
@@ -44,12 +107,26 @@ class XUI:
 
 
 class MHSANAEI:
-    def __init__(self, host: HostResponse, api_token: Optional[str] = None):
+    def __init__(
+        self,
+        host: HostConnection,
+        api_token: Optional[str] = None,
+        timeout: Optional[float] = None,
+        sign_in_timeout: Optional[float] = None,
+    ):
         logger.debug("Init Sanaei 3X-UI client")
-        self._host: HostResponse = host
+        self._host: HostConnection = host
         self._verify_ssl: bool = _VERIFY_SSL
-        self._session = requests.Session()
+        request_timeout = config.X_UI_REQUEST_TIMEOUT if timeout is None else timeout
+        self._timeout: float = sign_in_timeout or request_timeout
+        self._session = _PanelSession()
         self._session.verify = self._verify_ssl
+        self._bounded = timeout is not None
+        self.redirects: List[int] = []  # status codes, only for the bounded client
+        if self._bounded:
+            self._session.max_redirects = 3
+            for scheme in ("http://", "https://"):
+                self._session.mount(scheme, BoundedAdapter())
 
         try:
             self._base_api_url = self._generate_base_url(
@@ -66,6 +143,7 @@ class MHSANAEI:
                 self._get_login_cookie()
                 self._csrf_token = self._fetch_csrf_token()
             self._login_cookies = self._session.cookies
+            self._timeout = request_timeout
         except Exception:
             self._session.close()
             raise
@@ -80,18 +158,16 @@ class MHSANAEI:
         self.close()
 
     def _generate_base_url(self, ssl: bool = False, api_path: str = "") -> str:
-        address = self._host.ip if not self._host.domain else self._host.domain
         normalized_path = (api_path or "").strip().rstrip("/")
         if normalized_path and not normalized_path.startswith("/"):
             normalized_path = "/" + normalized_path
 
         base_url = "%s://%s:%s%s" % (
             "https" if ssl else "http",
-            address,
+            self._host.address,
             self._host.port,
             normalized_path,
         )
-        logger.debug(f"Base URL is: {base_url}")
         return base_url
 
     @staticmethod
@@ -109,25 +185,86 @@ class MHSANAEI:
         if host_token and str(host_token).strip():
             return str(host_token).strip()
 
-        username = (self._host.username or "").strip().lower()
         password = (self._host.password or "").strip()
-        if username in _BEARER_USERNAME_MARKERS and password:
+        if uses_token(self._host.username) and password:
             return password
 
         return None
 
     def _verify_token_auth(self) -> None:
-        data = self._request("GET", "/server/status")
-        if not data or data.get("success") is not True:
-            msg = (
-                data.get("msg")
-                if isinstance(data, dict) and data.get("msg")
-                else "Invalid API token or unreachable panel"
-            )
-            raise XUIAuthenticationError(
-                f"API token authentication failed for host '{self._host.name}': {msg}"
-            )
+        response = self._session.request(
+            method="GET",
+            url=f"{self._base_api_url}/server/status",
+            headers={
+                "Accept": "application/json",
+                "Authorization": f"Bearer {self._api_token}",
+                # Without it x-ui answers a wrong token with 404, like a wrong path
+                "X-Requested-With": "XMLHttpRequest",
+            },
+            verify=self._verify_ssl,
+            timeout=self._timeout,
+        )
+        self._note_redirects(response)
+        kind = self._refusal(response, rejected="token")
+        if kind:
+            raise self._sign_in_error(kind, response.status_code)
         logger.info(f"Bearer token verified for host {self._host.name}")
+
+    @staticmethod
+    def _refusal(response: requests.Response, rejected: str) -> Optional[str]:
+        """The kind of error, or None when x-ui accepted the sign-in."""
+        if response.status_code >= 500:
+            return "unavailable"
+        if (
+            response.status_code == 400
+            and "HTTP request to an HTTPS server" in response.text
+        ):
+            return "plain_http"
+        if response.status_code == 401 and rejected == "token":
+            return rejected
+        try:
+            body = response.json()
+        except ValueError:
+            return "path"
+        if (
+            response.status_code == 404
+            or not isinstance(body, dict)
+            or not isinstance(body.get("success"), bool)
+        ):
+            return "path"
+        if response.status_code == 200 and body["success"]:
+            return None
+        return rejected
+
+    def _note_redirects(self, response: requests.Response) -> None:
+        if self._bounded:
+            self.redirects.extend(hop.status_code for hop in response.history)
+
+    def _sign_in_error(self, kind: str, status_code: int) -> XUIAuthenticationError:
+        # a password that was sent on really was refused
+        password_sent = set(self.redirects) <= KEEPING_REDIRECTS
+        if self.redirects and not (
+            password_sent and kind in ("credentials", "two_factor")
+        ):
+            kind = "redirect"
+        message = SIGN_IN_MESSAGES[kind].format(port=self._host.port)
+        logger.error(
+            f"Login failed for host {self._host.name}: {message} (HTTP {status_code})"
+        )
+        return XUIAuthenticationError(message, kind)
+
+    def _asks_two_factor(self, headers: Dict[str, str]) -> bool:
+        try:
+            response = self._session.post(
+                f"{self._base_panel_url}/getTwoFactorEnable",
+                headers=headers,
+                verify=self._verify_ssl,
+                timeout=self._timeout,
+            )
+            body = response.json()
+            return isinstance(body, dict) and body.get("obj") is True
+        except (OSError, ValueError, XUIAuthenticationError):
+            return False
 
     def _fetch_csrf_from_session(self, stage: str) -> Optional[str]:
         csrf_url = f"{self._base_panel_url}/csrf-token"
@@ -136,7 +273,7 @@ class MHSANAEI:
                 csrf_url,
                 headers={"Accept": "application/json"},
                 verify=self._verify_ssl,
-                timeout=config.X_UI_REQUEST_TIMEOUT,
+                timeout=self._timeout,
             )
             if resp.status_code == 200:
                 body = resp.json()
@@ -146,7 +283,7 @@ class MHSANAEI:
                         logger.debug(f"{stage} CSRF token fetched successfully")
                         return token
         except Exception as exc:
-            logger.warning(f"Could not fetch {stage} CSRF token: {exc}")
+            logger.warning(f"Could not fetch {stage} CSRF token: {type(exc).__name__}")
         return None
 
     def _get_login_cookie(self):
@@ -165,35 +302,20 @@ class MHSANAEI:
         if pre_csrf:
             headers["X-CSRF-Token"] = pre_csrf
 
-        logger.debug(f"Try login with url: {login_url}")
         req = self._session.post(
             login_url,
             json=payload,
             headers=headers,
             verify=self._verify_ssl,
-            timeout=config.X_UI_REQUEST_TIMEOUT,
+            timeout=self._timeout,
         )
 
-        body: Optional[Dict[str, Any]] = None
-        try:
-            parsed = req.json()
-            if isinstance(parsed, dict):
-                body = parsed
-        except ValueError:
-            body = None
-
-        if req.status_code != 200 or not body or body.get("success") is not True:
-            if body and body.get("msg"):
-                err_msg = str(body["msg"])
-            elif req.status_code != 200:
-                err_msg = f"HTTP {req.status_code}"
-            else:
-                err_msg = "Authentication rejected by panel"
-
-            logger.error(f"Login failed for host {self._host.name}: {err_msg}")
-            raise XUIAuthenticationError(
-                f"Login failed for host '{self._host.name}': {err_msg}"
-            )
+        self._note_redirects(req)
+        kind = self._refusal(req, rejected="credentials")
+        if kind == "credentials" and self._asks_two_factor(headers):
+            kind = "two_factor"
+        if kind:
+            raise self._sign_in_error(kind, req.status_code)
 
         logger.info(f"Login successful for host {self._host.name}")
         return self._session.cookies
@@ -208,7 +330,9 @@ class MHSANAEI:
         *,
         params: Optional[Dict[str, Any]] = None,
         json_body: Any = None,
+        timeout: Optional[float] = None,
     ) -> Optional[Dict[str, Any]]:
+        timeout = self._timeout if timeout is None else timeout
         url = f"{self._base_api_url}{path}"
         upper_method = method.upper()
         headers: Dict[str, str] = {"Accept": "application/json"}
@@ -227,7 +351,7 @@ class MHSANAEI:
             json=json_body,
             headers=headers,
             verify=self._verify_ssl,
-            timeout=config.X_UI_REQUEST_TIMEOUT,
+            timeout=timeout,
         )
 
         if (
@@ -246,22 +370,24 @@ class MHSANAEI:
                     json=json_body,
                     headers=headers,
                     verify=self._verify_ssl,
-                    timeout=config.X_UI_REQUEST_TIMEOUT,
+                    timeout=timeout,
                 )
 
-        logger.debug(f"{upper_method} {url} -> status {response.status_code}")
+        self._note_redirects(response)
+        if path.startswith("/clients/"):
+            path = "/".join(path.split("/")[:3])  # the next part is an email
+        logger.debug(f"{upper_method} {path} -> status {response.status_code}")
 
         if response.status_code != 200:
             logger.warning(
-                f"3x-ui {upper_method} {path} returned HTTP {response.status_code}: "
-                f"{response.text[:200]}"
+                f"3x-ui {upper_method} {path} returned HTTP {response.status_code}"
             )
             return None
 
         try:
             data = response.json()
-        except ValueError as exc:
-            logger.warning(f"Invalid JSON from {upper_method} {path}: {exc}")
+        except ValueError:
+            logger.warning(f"Invalid JSON from {upper_method} {path}")
             return None
 
         if not isinstance(data, dict):
@@ -283,14 +409,6 @@ class MHSANAEI:
         return str(flow)
 
     @staticmethod
-    def _normalize_protocol(protocol: Optional[Any]) -> Optional[str]:
-        if protocol is None:
-            return None
-        if isinstance(protocol, Enum):
-            return str(protocol.value).lower()
-        return str(protocol).lower()
-
-    @staticmethod
     def _dedupe_emails(emails: List[str]) -> List[str]:
         seen = set()
         result: List[str] = []
@@ -306,18 +424,7 @@ class MHSANAEI:
         if isinstance(obj, dict):
             skipped = obj.get("skipped")
             if skipped:
-                logger.warning(
-                    f"{action} skipped {len(skipped)} item(s): {skipped[:5]}"
-                )
-
-    @staticmethod
-    def extract_client_uuid(client: Dict[str, Any]) -> Optional[str]:
-        """Return the primary credential identifier across 3x-ui protocols."""
-        for key in ("id", "uuid", "password", "auth", "secret", "publicKey"):
-            val = client.get(key)
-            if isinstance(val, str) and val:
-                return val
-        return None
+                logger.warning(f"{action} skipped {len(skipped)} item(s)")
 
     @staticmethod
     def get_account_email_prefix(inbound_key: int, email: str) -> str:
@@ -334,12 +441,68 @@ class MHSANAEI:
 
         return real_email
 
-    def _get_inbound_obj(self, inbound_id: int) -> Optional[Dict[str, Any]]:
-        data = self._request("GET", f"/inbounds/get/{inbound_id}")
+    def get_status(self) -> Optional[Dict[str, Any]]:
+        data = self._request("GET", "/server/status")
         if not data or data.get("success") is not True:
             return None
         obj = data.get("obj")
         return obj if isinstance(obj, dict) else None
+
+    def list_inbounds(
+        self, timeout: Optional[float] = None
+    ) -> Optional[List[Dict[str, Any]]]:
+        """`None` on any failure, `[]` when there are none."""
+        return self._get_list("/inbounds/list", timeout)
+
+    def list_options(
+        self, timeout: Optional[float] = None
+    ) -> Optional[List[Dict[str, Any]]]:
+        """One row per inbound, with the address of its node. Fails like the list."""
+        return self._get_list("/inbounds/options", timeout)
+
+    def _get_list(
+        self, path: str, timeout: Optional[float]
+    ) -> Optional[List[Dict[str, Any]]]:
+        try:
+            data = self._request("GET", path, timeout=timeout)
+            if not data or data.get("success") is not True:
+                return None
+            rows = data.get("obj")
+            if rows is None:
+                return []
+            return rows if isinstance(rows, list) else None
+        except Exception as error:
+            logger.warning(f"Could not get {path}: {type(error).__name__}")
+            return None
+
+    def get_inbound(self, inbound_id: int) -> Optional[Dict[str, Any]]:
+        """`None` on any failure."""
+        try:
+            data = self._request("GET", f"/inbounds/get/{inbound_id}")
+            if not data or data.get("success") is not True:
+                return None
+            obj = data.get("obj")
+            return obj if isinstance(obj, dict) else None
+        except Exception as error:
+            logger.warning(
+                f"Could not get inbound {inbound_id}: {type(error).__name__}"
+            )
+            return None
+
+    @staticmethod
+    def clients_in(obj: Dict[str, Any]) -> List[Dict[str, Any]]:
+        """Raises ValueError when the settings cannot be read."""
+        settings = obj.get("settings")
+        if not settings:
+            return []
+
+        # 3x-ui v3 returns settings as a nested dict; legacy versions return a JSON string.
+        setting_obj = json.loads(settings) if isinstance(settings, str) else settings
+        if not isinstance(setting_obj, dict):
+            return []
+
+        clients = setting_obj.get("clients")
+        return clients if isinstance(clients, list) else []
 
     def get_client_stat(self, email: str) -> Optional[Dict[str, Any]]:
         if not email or email in _RESERVED_DOT_EMAILS:
@@ -352,11 +515,11 @@ class MHSANAEI:
 
             obj = data.get("obj")
             if obj is None:
-                logger.info(f"Account does not exist with email {email}")
+                logger.info("The client does not exist")
                 return None
             return obj
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"get_client_stat failed: {type(error).__name__}")
             return None
 
     def reset_client_traffic(self, inbound_id: int, email: str) -> bool:
@@ -368,7 +531,7 @@ class MHSANAEI:
             data = self._request("POST", f"/clients/resetTraffic/{encoded_email}")
             return bool(data and data.get("success") is True)
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"reset_client_traffic failed: {type(error).__name__}")
             return False
 
     def bulk_reset_traffic(self, emails: List[str]) -> bool:
@@ -383,7 +546,7 @@ class MHSANAEI:
             )
             return bool(data and data.get("success") is True)
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"bulk_reset_traffic failed: {type(error).__name__}")
             return False
 
     def reset_clients_traffic(self, inbound_id: int) -> bool:
@@ -399,56 +562,24 @@ class MHSANAEI:
 
             return self.bulk_reset_traffic(emails)
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"reset_clients_traffic failed: {type(error).__name__}")
             return False
 
-    def delete_client(
-        self,
-        inbound_id: int,
-        uuid: Optional[str] = None,
-        email: Optional[str] = None,
-    ) -> bool:
+    def delete_client(self, email: str) -> bool:
         try:
-            client_email = email
-
-            if not client_email:
-                if not uuid:
-                    logger.warning("delete_client requires either email or uuid")
-                    return False
-
-                clients = self.get_inbound_clients(inbound_id)
-                if not clients:
-                    logger.warning(
-                        f"No clients found in inbound {inbound_id} for uuid {uuid}"
-                    )
-                    return False
-
-                for client in clients:
-                    if self.extract_client_uuid(client) == uuid:
-                        client_email = client.get("email")
-                        break
-
-                if not client_email:
-                    logger.warning(
-                        f"Client with uuid {uuid} not found in inbound {inbound_id}"
-                    )
-                    return False
-
-            if client_email in _RESERVED_DOT_EMAILS:
-                data = self._request(
-                    "POST", "/clients/del", params={"email": client_email}
-                )
+            if email in _RESERVED_DOT_EMAILS:
+                data = self._request("POST", "/clients/del", params={"email": email})
             else:
-                encoded_email = self._encode_path_segment(client_email)
+                encoded_email = self._encode_path_segment(email)
                 data = self._request("POST", f"/clients/del/{encoded_email}")
 
             if data and data.get("success") is True:
                 return True
 
-            logger.warning(f"delete_client failed for {client_email}: {data}")
+            logger.warning("delete_client was refused")
             return False
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"delete_client failed: {type(error).__name__}")
             return False
 
     def bulk_delete_clients(
@@ -466,10 +597,10 @@ class MHSANAEI:
             if data and data.get("success") is True:
                 self._log_bulk_skipped("bulk_delete_clients", data)
                 return True
-            logger.warning(f"bulk_delete_clients failed: {data}")
+            logger.warning("bulk_delete_clients was refused")
             return False
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"bulk_delete_clients failed: {type(error).__name__}")
             return False
 
     @classmethod
@@ -478,6 +609,7 @@ class MHSANAEI:
         *,
         email: str,
         uuid: str,
+        key: Dict[str, str],
         inbound_id: int,
         data_limit: int = 0,
         expire_time: int = 0,
@@ -486,13 +618,13 @@ class MHSANAEI:
         enable: bool = True,
         tg_id: int = 0,
         sub_id: Optional[str] = None,
-        protocol: Optional[Any] = None,
     ) -> Dict[str, Any]:
+        """`key` as `client_key` gives it."""
         normalized_flow = cls._normalize_flow(flow)
-        proto_str = cls._normalize_protocol(protocol)
 
         client_obj: Dict[str, Any] = {
             "id": uuid,
+            **key,
             "email": email,
             "limitIp": ip_limit,
             "totalGB": data_limit,
@@ -504,8 +636,6 @@ class MHSANAEI:
             client_obj["flow"] = normalized_flow
         if sub_id:
             client_obj["subId"] = sub_id
-        if proto_str in ("trojan", "shadowsocks") and uuid:
-            client_obj["password"] = uuid
 
         return {
             "client": client_obj,
@@ -521,21 +651,21 @@ class MHSANAEI:
         expire_time: int,
         inbound_id: int,
         uuid: str,
+        key: Dict[str, str],
         ip_limit: int = 0,
         flow: str = "",
-        protocol: Optional[Any] = None,
     ) -> str:
         """Build 3x-ui v3 `/clients/add` JSON payload string."""
         entry = cls.build_client_entry(
             email=email,
             uuid=uuid,
+            key=key,
             inbound_id=inbound_id,
             data_limit=data_limit,
             expire_time=expire_time,
             ip_limit=ip_limit,
             flow=flow,
             enable=enable,
-            protocol=protocol,
         )
         return json.dumps(entry)
 
@@ -544,33 +674,33 @@ class MHSANAEI:
         inbound_id: int,
         email: str,
         uuid: str,
+        key: Dict[str, str],
         data_limit: int = 0,
         expire_time: int = 0,
         ip_limit: int = 0,
         flow: Optional[Any] = "",
         enable: bool = True,
-        protocol: Optional[Any] = None,
     ) -> bool:
         try:
             payload = self.build_client_entry(
                 email=email,
                 uuid=uuid,
+                key=key,
                 inbound_id=inbound_id,
                 data_limit=data_limit,
                 expire_time=expire_time,
                 ip_limit=ip_limit,
                 flow=flow,
                 enable=enable,
-                protocol=protocol,
             )
             data = self._request("POST", "/clients/add", json_body=payload)
             if data and data.get("success") is True:
                 return True
 
-            logger.warning(f"add_client failed for {email}: {data}")
+            logger.warning("add_client was refused")
             return False
         except Exception as error:
-            logger.warning(f"add_client error: {error}")
+            logger.warning(f"add_client failed: {type(error).__name__}")
             return False
 
     def bulk_add_clients(
@@ -587,11 +717,11 @@ class MHSANAEI:
                 if data and data.get("success") is True:
                     self._log_bulk_skipped("bulk_add_clients", data)
                 else:
-                    logger.warning(f"bulk_add_clients failed: {data}")
+                    logger.warning("bulk_add_clients was refused")
                     all_ok = False
             return all_ok
         except Exception as error:
-            logger.warning(f"bulk_add_clients error: {error}")
+            logger.warning(f"bulk_add_clients failed: {type(error).__name__}")
             return False
 
     def update_client(
@@ -606,7 +736,7 @@ class MHSANAEI:
         enable: Optional[bool] = None,
         tg_id: Optional[int] = None,
         sub_id: Optional[str] = None,
-        protocol: Optional[Any] = None,
+        key: Optional[Dict[str, str]] = None,
     ) -> bool:
         """Update an existing client using 3x-ui v3 partial-update semantics.
 
@@ -620,10 +750,7 @@ class MHSANAEI:
             payload: Dict[str, Any] = {"email": email}
 
             if uuid:
-                payload["id"] = uuid
-                proto_str = self._normalize_protocol(protocol)
-                if proto_str in ("trojan", "shadowsocks"):
-                    payload["password"] = uuid
+                payload.update({"id": uuid, **(key or {})})
 
             normalized_flow = self._normalize_flow(flow)
             if normalized_flow is not None:
@@ -660,10 +787,10 @@ class MHSANAEI:
             if data and data.get("success") is True:
                 return True
 
-            logger.warning(f"update_client failed for {email}: {data}")
+            logger.warning("update_client was refused")
             return False
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"update_client failed: {type(error).__name__}")
             return False
 
     def bulk_enable_clients(self, emails: List[str]) -> bool:
@@ -679,10 +806,10 @@ class MHSANAEI:
             if data and data.get("success") is True:
                 self._log_bulk_skipped("bulk_enable_clients", data)
                 return True
-            logger.warning(f"bulk_enable_clients failed: {data}")
+            logger.warning("bulk_enable_clients was refused")
             return False
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"bulk_enable_clients failed: {type(error).__name__}")
             return False
 
     def bulk_disable_clients(self, emails: List[str]) -> bool:
@@ -698,10 +825,34 @@ class MHSANAEI:
             if data and data.get("success") is True:
                 self._log_bulk_skipped("bulk_disable_clients", data)
                 return True
-            logger.warning(f"bulk_disable_clients failed: {data}")
+            logger.warning("bulk_disable_clients was refused")
             return False
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"bulk_disable_clients failed: {type(error).__name__}")
+            return False
+
+    def bulk_set_flow(self, emails: List[str], flow: Optional[str]) -> bool:
+        """x-ui 3.5.0 and newer."""
+        valid_emails = self._dedupe_emails(emails)
+        if not valid_emails:
+            return True
+        try:
+            data = self._request(
+                "POST",
+                "/clients/bulkAdjust",
+                json_body={
+                    "emails": valid_emails,
+                    # without a value x-ui would keep the old one
+                    "flow": self._normalize_flow(flow) or "none",
+                },
+            )
+            if data and data.get("success") is True:
+                self._log_bulk_skipped("bulk_set_flow", data)
+                return True
+            logger.warning("bulk_set_flow was refused")
+            return False
+        except Exception as error:
+            logger.warning(f"bulk_set_flow failed: {type(error).__name__}")
             return False
 
     def get_inbound_client_stats(
@@ -712,14 +863,14 @@ class MHSANAEI:
             logger.debug(
                 f"Get client stats from {self._host.name} inbound {inbound_id}"
             )
-            obj = self._get_inbound_obj(inbound_id)
+            obj = self.get_inbound(inbound_id)
             if obj is None:
                 return None
 
             client_stats = obj.get("clientStats")
             return client_stats if isinstance(client_stats, list) else []
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"get_inbound_client_stats failed: {type(error).__name__}")
             return None
 
     def remove_inbound_clients(
@@ -732,17 +883,15 @@ class MHSANAEI:
                 f"Failed to fetch clients for inbound {inbound_id} on host '{self._host.name}'"
             )
 
+        logger.info(
+            f"Inspecting {len(remote_inbound_clients)} client(s) in inbound {inbound_id}"
+        )
         emails_to_delete: List[str] = []
         for client in remote_inbound_clients:
             client_email = client.get("email")
             if not client_email:
                 continue
 
-            uuid = self.extract_client_uuid(client)
-            enable = client.get("enable", True)
-            logger.info(
-                f"Inspecting client Email: {client_email}, Credential: {uuid}, Enable: {enable}"
-            )
             account_email = self.get_account_real_email(client_email)
 
             if account_email is None:
@@ -774,30 +923,18 @@ class MHSANAEI:
         try:
             logger.debug(f"Get clients from {self._host.name} inbound {inbound_id}")
 
-            obj = self._get_inbound_obj(inbound_id)
+            obj = self.get_inbound(inbound_id)
             if obj is None:
                 return None
 
-            settings = obj.get("settings")
-            if not settings:
-                return []
-
-            # 3x-ui v3 returns settings as a nested dict; legacy versions return a JSON string.
-            setting_obj = (
-                json.loads(settings) if isinstance(settings, str) else settings
-            )
-            if not isinstance(setting_obj, dict):
-                return []
-
-            clients = setting_obj.get("clients")
-            return clients if isinstance(clients, list) else []
+            return self.clients_in(obj)
         except Exception as error:
-            logger.warning(error)
+            logger.warning(f"get_inbound_clients failed: {type(error).__name__}")
             return None
 
 
 class FRANZKAFKAYU:
-    def __init__(self, host: Optional[HostResponse] = None):
+    def __init__(self, host: Optional[HostConnection] = None):
         self._host = host
         logger.info("init Kafka")
 

@@ -21,7 +21,43 @@ const WITH_VALUES = [
   m('The discount offer cannot be sent: {status}'),
   m('{code} can only be used in the renewal reminder'),
   m('{label} must be between {low} and {high}'),
-  m('must have at most {length} characters')
+  m('must have at most {length} characters'),
+  m('Choose one of: {names}'),
+  // the first that fits is taken: the longer ones stand before their parts
+  m(
+    '{reason} Nothing was removed from Elora. Accounts that are already deleted on the server may be created again.'
+  ),
+  m(
+    '{name} cannot be added: x-ui does not have it any more, its settings cannot be read, or Elora does not support its type yet.'
+  ),
+  m('{host} was not found. Check the panel address.'),
+  m('{host} was found'),
+  m('{host} refused port {port}. Check the port, and that x-ui is running.'),
+  m('No answer on port {port}. A firewall may block it.'),
+  m('Port {port} is open, {ms} ms'),
+  m('Certificate is not trusted: {why}'),
+  m('Port {port} does not speak HTTPS. Turn HTTPS off, or check the port.'),
+  m('Certificate expires in {n} days'),
+  m('Certificate is valid for {n} more days'),
+  m('Port {port} expects HTTPS. Turn HTTPS on.'),
+  m('x-ui {version} is too old. Elora needs 3.5.0 or newer.'),
+  m('{n} inbounds found'),
+  m('Not in x-ui: {missing}. Off in x-ui: {off}. {n} could not be read.'),
+  m('Not in x-ui: {missing}. Off in x-ui: {off}.'),
+  m('Not in x-ui: {missing}. {n} could not be read.'),
+  m('Off in x-ui: {off}. {n} could not be read.'),
+  m('Not in x-ui: {missing}.'),
+  m('Off in x-ui: {off}.'),
+  m('{n} could not be read.'),
+  m(
+    'No answer: {names}. Checked from the Elora server; customers may see something else. {n} UDP addresses cannot be checked.'
+  ),
+  m('No answer: {names}. Checked from the Elora server; customers may see something else.'),
+  m(
+    '{answers} addresses answer. Checked from the Elora server; customers may see something else. {n} UDP addresses cannot be checked.'
+  ),
+  m('{answers} addresses answer. Checked from the Elora server; customers may see something else.'),
+  m('{n} UDP addresses cannot be checked.')
 ].map((key) => {
   const names = [...key.matchAll(/\{(\w+)\}/g)].map(([, name]) => name);
   const pattern = key.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '(.+)');
@@ -32,7 +68,17 @@ const WITH_VALUES = [
 export const serverText = (text) => {
   for (const { key, names, pattern } of WITH_VALUES) {
     const found = pattern.exec(text);
-    if (found) return t(key, Object.fromEntries(names.map((name, i) => [name, found[i + 1]])));
+    if (found)
+      return t(
+        key,
+        Object.fromEntries(
+          // a reason is a text of the server itself
+          names.map((name, i) => [
+            name,
+            name === 'reason' ? serverText(found[i + 1]) : found[i + 1]
+          ])
+        )
+      );
   }
   return t(text);
 };
@@ -44,13 +90,20 @@ const BY_STATUS = {
   500: m('The server had a problem. Nothing was saved')
 };
 
+/** Some answers have a code for the screen next to their text. */
+export const codeOf = (error) => error?.response?.data?.detail?.code;
+
+/** An error like one of the server, for what is wrong before anything is sent. */
+export const refusal = (detail) =>
+  Object.assign(new Error(), { response: { status: 409, data: { detail } } });
+
 /** What to tell the admin about a refused request; null when it is already on the screen. */
 export const errorText = (error) => {
   const { status, data } = error?.response || {};
   if (!status) return t('No connection to the server');
   if (status === 401 || data?.detail === 'password_change_required') return null;
-  if (typeof data?.detail === 'string' && data.detail && status !== 500)
-    return serverText(data.detail);
+  const text = data?.detail?.message || data?.detail;
+  if (typeof text === 'string' && text && status !== 500) return serverText(text);
   if (Array.isArray(data?.detail))
     return data.detail
       .map(({ loc = [], msg = '' }) => `${loc[1] ?? ''} ${serverText(msg)}`)
@@ -73,5 +126,5 @@ export const fieldErrors = (error) => {
  */
 export const unsure = (text) => (error) => {
   if (error.response?.status < 500) throw error;
-  throw Object.assign(new Error(), { response: { status: 409, data: { detail: text } } });
+  throw refusal(text);
 };

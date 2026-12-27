@@ -8,7 +8,6 @@ import { adminList } from 'pages/admins/list';
 import { campaignList } from 'pages/campaigns/list';
 import { hostList } from 'pages/hosts/list';
 import { inboundList } from 'pages/inbounds/list';
-import { configList } from 'pages/inbounds_configs/list';
 import { bankList } from 'pages/settings/accounts/list';
 import { zoneList } from 'pages/zones/list';
 import { discountList } from 'pages/discounts/list';
@@ -36,7 +35,6 @@ const SIDE_LISTS = Object.fromEntries(
     adminList,
     bankList,
     campaignList,
-    configList,
     discountList,
     hostList,
     inboundList,

@@ -13,7 +13,7 @@ Ten minutes to learn where everything is and how the lists work.
 | **Customers** | **Users**, **Accounts**, **Notifications** | The people, their connections, and the messages they got |
 | **Money** | **Orders**, **Payments**, **Transactions**, **Money Report** | What was sold, and where the money went |
 | **Selling** | **Services**, **Discount Codes**, **Campaigns**, **Auto Messages** | Plans, prices and offers |
-| **Servers** | **Zones**, **Hosts**, **Inbounds**, **Inbound Configs** | Where the connections come from |
+| **Servers** | **Zones**, **Hosts**, **Inbounds** | Where the connections come from |
 | **Panel** | **Activity Log**, **Admins**, **Settings**, **My profile**, **Help** | What happened, who can sign in, the setup, your own details, and these pages |
 
 Only owners see **Activity Log**, **Admins**, **Settings** and the pages under **Servers**.

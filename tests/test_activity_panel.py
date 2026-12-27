@@ -28,9 +28,8 @@ from src.discount import service as discounts
 from src.discount.router import discount_router
 from src.hosts.models import Host, HostZone
 from src.hosts.router import host_router, host_zone_router
-from src.inbound_configs.models import InboundConfig
-from src.inbound_configs.router import router as inbound_config_router
-from src.inbounds.models import Inbound
+from src.inbounds import accounts as server_accounts
+from src.inbounds.models import Inbound, InboundAddress, InboundConfig, InboundLink
 from src.inbounds.router import router as inbound_router
 from src.notification.models import Notification
 from src.notification.router import notification_router
@@ -53,7 +52,9 @@ class PanelCase(DiscountTestCase):
                 *ADMIN_TABLES,
                 Host.__table__,
                 Inbound.__table__,
+                InboundAddress.__table__,
                 InboundConfig.__table__,
+                InboundLink.__table__,
             ]
         )
         # as in production: src/database.py
@@ -486,18 +487,11 @@ class ServersTest(PanelCase):
         remark="Main",
         host_id=1,
         key=1,
-        port=443,
-        domain="secret.example",
-        request_host="h",
-        sni="s",
-        address="a",
-        path="/hidden",
         enable=True,
-        develop=False,
         flow=None,
     )
-    CONFIG = dict(
-        remark="Config",
+    LINK = dict(
+        remark="Link",
         inbound_id=1,
         port=443,
         domain="secret.example",
@@ -517,8 +511,8 @@ class ServersTest(PanelCase):
             text = self.text().replace("also_changed': ['password']", "")
             self.assertNotIn(secret, text)
 
-    def life(self, path, body, change, copy=False):
-        saved = self.call("POST", path, body)["id"]
+    def life(self, path, body, change, copy=False, saved=None):
+        saved = saved or self.call("POST", path, body)["id"]
         one = f"{path}{saved}"
         self.call("PUT", one, dict(body, id=saved))  # nothing changed
         self.call("PUT", one, dict(body, id=saved, **change))
@@ -529,10 +523,10 @@ class ServersTest(PanelCase):
 
     def test_host(self):
         host_id = self.life(
-            "/hosts/", self.HOST, dict(password="new-password", port=8443), copy=True
+            "/hosts/", self.HOST, dict(password="new-password", port=8443)
         )
-        created, edited, copied, deleted = self.rows(
-            "host.created", "host.edited", "host.copied", "host.deleted"
+        created, edited, deleted = self.rows(
+            "host.created", "host.edited", "host.deleted"
         )
         self.assertEqual(
             edited.details,
@@ -542,7 +536,6 @@ class ServersTest(PanelCase):
                 "also_changed": ["password"],
             },
         )
-        self.assertEqual(copied.details["copy_of"], host_id)
         self.assertIn("Berlin", deleted.summary)
         self.no_secrets()
 
@@ -570,28 +563,34 @@ class ServersTest(PanelCase):
     def test_inbound(self):
         self.router = inbound_router
         self.add_host()
-        self.life("/inbounds/", self.INBOUND, dict(remark="Other", path="/hidden2"))
-        _, edited, _ = self.rows("inbound.created", "inbound.edited", "inbound.deleted")
+        self.db.add(Inbound(id=1, **self.INBOUND))
+        self.db.commit()
+        with (
+            patch.object(server_accounts, "sign_in"),
+            patch.object(server_accounts, "delete_accounts"),
+        ):
+            self.life("/inbounds/", self.INBOUND, dict(remark="Other", key=2), saved=1)
+        edited, _ = self.rows("inbound.edited", "inbound.deleted")
         self.assertEqual(edited.details["changed"], {"remark": ["Main", "Other"]})
-        self.assertEqual(edited.details["also_changed"], ["path"])
+        self.assertEqual(edited.details["also_changed"], ["key"])
         self.no_secrets()
 
-    def test_inbound_config(self):
-        self.router = inbound_config_router
+    def test_inbound_link(self):
+        self.router = inbound_router
         self.add_host()
         self.db.add(Inbound(id=1, **self.INBOUND))
         self.db.commit()
         self.life(
-            "/inbound-configs/",
-            self.CONFIG,
+            "/inbound-links/",
+            self.LINK,
             dict(pbk="other-key", alpns=["h2"], enable=False),
             copy=True,
         )
         _, edited, copied, _ = self.rows(
-            "inbound_config.created",
-            "inbound_config.edited",
-            "inbound_config.copied",
-            "inbound_config.deleted",
+            "inbound_link.created",
+            "inbound_link.edited",
+            "inbound_link.copied",
+            "inbound_link.deleted",
         )
         self.assertEqual(edited.details["changed"], {"enable": [True, False]})
         self.assertEqual(sorted(edited.details["also_changed"]), ["alpn", "pbk"])
@@ -608,7 +607,7 @@ class ServersTest(PanelCase):
         xui.return_value.__enter__.return_value.api.remove_inbound_clients = MagicMock(
             **remove
         )
-        with patch.object(middleware, "XUI", xui):
+        with patch.object(server_accounts, "XUI", xui):
             self.call("POST", "/middleware/inbounds/1/delete-all-clients")
         (row,) = self.rows("inbound.clients_deleted")
         self.assertIn("Main", row.summary)

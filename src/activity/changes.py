@@ -32,14 +32,14 @@ FIELDS: Dict[str, Tuple[str, str]] = {  # subject: (shown, named only)
     ),
     "host": (
         "name host_zone_id port enable master type",
-        "domain ip username password api_path",
+        "domain ip link_address username password api_path",
     ),
     "zone": ("name description max_account enable", ""),
     "inbound": (
-        "remark host_id port enable develop security type",
-        "domain request_host sni address path key flow",
+        "remark host_id enable type",
+        "key flow",
     ),
-    "inbound_config": (
+    "inbound_link": (
         "remark inbound_id port enable develop security network type",
         "domain host sni address path pbk sid spx finger_print alpn",
     ),

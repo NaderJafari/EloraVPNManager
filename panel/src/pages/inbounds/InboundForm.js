@@ -1,94 +1,80 @@
 import * as yup from 'yup';
-import { domain, whole } from 'pages/hosts/HostForm';
-import { named } from 'pages/payments/PaymentForm';
+import { FLOW_CHANGES, FLOWS } from 'pages/hosts/Picker';
+import { useAsk } from 'ui/Dialog';
 import { CheckField, NumberField, SelectField, TextField } from 'ui/fields';
 import { m, t } from 'ui/i18n';
+import { Note } from 'ui/kit';
 import { FormPanel, saveRecord } from 'ui/Panel';
-import { SECURITIES, TYPES, useHosts } from './list';
-
-const FLOWS = ['xtls-rprx-vision', 'xtls-rprx-vision-udp443'].map((id) => ({ id, name: id }));
+import { nameOf } from './list';
 
 const schema = yup.object({
   remark: yup.string().trim().required(m('Write a name.')),
-  host_id: yup.number().nullable().required(m('Choose a host.')),
-  key: whole,
-  port: whole,
-  domain,
-  security: yup.string().nullable().required(m('Choose the security.')),
-  type: yup.string().nullable().required(m('Choose a type.'))
+  key: yup.number().typeError(m('Enter a whole number.')).required(m('Enter a whole number.'))
 });
 
-const EMPTY = {
-  remark: '',
-  key: '',
-  port: '',
-  domain: 'test.elora',
-  host_id: null,
-  type: 'vless',
-  security: null,
-  request_host: '',
-  sni: '',
-  address: 'test.elora',
-  path: '',
-  flow: null,
-  enable: true,
-  develop: false
-};
+const InboundForm = ({ inbound, onClose }) => {
+  const [ask, question] = useAsk();
+  // x-ui has it under this id: the server refuses another one
+  const keyFixed = ['ok', 'off'].includes(inbound.x_ui_state);
+  // only VLESS has a flow; without a port x-ui was never read and the protocol is a guess
+  const canFlow = inbound.protocol === 'vless' || inbound.port == null || Boolean(inbound.flow);
 
-const InboundForm = ({ inbound, onClose }) => (
-  <FormPanel
-    title={inbound ? t('Edit inbound') : t('New inbound')}
-    initial={inbound || EMPTY}
-    schema={schema}
-    save={(values) => saveRecord('inbounds', values)}
-    submit={inbound ? t('Save') : t('Create inbound')}
-    onClose={onClose}
-  >
-    <TextField name="remark" label={t('Remark')} required />
-    <NumberField
-      plain
-      name="key"
-      label={t('Key')}
-      required
-      hint={t('The ID of the inbound in the x-ui panel')}
-    />
-    <NumberField
-      plain
-      name="port"
-      label={t('Port')}
-      required
-      hint={t('The port of the inbound in the x-ui panel')}
-    />
-    <TextField
-      name="domain"
-      label={t('Domain')}
-      dir="ltr"
-      required
-      hint={t('The domain of the inbound in the x-ui panel')}
-    />
-    <SelectField
-      name="host_id"
-      label={t('Host')}
-      required
-      empty={t('Choose')}
-      options={useHosts()}
-    />
-    <SelectField name="type" label={t('Type')} required options={TYPES} />
-    <SelectField
-      name="security"
-      label={t('Security')}
-      required
-      empty={t('Choose')}
-      options={named(SECURITIES)}
-    />
-    <SelectField name="flow" label="Flow" empty={t('None')} options={FLOWS} />
-    <TextField name="request_host" label={t('Request host')} dir="ltr" />
-    <TextField name="sni" label="SNI" dir="ltr" />
-    <TextField name="address" label={t('Address')} dir="ltr" />
-    <TextField name="path" label={t('Path')} dir="ltr" />
-    <CheckField name="enable" label={t('Enabled')} />
-    <CheckField name="develop" label={t('Develop')} hint={t('Only test accounts get it')} />
-  </FormPanel>
-);
+  const save = async (values) => {
+    if (inbound.enable && inbound.host.enable && !values.enable) {
+      const agreed = await ask({
+        title: t('Turn off the accounts of “{name}”?', { name: nameOf(inbound) }),
+        texts: [
+          t('Customers no longer get its links, and its accounts are turned off on the server.')
+        ],
+        ok: t('Turn off'),
+        bad: true
+      });
+      if (!agreed) return false;
+    }
+    return saveRecord('inbounds', values);
+  };
+
+  return (
+    <>
+      <FormPanel
+        title={t('Edit inbound')}
+        // old rows may hold null; the hidden ones go back as they are
+        initial={{
+          id: inbound.id,
+          host_id: inbound.host_id,
+          key: inbound.key,
+          type: inbound.type,
+          remark: inbound.remark ?? '',
+          flow: inbound.flow ?? null,
+          enable: Boolean(inbound.enable)
+        }}
+        schema={schema}
+        save={save}
+        onClose={onClose}
+      >
+        {({ values }) => (
+          <>
+            <TextField name="remark" label={t('Name')} required maxLength={128} />
+            {!keyFixed && (
+              <NumberField
+                plain
+                name="key"
+                label={t('x-ui id')}
+                required
+                hint={t('The ID of the inbound in the x-ui panel')}
+              />
+            )}
+            {canFlow && <SelectField name="flow" label="Flow" empty={t('None')} options={FLOWS} />}
+            <CheckField name="enable" label={t('Accounts on')} />
+            <div role="status">
+              {values.flow !== (inbound.flow ?? null) && <Note>{t(FLOW_CHANGES)}</Note>}
+            </div>
+          </>
+        )}
+      </FormPanel>
+      {question}
+    </>
+  );
+};
 
 export default InboundForm;

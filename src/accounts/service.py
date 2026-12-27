@@ -124,15 +124,6 @@ def update_account(
     return db_account
 
 
-def update_account_used_traffic(db: Session, db_account: Account, used_traffic: int):
-    db_account.used_traffic = used_traffic
-
-    db.commit()
-    db.refresh(db_account)
-
-    return db_account
-
-
 def reset_traffic(db: Session, db_account: Account):
     db.query(Notification).filter(Notification.account_id == db_account.id).delete()
 
@@ -432,14 +423,6 @@ def get_account(db: Session, account_id: int):
 
 def get_account_by_uuid(db: Session, uuid: str) -> Account:
     return db.query(Account).filter(Account.uuid == uuid).first()
-
-
-def get_account_by_uuid_and_email(db: Session, uuid: str, email: str) -> Account:
-    return (
-        db.query(Account)
-        .filter(and_(Account.uuid == uuid, Account.email == email))
-        .first()
-    )
 
 
 def get_account_by_email(db: Session, email: str) -> Account:

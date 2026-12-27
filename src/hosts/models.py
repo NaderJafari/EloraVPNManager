@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import (
     Column,
@@ -31,6 +32,7 @@ class Host(Base):
     username = Column(String(34))
     password = Column(String(128))
     ip = Column(String(128), unique=True, index=True)
+    link_address = Column(String(128))  # for customer links, before the domain
     port = Column(Integer, index=True)
     api_path = Column(String(400))
     enable = Column(Boolean, default=True)
@@ -38,8 +40,31 @@ class Host(Base):
 
     type = Column(Enum(HostType), nullable=False, default=HostType.x_ui_sanaei)
 
+    last_contact_at = Column(DateTime)
+    last_error = Column(String(255))
+
     created_at = Column(DateTime, default=datetime.utcnow)
     modified_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    @property
+    def has_password(self) -> bool:
+        return bool(self.password)
+
+    @property
+    def inbounds_on(self) -> int:
+        """By their own switch: these go off and come back with the host."""
+        return sum(bool(inbound.enable) for inbound in self.inbounds)
+
+    @property
+    def accounts_off(self) -> Optional[str]:
+        # that module imports the hosts
+        from src.inbounds.schemas import ACCOUNTS_OFF_PENDING
+
+        states = {inbound.accounts_off for inbound in self.inbounds}
+        if ACCOUNTS_OFF_PENDING in states:
+            return ACCOUNTS_OFF_PENDING
+        # off since before Elora turned accounts off on the server
+        return "unknown" if None in states and not self.enable else None
 
 
 class HostZone(Base):

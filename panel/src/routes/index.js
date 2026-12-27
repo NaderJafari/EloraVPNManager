@@ -5,7 +5,6 @@ import Layout from '../layout';
 import LazyHelp from 'pages/help/LazyHelp';
 import Dashboard from '../pages/dashboard';
 import Inbounds from '../pages/inbounds';
-import InboundConfigs from 'pages/inbounds_configs';
 import Accounts from 'pages/accounts';
 import Account from 'pages/accounts/details';
 import Usage from 'pages/accounts/Usage';
@@ -39,7 +38,6 @@ import Campaigns from 'pages/campaigns';
 import Zone from 'pages/zones/details';
 import Host from 'pages/hosts/details';
 import Inbound from 'pages/inbounds/details';
-import InboundConfig from 'pages/inbounds_configs/details';
 import Campaign from 'pages/campaigns/details';
 import NewCampaign from 'pages/campaigns/new';
 import InviteCampaign from 'pages/campaigns/invite';
@@ -134,8 +132,8 @@ const Routerr = () => {
           <Route path="hosts/:id" element={<Host />} />
           <Route path="inbounds" element={<Inbounds />} />
           <Route path="inbounds/:id" element={<Inbound />} />
-          <Route path="inbounds/configs" element={<InboundConfigs />} />
-          <Route path="inbounds/configs/:id" element={<InboundConfig />} />
+          {/* the old page of the links */}
+          <Route path="inbounds/configs/*" element={<Navigate to="/inbounds" replace />} />
         </Route>
         <Route path="help/*" element={<LazyHelp audience="operators" />} />
         <Route path="*" element={<NotFound />} />

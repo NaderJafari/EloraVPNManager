@@ -42,8 +42,7 @@ const groups = [
     items: [
       { title: m('Zones'), page: 'zones', owner: true },
       { title: m('Hosts'), page: 'hosts', owner: true },
-      { title: m('Inbounds'), page: 'inbounds', owner: true },
-      { title: m('Inbound Configs'), page: 'inbounds/configs', owner: true }
+      { title: m('Inbounds'), page: 'inbounds', owner: true }
     ]
   },
   {
@@ -77,12 +76,10 @@ export const visiblePages = (role) =>
 export const titleOfPage = (page) =>
   groups.flatMap(({ items }) => items).find((item) => item.page === page)?.title;
 
-/** The menu page a path belongs to: /orders/1 is Orders, /inbounds/configs is not Inbounds. */
+/** The menu page a path belongs to: /orders/1 is Orders. */
 export const activePage = (pathname) => {
   if (pathname === '/') return 'dashboard';
-  return pages
-    .filter((page) => `${pathname}/`.startsWith(`/${page}/`))
-    .sort((a, b) => b.length - a.length)[0];
+  return pages.find((page) => `${pathname}/`.startsWith(`/${page}/`));
 };
 
 /**

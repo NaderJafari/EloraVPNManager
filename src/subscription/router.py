@@ -1,7 +1,8 @@
 import base64
 import secrets
 import socket
-from typing import Optional
+from datetime import datetime, timezone
+from typing import Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -10,7 +11,18 @@ from starlette.responses import HTMLResponse, PlainTextResponse
 import src.accounts.service as account_service
 from src import config
 from src.database import get_db
-from src.inbound_configs.service import get_inbound_configs
+from src.inbounds.accounts import address_of
+from src.inbounds.keys import TUNNELS
+from src.inbounds.links import (
+    get_links_of_zone,
+    is_shared,
+    is_shown,
+    name_of,
+    values_of,
+    write_link,
+)
+from src.logger import logger
+from src.middleware.x_ui import MHSANAEI
 from src.subscription.service import (
     build_legacy_status_link,
     build_subscription_headers,
@@ -18,8 +30,8 @@ from src.subscription.service import (
     page_headers,
     supports_subscription_headers,
     wants_page,
+    why_ended,
 )
-from src.utils import xray
 
 router = APIRouter()
 
@@ -28,53 +40,43 @@ router = APIRouter()
 
 
 def _build_inbound_links(
-    inbound_configs,
+    links,
     uuid: str,
+    email: str,
     develop: bool = False,
     address: Optional[str] = None,
     resolve: bool = False,
+    shadowrocket: bool = False,
+    tunnel_addresses: Optional[Dict[int, str]] = None,
 ):
-    links = []
-    for inbound_config in inbound_configs:
-        if not (
-            inbound_config.enable
-            and inbound_config.inbound.enable
-            and inbound_config.inbound.host.enable
-            and (inbound_config.develop is not True or develop is True)
-        ):
+    rows = []
+    for link in links:
+        if not is_shown(link, develop):
             continue
 
-        inbound_address = address if address else inbound_config.address
-        if resolve:
-            inbound_address = _get_ip(inbound_address)
-            remark = inbound_config.remark + " " + inbound_config.address
-        else:
-            remark = inbound_config.remark
+        try:
+            own_address, remark = values_of(link).address, name_of(link)
+            link_address = address if address else own_address
+            if resolve:
+                if not address:  # never look up a name that the caller gives
+                    link_address = _get_ip(link_address)
+                remark = remark + " " + (own_address or "")
 
-        links.append(
-            xray.generate_vless_config(
-                address=inbound_address,
-                network_type=inbound_config.network.value,
-                port=inbound_config.port,
-                uuid=uuid,
-                host=inbound_config.host,
-                sni=inbound_config.sni,
-                fp=inbound_config.finger_print.value,
-                path=inbound_config.path,
-                security=inbound_config.security.value,
-                sid=inbound_config.sid,
-                pbk=inbound_config.pbk,
-                spx=inbound_config.spx,
-                flow=(
-                    inbound_config.inbound.flow.value
-                    if inbound_config.inbound.flow
-                    else None
-                ),
-                remark=remark,
-                alpns=inbound_config.alpns,
+            name = MHSANAEI.get_account_email_prefix(link.inbound.key, email)
+            rows.append(
+                write_link(
+                    link,
+                    uuid,
+                    link_address,
+                    remark,
+                    name,
+                    shadowrocket,
+                    (tunnel_addresses or {}).get(link.inbound_id),
+                )
             )
-        )
-    return links
+        except Exception as error:  # the other links must still reach the customer
+            logger.warning(f"Link {link.id} was left out: {type(error).__name__}")
+    return rows
 
 
 @router.get("/sub/{uuid}", tags=["Subscription"], response_class=PlainTextResponse)
@@ -118,9 +120,11 @@ def sub(
             headers=page_headers(nonce),
         )
 
-    inbound_configs, _ = get_inbound_configs(
-        db=db, host_zone_id=db_account.host_zone_id, q=q
-    )
+    links = get_links_of_zone(db=db, host_zone_id=db_account.host_zone_id, q=q)
+
+    if why_ended(db_account, datetime.now(timezone.utc)):
+        # x-ui cannot turn this customer off on an account that everybody uses
+        links = [link for link in links if not is_shared(link)]
 
     rows = []
     show_legacy_info = (
@@ -129,13 +133,17 @@ def sub(
     if show_legacy_info:
         rows.append(build_legacy_status_link(db_account))
 
+    has_tunnel = any(link.inbound.protocol in TUNNELS for link in links)
     rows.extend(
         _build_inbound_links(
-            inbound_configs=inbound_configs,
-            uuid=uuid,
+            links=links,
+            uuid=db_account.uuid,
+            email=db_account.email,
             develop=develop,
             address=address,
             resolve=resolve,
+            shadowrocket="shadowrocket" in (user_agent or "").lower(),
+            tunnel_addresses=address_of(db, db_account.id) if has_tunnel else None,
         )
     )
 

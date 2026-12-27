@@ -28,7 +28,8 @@ export const Panel = ({ title, note, busy, onClose, children }) => {
   useEffect(() => {
     if (!busy) return undefined;
     const stop = (event) => {
-      if (box.current?.contains(event.target)) return;
+      // a question about what is being saved lies over the page
+      if (box.current?.contains(event.target) || event.target.closest('dialog')) return;
       event.preventDefault();
       event.stopPropagation();
     };
@@ -64,24 +65,38 @@ export const Panel = ({ title, note, busy, onClose, children }) => {
 
 /** Why a form was not saved: the reason of the server, or that fields are marked. */
 export const FormProblem = () => {
-  const { status, values, submitCount, isValid } = useFormikContext();
+  const { status, values, submitCount, isValid, isSubmitting } = useFormikContext();
+  const text = useRef();
+  // in a long form the wrong field may be far from the button
+  useEffect(() => {
+    if (submitCount && !isSubmitting)
+      text.current?.closest('form')?.querySelector('[aria-invalid="true"]')?.focus();
+  }, [submitCount, isSubmitting]);
   // the reason is about the values that were sent: it goes away when one of them changes
   const refused = useRef({});
   if (refused.current.status !== status) refused.current = { status, values };
   if (status && refused.current.values === values)
     return (
-      <p className="error" role="alert">
+      <p className="error" role="alert" ref={text}>
         {status}
       </p>
     );
-  return submitCount > 0 && !isValid && <p className="error">{t('Check the marked fields.')}</p>;
+  return (
+    submitCount > 0 &&
+    !isValid && (
+      <p className="error" ref={text}>
+        {t('Check the marked fields.')}
+      </p>
+    )
+  );
 };
 
-// Runs `save(values)`, then `done`. When the server refuses, its reason stays in the form.
+// Runs `save(values)`, then `done`, unless it answers false: the admin said no to a question.
+// When the server refuses, its reason stays in the form.
 const submitting = (save, done) => (values, form) => {
   form.setStatus('');
   return Promise.resolve(save(values))
-    .then(() => done(values, form))
+    .then((saved) => saved === false || done(values, form))
     .catch((error) => {
       const errors = fieldErrors(error);
       const known = Object.keys(errors).filter((name) => name in values);
@@ -169,10 +184,10 @@ export const FormPanel = ({
 );
 
 /** Saves what a form of one record holds: a new one, or the one its `id` names. */
-export const saveRecord = (url, values) =>
+export const saveRecord = (url, values, ...config) =>
   (values.id
-    ? HttpService().put(`${url}/${values.id}`, values)
-    : HttpService().post(url, values)
+    ? HttpService().put(`${url}/${values.id}`, values, ...config)
+    : HttpService().post(url, values, ...config)
   ).then(() => {
     notify(t('Saved.'));
     refreshAll();
