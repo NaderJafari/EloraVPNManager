@@ -8,21 +8,23 @@ import base64
 import json
 import socket
 import unittest
+from datetime import datetime
 from itertools import product
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from sqlalchemy import Boolean, Column, DateTime, Enum, Integer, String
 from sqlalchemy import create_engine, event, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, declarative_base, foreign, relationship
 
 from src.activity.models import ActivityLog
 from src.accounts.models import Account
 from src.database import Base
 from src.hosts.models import Host, HostZone
 from src.inbounds.links import get_links_of_zone, is_shown, write_link
-from src.inbounds.models import Inbound, InboundConfig, InboundLink
+from src.inbounds.models import Inbound, InboundLink
 from src.inbounds.schemas import (
     InboundFingerPrint,
     InboundFlow,
@@ -46,6 +48,58 @@ def fake_lookup(name):
 
 
 # frozen copy of the code before the links table: do not change it
+
+
+class InboundConfig(declarative_base()):
+    __tablename__ = "inbound_config"
+
+    id = Column(Integer, primary_key=True)
+    inbound_id = Column(Integer)
+    inbound = relationship(
+        Inbound,
+        primaryjoin=lambda: foreign(InboundConfig.inbound_id) == Inbound.id,
+        viewonly=True,
+    )
+    remark = Column(String(128))
+    port = Column(Integer)
+    domain = Column(String(128))
+    host = Column(String(128))
+    sni = Column(String(128))
+    address = Column(String(128))
+    path = Column(String(400))
+    pbk = Column(String(400))
+    sid = Column(String(400))
+    spx = Column(String(400))
+    enable = Column(Boolean, default=True)
+    develop = Column(Boolean, default=False)
+
+    finger_print = Column(
+        Enum(InboundFingerPrint),
+        unique=False,
+        nullable=False,
+        default=InboundFingerPrint.default.value,
+    )
+
+    security = Column(
+        Enum(InboundSecurity),
+        unique=False,
+        nullable=False,
+        default=InboundSecurity.default.value,
+    )
+
+    network = Column(
+        Enum(InboundNetwork),
+        unique=False,
+        nullable=False,
+        default=InboundNetwork.ws.value,
+    )
+
+    alpn = Column(String(400))
+
+    type = Column(Enum(InboundType), nullable=False, default=InboundType.default.value)
+
+    created_at = Column(DateTime, default=datetime.utcnow)
+    modified_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 def _get_ip(d):
@@ -140,11 +194,11 @@ class SameAnswersTest(unittest.TestCase):
             HostZone,
             Host,
             Inbound,
-            InboundConfig,
             InboundLink,
             Account,
         )
         Base.metadata.create_all(self.engine, tables=[m.__table__ for m in models])
+        InboundConfig.__table__.create(self.engine)
         self.db = Session(self.engine, autoflush=False, expire_on_commit=False)
         self.addCleanup(self.db.close)
         self.configs = 0
