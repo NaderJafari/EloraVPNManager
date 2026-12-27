@@ -29,15 +29,15 @@ A host is one server that runs the 3x-ui panel. Elora signs in to that panel to 
 | **Last contact** | When Elora last reached the server, or since when it could not, with the reason |
 | **Modified** | The last change |
 
-The **Zone** list above the table shows the hosts of one zone.
+The tabs show only enabled or only disabled hosts, and **Filters** has the zone.
 
 ## Actions
 
-**New host** at the top of the page adds a server. See [Add a server](../how-to/add-a-server.md). The other actions are in the ⋮ menu of each row.
+**New host** at the top of the page adds a server. See [Add a server](../how-to/add-a-server.md). Press a row to open the page of a host, with its details and its inbounds. The other actions are there.
 
-- **Test** checks the server step by step and names what is wrong: the address, the port, the certificate, the sign-in, the x-ui version, Xray, the inbounds and the addresses that customers connect to. Each step says **OK**, **Warning**, **Failed** or **Skipped**. It works on a host that is off too.
+- **Test connection** checks the server step by step and names what is wrong: the address, the port, the certificate, the sign-in, the x-ui version, Xray, the inbounds and the addresses that customers connect to. Each step says **OK**, **Warning**, **Failed** or **Skipped**. It works on a host that is off too.
 - **Connect**, in the form, makes the same check before you save, without the addresses of customers. Then it lists the inbounds in x-ui.
-- **Refresh** reads all inbounds of the host from 3x-ui at once. The result is on the **Inbounds** page, in **x-ui state**.
+- **Read from x-ui** reads all inbounds of the host from 3x-ui at once. The result is on the **Inbounds** page, in **x-ui state**.
 - **Switch links to x-ui** shows all links of the host that have fixed values, and lets them follow x-ui. See [Let old links follow x-ui](../how-to/let-old-links-follow-x-ui.md).
 - **Edit**, **Copy**, **Delete**, **Turn off on the server** and **Stop trying** are explained below.
 
@@ -51,14 +51,14 @@ The **Zone** list above the table shows the hosts of one zone.
 
 1. Choose **Copy**. A form opens with the settings and inbounds of the old host. The panel address, the password, the IP and the address for customer links are empty, and the host is off.
 2. Fill in the new server and press **Connect**. Inbounds with the same ID, type and port as on the old host are ticked, with their names, flows and links. An inbound that is off on the old host is off on the new one too.
-3. Press **Save**.
-4. Open **Links** of each inbound on the **Inbounds** page. The new links follow x-ui. A link that would still lead to the old server starts hidden, and so does one that had fixed values or its own address. The links of HTTP and Mixed always start hidden, because everybody uses the same account. Check it, correct its values and turn **Show to customers** on.
+3. Press **Create host**.
+4. Open the page of each inbound. The new links follow x-ui. A link that would still lead to the old server starts hidden, and so does one that had fixed values or its own address. The links of HTTP and Mixed always start hidden, because everybody uses the same account. Check it, correct its values and turn **Show to customers** on.
 5. Edit the new host and turn **Host is on** on.
 
 ### Turn a host off and on
 
 - When you turn **Host is on** off, customers no longer get the links of this host. Elora also turns its accounts off on the server and counts their last traffic, so open connections stop. This does not stop saved links of HTTP and Mixed: see [Inbounds and links](inbounds.md).
-- Until that is done, the host says **Turning off**. If the server does not answer, Elora tries again by itself. It waits longer after each try, up to an hour. Reload the page to see the new state.
+- Until that is done, the host says **Turning off**. If the server does not answer, Elora tries again by itself. It waits longer after each try, up to an hour. The page of the host shows the new state by itself.
 - If the server is gone for good, choose **Stop trying**. Its accounts may still work there.
 - **Off, accounts may still work on the server** means that Elora did not turn the accounts off. You see it after **Stop trying**, and on hosts that were already off when you updated to the version that added this. Choose **Turn off on the server** to do it now.
 - When you turn the host on again, its accounts work again within a few minutes. Inbounds that you turned off one by one stay off.
@@ -81,7 +81,7 @@ The **Zone** list above the table shows the hosts of one zone.
 - A link takes its address from the first of these that has one: the link itself, x-ui, **Address for customer links**, **Panel address**.
 - Elora does not follow the 3x-ui panel to another address, because the password would go there too. If the panel redirects, for example from `http` to `https`, the message says so. Write the final address and port, and turn **Use HTTPS** on for `https`.
 - Elora needs 3x-ui 3.5.0 or newer. AmneziaWG needs 3.8 or newer.
-- **Test** cannot try addresses that use UDP, such as those of Hysteria, TUIC, MASQUE, WireGuard and AmneziaWG. It says how many there are. It does try MASQUE when its ALPN has `h2` and not `h3`.
+- **Test connection** cannot try addresses that use UDP, such as those of Hysteria, TUIC, MASQUE, WireGuard and AmneziaWG. It says how many there are. It does try MASQUE when its ALPN has `h2` and not `h3`.
 - The addresses of customers are tried from the Elora server. Customers may see something else.
 
 ## Related pages

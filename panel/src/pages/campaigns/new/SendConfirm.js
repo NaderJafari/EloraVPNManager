@@ -1,125 +1,96 @@
-import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
-import { LoadingButton } from '@mui/lab';
-import { Alert, Button, Stack, Typography } from '@mui/material';
-import Modal from 'components/modal_v2';
-import { separateNum } from 'utils';
+import { useCallback, useEffect, useState } from 'react';
 import dayjs from 'dayjs';
+import { Dialog } from 'ui/Dialog';
+import { num } from 'ui/format';
+import { t } from 'ui/i18n';
+import { Button, Note, notifyError } from 'ui/kit';
+import { parseServerTime } from 'utils';
 import { deliveryEstimate, segmentLabel } from '../campaignFormat';
-import { parseServerTime } from '../../discounts/discountFormat';
+import { countAudience } from './Audience';
 
-// fetchCount() returns the recipient count for the current segment.
-// Re-fetched every time the dialog opens, so the number is never stale.
-const OfferWarnings = ({ offer, count }) => {
-  const notStarted = offer.starts_at && parseServerTime(offer.starts_at).isAfter(dayjs());
-  const left = offer.max_uses ? offer.max_uses - (offer.uses || 0) : null;
+const OfferWarnings = ({ offer, people }) => {
+  const left = offer.max_uses ? Math.max(0, offer.max_uses - (offer.uses || 0)) : null;
   return (
     <>
-      {notStarted && (
-        <Alert severity="warning">
-          This offer has not started yet. Customers cannot use their code until it does.
-        </Alert>
+      {offer.starts_at && parseServerTime(offer.starts_at).isAfter(dayjs()) && (
+        <Note red>
+          {t('This offer has not started yet. Customers cannot use their code until it does.')}
+        </Note>
       )}
-      {left !== null && left < count && (
-        <Alert severity="warning">
-          {`The offer has ${Math.max(left, 0)} uses left for ${count} recipients.`}
-        </Alert>
+      {left !== null && left < people && (
+        <Note red>
+          {t('The offer has {left} uses left for {n} recipients.', {
+            left: num(left),
+            n: num(people)
+          })}
+        </Note>
       )}
     </>
   );
 };
 
-const SendConfirm = forwardRef(
-  ({ segment, segmentDays, fetchCount, onConfirm, submitting, offer }, ref) => {
-    const [state, setState] = useState({ status: 'idle', count: null });
-    const modalRef = useRef(null);
+/** Counts the people again before it sends, so the number is never an old one. */
+const SendConfirm = ({ values, offer, send, onClose }) => {
+  const [count, setCount] = useState({});
+  const [busy, setBusy] = useState(false);
 
-    const load = async () => {
-      setState({ status: 'loading', count: null });
-      try {
-        const count = await fetchCount();
-        setState({ status: 'ready', count });
-      } catch (err) {
-        setState({ status: 'error', count: null });
-      }
-    };
+  const load = useCallback(() => {
+    setCount({});
+    countAudience(values)
+      .then((people) => setCount({ people }))
+      .catch(() => setCount({ failed: true }));
+  }, [values]);
+  useEffect(load, [load]);
 
-    useImperativeHandle(ref, () => ({
-      open() {
-        load();
-        modalRef.current?.open();
-      },
-      close() {
-        modalRef.current?.close();
-      }
-    }));
+  const { people, failed } = count;
+  const confirm = () => {
+    setBusy(true);
+    send().catch((error) => {
+      notifyError(error);
+      setBusy(false);
+    });
+  };
 
-    const ready = state.status === 'ready';
-    const zero = ready && state.count === 0;
-
-    let label = 'Send';
-    if (ready && !zero) label = `Send to ${separateNum(state.count, ',', '')} users`;
-
-    return (
-      <Modal
-        ref={modalRef}
-        title="Send campaign"
-        onBackClose
-        dialogActions={
+  return (
+    <Dialog title={t('Send campaign?')} onClose={() => !busy && onClose()}>
+      <p>
+        {t('Audience')}: {segmentLabel(values.segment, values.segment_days)}
+      </p>
+      <div role="status">
+        {people === undefined && !failed && <p>{t('Counting…')}</p>}
+        {failed && (
+          <p>
+            {t('Could not count')} <Button onClick={load}>{t('Retry')}</Button>
+          </p>
+        )}
+        {people === 0 && <p>{t('No users match this audience. Pick another one.')}</p>}
+        {people > 0 && (
           <>
-            <Button
-              variant="outlined"
-              onClick={() => modalRef.current?.close()}
-              disabled={submitting}
-            >
-              Cancel
-            </Button>
-            <LoadingButton
-              variant="contained"
-              loading={submitting}
-              disabled={!ready || zero || submitting}
-              onClick={onConfirm}
-            >
-              {label}
-            </LoadingButton>
+            {offer && <OfferWarnings offer={offer} people={people} />}
+            <p>
+              {t('{n} recipients, {time} to send.', {
+                n: num(people),
+                time: deliveryEstimate(people)
+              })}
+            </p>
+            <p className="muted">
+              {t(
+                'Messages cannot be recalled once sent. You can cancel the ones still waiting from the page of the campaign.'
+              )}
+            </p>
           </>
-        }
-      >
-        <Stack spacing={1.5}>
-          <Typography variant="body2">Audience: {segmentLabel(segment, segmentDays)}</Typography>
-          {state.status === 'loading' && (
-            <Typography variant="body2">Counting recipients…</Typography>
-          )}
-          {state.status === 'error' && (
-            <Alert
-              severity="error"
-              action={
-                <Button size="small" onClick={load}>
-                  Retry
-                </Button>
-              }
-            >
-              Could not count recipients.
-            </Alert>
-          )}
-          {zero && (
-            <Alert severity="warning">No users match this audience. Pick another one.</Alert>
-          )}
-          {ready && !zero && offer && <OfferWarnings offer={offer} count={state.count} />}
-          {ready && !zero && (
-            <>
-              <Typography variant="body2">
-                {`${separateNum(state.count, ',', '')} recipients, ${deliveryEstimate(state.count)} to send.`}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Messages cannot be recalled once sent. You can cancel the ones still waiting from
-                the campaigns list.
-              </Typography>
-            </>
-          )}
-        </Stack>
-      </Modal>
-    );
-  }
-);
+        )}
+      </div>
+      <div className="actions">
+        <Button kind="pri" busy={busy} disabled={!people} onClick={confirm}>
+          {people > 0 ? t('Send to {n} people', { n: num(people) }) : t('Send')}
+        </Button>
+        <Button disabled={busy} onClick={onClose}>
+          {t('Cancel')}
+        </Button>
+      </div>
+    </Dialog>
+  );
+};
 
 export default SendConfirm;

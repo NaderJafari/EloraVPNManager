@@ -1,191 +1,332 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import dayjs from 'dayjs';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import Notification from 'components/toast';
-import { host, inbound, link, second } from './testing/data';
-import { action, choose, click, field, fill, openPage } from './testing/page';
+import { Route, Routes } from 'react-router-dom';
+import HttpService from 'components/httpService';
+import { OWNER, refused, renderWithStore, signIn } from 'testUtils';
+import Inbound from './details';
+import { usedBy } from './LinkForm';
+import { accountsState, hostContact, inboundState, linkState } from './state';
 
-jest.mock('axios', () => ({}));
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
-jest.mock('components/httpService/Http', () => ({
-  __esModule: true,
-  default: { success: jest.fn(), error: jest.fn() }
-}));
-jest.mock('components/toast', () => ({
-  __esModule: true,
-  default: { success: jest.fn(), danger: jest.fn() }
-}));
 
-describe.each([
-  ['phone', false],
-  ['desktop', true]
-])('%s list', (_, matches) => {
-  test('shows the state in words and the number of links', async () => {
-    window.matchMedia = () => ({ matches, addListener() {}, removeListener() {} });
-    await openPage([
-      { ...inbound, links: [link, { ...link, id: 12, develop: true }, { ...link, id: 13 }] },
-      { ...second, x_ui_state: 'other_type', other_protocol: 'trojan', links: [link] }
-    ]);
-    expect(screen.getByText('2 of 3 shown')).toBeInTheDocument();
-    expect(screen.getByText('OK')).toBeInTheDocument();
-    expect(screen.getByText('Entered as trojan, x-ui says vless.')).toBeInTheDocument();
-    expect(screen.getByText('Other type in x-ui')).toBeInTheDocument();
-    expect(screen.getByText(/^x-ui now has trojan under this ID/)).toBeInTheDocument();
-    expect(screen.getAllByText('Germany')).toHaveLength(2);
-    ['vless', 'tcp', 'reality', '8443'].forEach((text) =>
-      expect(screen.getAllByText(text)).toHaveLength(2)
-    );
+const host = {
+  id: 1,
+  name: 'Germany',
+  domain: 'de.example.com',
+  enable: true,
+  last_contact_at: '2026-12-24T10:00:00',
+  last_error: null,
+  inbounds_on: 1,
+  accounts_off: null
+};
+const link = {
+  id: 11,
+  inbound_id: 3,
+  remark: 'Fast',
+  port: 443,
+  domain: 'label',
+  host: 'cdn.example.com',
+  sni: 'sni.example.com',
+  address: 'de.example.com',
+  path: '/ws',
+  pbk: '',
+  sid: '',
+  spx: '',
+  alpns: ['h2'],
+  enable: true,
+  develop: false,
+  network: 'ws',
+  finger_print: 'chrome',
+  security: 'tls',
+  type: 'vless',
+  pinned: true,
+  preview: 'vless://sample@de.example.com:443#Fast',
+  problem: null
+};
+const following = {
+  ...Object.fromEntries(Object.keys(link).map((name) => [name, null])),
+  id: 21,
+  inbound_id: 3,
+  enable: true,
+  develop: false,
+  pinned: false,
+  preview: 'vless://sample@x-ui.example.com:8443#Main'
+};
+const defaults = {
+  remark: 'Main',
+  address: 'x-ui.example.com',
+  port: 8443,
+  security: 'tls',
+  network: 'ws',
+  sni: 'x-ui-sni.example.com',
+  host: null,
+  path: '/x-ui',
+  finger_print: 'chrome',
+  alpns: ['h2', 'http/1.1'],
+  pbk: null,
+  sid: null,
+  internal_only: false,
+  uses_path: true
+};
+const INBOUND = {
+  id: 3,
+  remark: 'Main',
+  host_id: 1,
+  host,
+  key: 7,
+  type: 'vless',
+  protocol: 'vless',
+  flow: null,
+  enable: true,
+  port: 8443,
+  network: 'ws',
+  security: 'tls',
+  x_ui_state: 'ok',
+  off_in_x_ui: false,
+  missing_since: null,
+  accounts_off: null,
+  other_protocol: null,
+  link_defaults: defaults,
+  links: [link, following],
+  created_at: '2026-12-01T10:00:00',
+  modified_at: '2026-12-01T10:00:00'
+};
 
-    await userEvent.click(
-      screen.getAllByRole(matches ? 'menuitem' : 'button', { name: /^Actions/ })[0]
-    );
-    const menu = await screen.findByRole('menu');
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.querySelector('.MuiListItemText-root').textContent)
-    ).toEqual(['Links', 'Edit', 'Delete clients', 'Delete']);
+let inbound, preview, get, post, put, remove;
+beforeEach(() => {
+  signIn();
+  inbound = INBOUND;
+  preview = { links: [] };
+  get = jest.fn((url) =>
+    Promise.resolve({
+      data: { 'inbounds/3': inbound, 'inbound-links/switch': preview }[url] ?? {
+        inbounds: [inbound],
+        total: 1
+      }
+    })
+  );
+  post = jest.fn().mockResolvedValue({ data: {} });
+  put = jest.fn().mockResolvedValue({ data: {} });
+  remove = jest.fn().mockResolvedValue({ data: {} });
+  HttpService.mockReturnValue({ get, post, put, delete: remove });
+});
+const show = async (open) => {
+  renderWithStore(
+    <Routes>
+      <Route path="/inbounds" element={<h1>The list</h1>} />
+      <Route path="/inbounds/:id" element={<Inbound />} />
+    </Routes>,
+    { me: OWNER, path: '/inbounds/3' }
+  );
+  await userEvent.click(await screen.findByRole('button', { name: open }));
+};
+const dialog = async (name) => within(await screen.findByRole('dialog', { name }));
+const press = (name) => userEvent.click(screen.getByRole('button', { name }));
+
+test('a new link sends an empty value for all that comes from x-ui', async () => {
+  await show('New link');
+  const form = await dialog('New link');
+  expect(form.getByLabelText('Address')).toHaveAttribute(
+    'placeholder',
+    expect.stringContaining('x-ui.example.com')
+  );
+  await userEvent.click(form.getByRole('button', { name: 'Create link' }));
+  await waitFor(() => expect(post).toHaveBeenCalled());
+  const [url, body] = post.mock.calls[0];
+  expect(url).toBe('inbound-links');
+  expect(body).toMatchObject({
+    inbound_id: 3,
+    remark: '',
+    port: '',
+    security: null,
+    network: null,
+    finger_print: null,
+    alpns: [],
+    enable: true,
+    pinned: false
   });
 });
 
-test('editing an inbound sends its own fields, with the hidden type', async () => {
-  const { put } = await openPage([inbound]);
-  put.mockResolvedValue({ data: { ...inbound, remark: 'Renamed' } });
-  await action(3, 'Edit');
-  await screen.findByText('Edit inbound');
-  expect(field('type')).toBeNull();
-  fill('remark', 'Renamed');
-  await click('Save');
+test('a field that is hidden keeps its saved value, also a wrong one', async () => {
+  const sni = 'x'.repeat(200);
+  inbound = { ...INBOUND, links: [{ ...following, sni }] };
+  await show('Edit Main');
+  const form = await dialog('Edit link');
+  await userEvent.selectOptions(form.getByLabelText('Security'), 'None');
+  expect(form.queryByLabelText('SNI')).not.toBeInTheDocument();
+  await userEvent.click(form.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(put).toHaveBeenCalled());
+  expect(put.mock.calls[0]).toEqual([
+    'inbound-links/21',
+    expect.objectContaining({ security: 'none', sni, pinned: false })
+  ]);
+});
 
+test('a link with fixed values keeps all of them', async () => {
+  await show('Edit Fast');
+  const form = await dialog('Edit link');
+  fireEvent.change(form.getByLabelText('Path'), { target: { value: '/new' } });
+  await userEvent.click(form.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(put).toHaveBeenCalled());
+  const { problem, preview: sample, ...values } = link;
+  expect(put.mock.calls[0]).toEqual(['inbound-links/11', { ...values, path: '/new' }]);
+});
+
+test('a shared account is shown only after a second yes', async () => {
+  inbound = { ...INBOUND, protocol: 'http', links: [{ ...following, enable: false }] };
+  await show('Edit Main');
+  const form = await dialog('Edit link');
+  await userEvent.click(form.getByRole('checkbox', { name: 'Show to customers' }));
+  const asks = refused(409, { code: 'shared_account', message: 'Everybody uses it.' });
+  put.mockRejectedValueOnce(asks);
+  await userEvent.click(form.getByRole('button', { name: 'Save' }));
+  const question = await dialog('Show this link to customers?');
+  expect(question.getByText('Everybody uses it.')).toBeInTheDocument();
+  expect(put).toHaveBeenCalledTimes(1);
+  await userEvent.click(question.getByRole('button', { name: 'Show the link' }));
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+  expect(put.mock.calls[1][2]).toEqual({ params: { confirm_shared: true } });
+});
+
+test('a link is duplicated and deleted after a question', async () => {
+  await show('Duplicate Fast');
+  let question = await dialog(/^Make a duplicate/);
+  await userEvent.click(question.getByRole('button', { name: 'Duplicate' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('inbound-links/11/copy'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await press('Delete Fast');
+  question = await dialog(/^Delete/);
+  expect(remove).not.toHaveBeenCalled();
+  await userEvent.click(question.getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(remove).toHaveBeenCalledWith('inbound-links/11'));
+});
+
+test('the switch sends only what was shown, and shows it again after a change', async () => {
+  const one = {
+    id: 11,
+    name: 'Fast',
+    inbound: 'Main',
+    old: 'vless://a',
+    new: 'vless://b',
+    kept: {}
+  };
+  preview = { links: [one, { ...one, id: 12, new: null, problem: 'Broken' }] };
+  await show('Switch Fast to x-ui');
+  const box = await dialog('Switch links to x-ui');
+  expect(await box.findByText('vless://b')).toBeInTheDocument();
+  expect(box.getByText(/Stays as it is.*Broken/)).toBeInTheDocument();
+  const reads = () => get.mock.calls.filter(([url]) => url === 'inbound-links/switch').length;
+  expect(get).toHaveBeenCalledWith('inbound-links/switch', { params: { link_id: 11 } });
+  expect(reads()).toBe(1);
+  const send = /^Switch links: /;
+  post.mockRejectedValueOnce(refused(409, 'Something changed. Check the links again.'));
+  await userEvent.click(box.getByRole('button', { name: send }));
+  expect(post).toHaveBeenCalledWith('inbound-links/switch', {
+    links: [{ id: 11, new: 'vless://b' }]
+  });
+  await waitFor(() => expect(reads()).toBe(2));
+  post.mockResolvedValueOnce({ data: { switched: 1 } });
+  await waitFor(() => expect(box.getByRole('button', { name: send })).toBeEnabled());
+  await userEvent.click(box.getByRole('button', { name: send }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+test('deleting asks again when the accounts could not be removed', async () => {
+  await show('Delete');
+  remove.mockRejectedValueOnce(refused(409, { code: 'accounts_not_removed', message: 'No.' }));
+  const first = await dialog(/^Delete/);
+  await userEvent.click(first.getByRole('button', { name: 'Delete' }));
+  const second = await dialog(/from Elora only/);
+  await userEvent.click(second.getByRole('checkbox'));
+  await userEvent.click(second.getByRole('button', { name: 'Remove from Elora only' }));
+  expect(await screen.findByText('The list')).toBeInTheDocument();
+  expect(remove.mock.calls).toEqual([
+    ['inbounds/3'],
+    ['inbounds/3', { params: { elora_only: true } }]
+  ]);
+});
+
+test('turning the accounts off in the form asks first', async () => {
+  await show('Edit');
+  const form = await dialog('Edit inbound');
+  expect(form.queryByLabelText(/^x-ui id/)).not.toBeInTheDocument();
+  await userEvent.click(form.getByRole('checkbox', { name: 'Accounts on' }));
+  await userEvent.click(form.getByRole('button', { name: 'Save' }));
+  const question = await dialog(/^Turn off the accounts/);
+  expect(put).not.toHaveBeenCalled();
+  await userEvent.click(question.getByRole('button', { name: 'Turn off' }));
   await waitFor(() => expect(put).toHaveBeenCalled());
   expect(put.mock.calls[0]).toEqual([
     'inbounds/3',
-    {
-      id: 3,
-      remark: 'Renamed',
-      host_id: 1,
-      key: 7,
-      type: 'trojan',
-      flow: 'xtls-rprx-vision',
-      enable: true
-    }
+    { id: 3, host_id: 1, key: 7, type: 'vless', remark: 'Main', flow: null, enable: false }
   ]);
-  expect(await screen.findByText('Renamed')).toBeInTheDocument();
 });
 
-test('a changed flow warns about the connections', async () => {
-  await openPage([inbound]);
-  await action(3, 'Edit');
-  await screen.findByText('Edit inbound');
-  const text = 'The flow changes: connections on these inbounds may drop for a few minutes.';
-  expect(screen.queryByText(text)).not.toBeInTheDocument();
-  await choose('flow', 'None');
-  expect(screen.getByText(text)).toBeInTheDocument();
-  await choose('flow', 'xtls-rprx-vision');
-  expect(screen.queryByText(text)).not.toBeInTheDocument();
+test('clients that x-ui kept are an error, and the question stays', async () => {
+  await show('Delete clients');
+  post.mockResolvedValueOnce({ data: { result: 'ERROR', message: 'x-ui said no' } });
+  const question = await dialog(/^Delete all clients/);
+  await userEvent.click(question.getByRole('button', { name: 'Delete all clients' }));
+  await waitFor(() =>
+    expect(question.getByRole('button', { name: 'Delete all clients' })).toBeEnabled()
+  );
 });
 
-test.each([
-  ['VLESS', { flow: null }, true],
-  ['another type', { flow: null, protocol: 'trojan' }, false],
-  ['another type with a saved flow', { protocol: 'trojan' }, true],
-  ['a type that was never read', { flow: null, protocol: 'trojan', port: null }, true]
-])('the flow of %s', async (_, values, shown) => {
-  await openPage([{ ...inbound, ...values }]);
-  await action(3, 'Edit');
-  await screen.findByText('Edit inbound');
-  expect(Boolean(field('flow'))).toBe(shown);
+test('the fields of a link follow the inbound that is chosen', () => {
+  const values = { inbound_id: 3, security: null, network: null };
+  const fields = (change, more) =>
+    usedBy({ ...values, ...more }, { inbound: { ...INBOUND, ...change }, inbounds: [] }).fields;
+  expect(fields()).toEqual(['security', 'sni', 'finger_print', 'alpns', 'host', 'path']);
+  expect(fields({}, { security: 'reality' })).not.toContain('alpns');
+  expect(fields({}, { network: 'grpc' })).not.toContain('path');
+  expect(fields({ protocol: 'tuic' })).toEqual(['sni', 'alpns']);
+  // "http" is an old network too
+  expect(fields({ network: 'http' })).toContain('security');
 });
 
-test('the type is x-ui’s to say, also before the first read', async () => {
-  const { put } = await openPage([{ ...inbound, x_ui_state: 'not_read', flow: null }]);
-  await action(3, 'Edit');
-  await screen.findByText('Edit inbound');
-  expect(field('type')).toBeNull();
-  await click('Save');
+test('states in the order of what matters most', () => {
+  const text = (change) => inboundState({ ...INBOUND, ...change }).text;
+  const failed = { ...host, last_error: 'x-ui did not answer.' };
+  expect(text({ host: { ...failed, enable: false }, x_ui_state: 'missing' })).toBe('Host is off');
+  expect(text({ host: failed, x_ui_state: 'missing' })).toBe('Missing in x-ui');
+  expect(text({ host: failed })).toBe('Not reached');
+  expect(text({ x_ui_state: 'not_read' })).toBe('Not read yet');
+  expect(inboundState({ ...INBOUND, type: 'trojan' }).note).toMatch(/Trojan.*VLESS/);
+  expect(inboundState({ ...INBOUND, protocol: 'hysteria' }).note).toBe('');
 
-  await waitFor(() => expect(put).toHaveBeenCalled());
-  expect(put.mock.calls[0][1]).toMatchObject({ type: 'trojan', flow: null });
+  const accounts = (change) => accountsState({ ...INBOUND, ...change }).text;
+  const off = { ...host, enable: false };
+  expect(accounts({})).toBe('On');
+  expect(accounts({ enable: false, accounts_off: 'pending' })).toBe('Turning off');
+  expect(accounts({ enable: false })).toMatch(/may still work/);
+  expect(accounts({ enable: false, accounts_off: 'done' })).toBe('Off');
+  expect(accounts({ host: off, accounts_off: 'done' })).toBe('Off: host is off');
+
+  const shown = (change, row = INBOUND) => linkState({ ...link, ...change }, row).text;
+  const gone = { ...INBOUND, x_ui_state: 'missing', off_in_x_ui: true };
+  expect(shown({})).toBe('Shown');
+  expect(shown({ develop: true })).toBe('Test only');
+  expect(shown({ problem: 'Broken' })).toBe('Not shown: has a problem');
+  expect(shown({}, gone)).toBe('Shown');
+  expect(shown({ pinned: false }, gone)).toBe('Not shown: off in x-ui');
 });
 
-test.each([
-  [
-    { result: 'ERROR', message: 'Failed to delete all clients in this inbound' },
-    'Failed to delete all clients in this inbound'
-  ],
-  [{ result: 'ERROR', message: '' }, 'The clients could not be deleted']
-])(
-  'clients that x-ui did not delete are reported, and the dialog stays (%#)',
-  async (data, shown) => {
-    const { post } = await openPage([inbound]);
-    post.mockResolvedValue({ data });
-    await action(3, 'Delete clients');
-    await click('Delete', within(await screen.findByRole('dialog')));
-
-    await waitFor(() => expect(Notification.danger).toHaveBeenCalledWith(shown));
-    expect(post).toHaveBeenCalledWith('middleware/inbounds/3/delete-all-clients');
-    // a closing dialog leaves the page only after its transition
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-  }
-);
-
-test('the dialog closes when the clients were deleted', async () => {
-  const { post } = await openPage([inbound]);
-  post.mockResolvedValue({ data: { result: 'SUCCESS' } });
-  await action(3, 'Delete clients');
-  await click('Delete', within(await screen.findByRole('dialog')));
-
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  expect(Notification.danger).not.toHaveBeenCalled();
-});
-
-test.each([
-  [0, 'Delete "Main"? Elora\'s accounts on it are deleted on the server. This can\'t be undone.'],
-  [
-    1,
-    'Delete "Main"? Its link is deleted too, and customers no longer get it. Elora\'s accounts on it are deleted on the server. This can\'t be undone.'
-  ],
-  [
-    2,
-    'Delete "Main"? Its 2 links are deleted too, and customers no longer get them. Elora\'s accounts on it are deleted on the server. This can\'t be undone.'
-  ]
-])('deleting an inbound with %i links says what customers lose', async (count, text) => {
-  const { delete: remove } = await openPage([
-    { ...inbound, links: [link, { ...link, id: 12 }].slice(0, count) }
-  ]);
-  await action(3, 'Delete');
-  expect(within(await screen.findByRole('dialog')).getByText(text)).toBeInTheDocument();
-  await click('Delete');
-  await waitFor(() => expect(remove).toHaveBeenCalledWith('inbounds/3'));
-});
-
-test('the next page and the filters are sent to the server', async () => {
-  window.matchMedia = () => ({ matches: true, addListener() {}, removeListener() {} });
-  const many = Array.from({ length: 11 }, (_, i) => ({
-    ...inbound,
-    id: i + 1,
-    remark: `Inbound ${i + 1}`
-  }));
-  const { get } = await openPage(many);
-  // only this part of the page: searches by role are slow in a full list
-  const part = (selector) => within(document.querySelector(selector));
-  const lastParams = () =>
-    get.mock.calls.filter(([url, config]) => url === 'inbounds' && config).pop()[1].params;
-  await waitFor(() => expect(lastParams()).toMatchObject({ offset: 0, limit: 10 }));
-  await screen.findByText('Inbound 10');
-
-  await click('Go to next page', part('.MuiTablePagination-root'));
-  expect(await screen.findByText('Inbound 11')).toBeInTheDocument();
-  expect(screen.queryByText('Inbound 10')).not.toBeInTheDocument();
-  expect(lastParams()).toMatchObject({ offset: 10, limit: 10 });
-
-  await choose('host_id', 'Germany');
-  await waitFor(() => expect(lastParams()).toMatchObject({ offset: 0, host_id: 1 }));
-
-  await click('Filters');
-  await screen.findByText('Apply filters');
-  const drawer = part('.MuiDrawer-paper');
-  await userEvent.click(drawer.getByRole('radio', { name: 'Disable' }));
-  await click('Apply filters', drawer);
-  await waitFor(() => expect(lastParams()).toMatchObject({ host_id: 1, enable: 0 }));
+test('last contact with a host', () => {
+  const at = (minutes) =>
+    hostContact({
+      last_contact_at: dayjs().subtract(minutes, 'minute').toISOString().slice(0, -1)
+    }).text;
+  // the clocks differ a little
+  expect(at(-2)).toBe('Just now');
+  expect(at(5)).toMatch(/5.* min.* ago/);
+  expect(hostContact({ last_contact_at: null })).toEqual({
+    text: 'Never',
+    failed: false,
+    note: ''
+  });
+  expect(hostContact({ ...host, last_error: 'Wrong' })).toMatchObject({
+    failed: true,
+    note: 'Wrong'
+  });
 });

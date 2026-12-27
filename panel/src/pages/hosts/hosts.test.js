@@ -1,218 +1,294 @@
-import { createRef } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import axios from 'axios';
-import toast from 'react-hot-toast';
+import { Route, Routes } from 'react-router-dom';
 import HttpService from 'components/httpService';
-import HostCheckDialog from './check';
+import { OWNER, refused, renderWithStore, signIn } from 'testUtils';
 import Hosts from '.';
+import Host from './details';
+import { changesOf, savedRow, withFound } from './Picker';
 
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
-jest.mock('axios', () => ({ __esModule: true, default: { create: jest.fn() } }));
-// the real one reads settings that the page loads
-jest.mock('../../config', () => ({ __esModule: true, default: { appPrefix: 'test' } }));
-jest.mock('components/httpService/Http', () => ({
-  __esModule: true,
-  default: { success: jest.fn(), error: jest.fn() }
-}));
-jest.mock('hooks/useHostZones', () => {
-  const zones = {
-    getHostZones: jest.fn(),
-    hostZones: [{ id: 2, name: 'Zone' }],
-    isLoading: false
-  };
-  return { __esModule: true, default: () => zones };
-});
 
-// the grid only has to offer the row actions
-jest.mock('components/grid_data', () => ({
-  __esModule: true,
-  default: ({ moreActions }) =>
-    moreActions.map(({ name, onClick }) => (
-      <button key={name} onClick={() => onClick({ row: mockRow })}>
-        {name}
-      </button>
-    ))
-}));
-let mockRow = { id: 1, name: 'Old', enable: true, has_password: true };
-
-const click = (name) => userEvent.click(screen.getByRole('button', { name }));
-const answer = (message) => ({
-  data: {
-    ok: false,
-    steps: [
-      { key: 'address', status: 'ok', message: 'panel.example.com was found' },
-      { key: 'port', status: 'fail', message },
-      { key: 'https', status: 'warn', message: 'Certificate expires in 3 days' },
-      { key: 'sign_in', status: 'ok', message: 'Signed in' },
-      { key: 'version', status: 'ok', message: 'x-ui 3.5.0' },
-      { key: 'xray', status: 'ok', message: 'Xray is running' },
-      { key: 'inbounds', status: 'ok', message: '2 inbounds found' },
-      { key: 'customer_addresses', status: 'skipped', message: 'Not checked' }
-    ],
-    inbounds: []
-  }
-});
-const REFUSED = 'panel.example.com refused port 2053.';
-
-const openList = (post) => {
-  HttpService.mockReturnValue({ post });
-  render(<Hosts />);
-  return click('Test');
+const CHECK = 'middleware/hosts/test-connection';
+const VISION = 'xtls-rprx-vision';
+const zones = [
+  { id: 2, name: 'Germany' },
+  { id: 3, name: 'France' }
+];
+const HOST = {
+  id: 1,
+  name: 'Old',
+  domain: 'panel.example.com',
+  port: 2053,
+  username: 'admin',
+  ip: null,
+  link_address: null,
+  api_path: '/s/panel/api',
+  enable: true,
+  master: true,
+  type: 'X-UI-MHSANAEI',
+  host_zone_id: 2,
+  host_zone: zones[0],
+  has_password: true,
+  last_contact_at: null,
+  last_error: null,
+  inbounds_on: 2,
+  accounts_off: null,
+  created_at: '2026-05-01T10:00:00',
+  modified_at: '2026-05-01T10:00:00'
 };
-
-test.each([
-  ['New host', 'New host', ''],
-  ['Edit', 'Edit host', 'Old'],
-  ['Copy', 'Copy host', 'Old copy']
-])('%s opens the form', async (action, title, name) => {
-  const get = jest.fn().mockResolvedValue({ data: { inbounds: [], total: 0 } });
-  HttpService.mockReturnValue({ get });
-  render(<Hosts />);
-  await click(action);
-
-  const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).getByText(title)).toBeInTheDocument();
-  expect(dialog.querySelector('input[name="name"]')).toHaveValue(name);
-  if (name) expect(get).toHaveBeenCalledWith('inbounds', { params: { host_id: 1 } });
-  expect(await within(dialog).findByText(/^Connect to see/)).toBeInTheDocument();
+const saved = (id, key, remark, more) => ({
+  id,
+  key,
+  remark,
+  type: 'vless',
+  protocol: 'vless',
+  network: 'tcp',
+  security: 'reality',
+  port: 8000 + key,
+  flow: null,
+  enable: true,
+  accounts_off: null,
+  x_ui_state: 'ok',
+  host: HOST,
+  links: [{ id: id + 100 }],
+  ...more
+});
+const found = (key, remark, more) => ({
+  key,
+  remark,
+  protocol: 'vless',
+  port: 8000 + key,
+  enable: true,
+  network: 'tcp',
+  security: 'reality',
+  flow: VISION,
+  can_flow: true,
+  internal_only: false,
+  available: true,
+  ...more
+});
+const answer = (...inbounds) => ({
+  data: { ok: true, steps: [{ key: 'inbounds', status: 'ok', message: 'x' }], inbounds }
 });
 
-const saving = async () => {
-  let finish;
-  const put = jest.fn().mockReturnValue(new Promise((resolve) => (finish = resolve)));
-  const get = jest.fn().mockResolvedValue({ data: { inbounds: [], total: 0 } });
-  HttpService.mockReturnValue({ get, put });
-  mockRow = { ...mockRow, domain: 'panel.example.com', port: 2053, host_zone_id: 2 };
-  render(<Hosts />);
-  await click('Edit');
-  await click('Save');
+let get, post, put, remove, host, inbounds, check;
+beforeEach(() => {
+  signIn();
+  host = HOST;
+  inbounds = [saved(1001, 1, 'Fast', { flow: VISION }), saved(1002, 2, 'Slow')];
+  check = [];
+  get = jest.fn((url) => {
+    const answers = {
+      hosts: { hosts: [host], total: 1 },
+      'hosts/1': host,
+      'host-zones': { host_zones: zones, total: 2 },
+      inbounds: { inbounds, total: inbounds.length }
+    };
+    return Promise.resolve({ data: answers[url] ?? { total: 1240 } });
+  });
+  post = jest.fn((url) => Promise.resolve(url === CHECK ? check.shift() : { data: {} }));
+  put = jest.fn().mockResolvedValue({ data: {} });
+  remove = jest.fn().mockResolvedValue({ data: {} });
+  HttpService.mockReturnValue({ get, post, put, delete: remove });
+});
+
+const show = async (path, open) => {
+  renderWithStore(
+    <Routes>
+      <Route path="/hosts" element={<Hosts />} />
+      <Route path="/hosts/:id" element={<Host />} />
+    </Routes>,
+    { me: OWNER, path }
+  );
+  await userEvent.click(await screen.findByRole('button', { name: open }));
+};
+const button = (name) => screen.getByRole('button', { name });
+const press = (name) => userEvent.click(button(name));
+const field = (name) => screen.getByLabelText(name);
+const type = (label, value) => fireEvent.change(field(label), { target: { value } });
+const tick = (name) => screen.getByRole('checkbox', { name });
+const connect = async () => {
+  await waitFor(() => expect(button('Connect')).toBeEnabled());
+  await press('Connect');
+  await waitFor(() => expect(button('Connect')).toBeEnabled());
+};
+const inQuestion = async (title) => within(await screen.findByRole('dialog', { name: title }));
+
+test('a new host is saved with its ticked inbounds in one request', async () => {
+  check = [
+    answer(
+      found(1, 'Fast'),
+      found(2, ' ', { flow: null, can_flow: false }),
+      found(3, 'Next', { available: false })
+    )
+  ];
+  await show('/hosts', 'New host');
+  type(/^Name/, 'New');
+  await userEvent.selectOptions(field(/^Zone/), 'Germany');
+  type(/^Panel address/, 'new.example.com');
+  type(/^Port/, '2053');
+  type('Username', 'admin');
+  type('Password', 'typed');
+  await connect();
+
+  expect(tick('Next (VLESS 8003)')).toBeDisabled();
+  await userEvent.click(tick('Fast (VLESS 8001)'));
+  await userEvent.click(tick('VLESS 8002'));
+  type('Name of Fast (VLESS 8001)', 'Germany fast');
+  expect(screen.getByText(/1,240.* active accounts of zone/)).toBeInTheDocument();
+  await press('Create host');
+
+  await waitFor(() => expect(post).toHaveBeenCalledWith('hosts', expect.anything()));
+  const body = post.mock.calls.find(([url]) => url === 'hosts')[1];
+  expect(body).toMatchObject({
+    name: 'New',
+    host_zone_id: 2,
+    domain: 'new.example.com',
+    port: 2053,
+    username: 'admin',
+    password: 'typed',
+    api_path: '/panel/api',
+    inbounds: [
+      { key: 1, remark: 'Germany fast', flow: VISION },
+      { key: 2, remark: 'VLESS 8002', flow: null }
+    ]
+  });
+  expect(body).not.toHaveProperty('sign_in');
+});
+
+test('an edit without a change in the inbounds sends none, and keeps the password', async () => {
+  await show('/hosts/1', 'Edit');
+  expect(await screen.findByText('2 of 2 selected')).toBeInTheDocument();
+  expect(field('Password')).toHaveValue('');
+  type(/^Name required/, 'New');
+  await press('Save');
   await waitFor(() => expect(put).toHaveBeenCalled());
-  return () => act(async () => finish({ data: mockRow }));
-};
-const closed = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-
-test.each([
-  ['Cancel', () => click('Cancel')],
-  ['X', () => click('close')],
-  ['Escape', () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })]
-])('the answer to a save does not open the form that %s closes', async (_, close) => {
-  const finish = await saving();
-  await close();
-  // still fading out
-  expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
-  await finish();
-  await closed();
+  const [url, body] = put.mock.calls[0];
+  expect(url).toBe('hosts/1');
+  expect(body).toMatchObject({ id: 1, name: 'New', password: '' });
+  expect(body).not.toHaveProperty('inbounds');
+  expect(body).not.toHaveProperty('removed_inbounds');
 });
 
-test('a late answer leaves a form that was opened meanwhile as it is', async () => {
-  const finish = await saving();
-  await click('Cancel');
-  await closed();
-  await click('Copy');
-  await finish();
+test('unticking asks, and an unreachable server leads to a second question', async () => {
+  await show('/hosts/1', 'Edit');
+  await userEvent.click(await screen.findByRole('checkbox', { name: 'Fast (VLESS 8001)' }));
+  put.mockRejectedValueOnce(
+    refused(409, { code: 'accounts_not_removed', message: 'No answer. Nothing was removed.' })
+  );
+  await press('Save');
+  const first = await inQuestion(/^Remove .*Fast.* from this host/);
+  expect(put).not.toHaveBeenCalled();
+  await userEvent.click(first.getByRole('button', { name: 'Remove' }));
 
-  const dialog = within(screen.getByRole('dialog'));
-  expect(dialog.getByText('Copy host')).toBeInTheDocument();
-  expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Old copy');
+  const second = await inQuestion(/from Elora only/);
+  expect(second.getByText('No answer. Nothing was removed.')).toBeInTheDocument();
+  const only = second.getByRole('button', { name: 'Remove from Elora only' });
+  expect(only).toBeDisabled();
+  await userEvent.click(second.getByRole('checkbox'));
+  await userEvent.click(only);
+  await waitFor(() => expect(put).toHaveBeenCalledTimes(2));
+  expect(put.mock.calls[0][1]).toMatchObject({ removed_inbounds: [1001] });
+  expect(put.mock.calls[0][1]).not.toHaveProperty('elora_only');
+  expect(put.mock.calls[1][1]).toMatchObject({ removed_inbounds: [1001], elora_only: true });
 });
 
-test('Test on a saved host lists every step', async () => {
-  const post = jest.fn().mockResolvedValue(answer(REFUSED));
-  await openList(post);
-
-  const result = await screen.findByRole('status');
-  expect(await within(result).findByText(REFUSED)).toBeInTheDocument();
-  expect(post.mock.calls[0][0]).toBe('middleware/hosts/1/test-connection');
-  expect(
-    within(result)
-      .getAllByRole('listitem')
-      .map((item) => item.textContent)
-  ).toEqual([
-    'Address: OKpanel.example.com was found',
-    `Port: Failed${REFUSED}`,
-    'HTTPS certificate: WarningCertificate expires in 3 days',
-    'Sign-in: OKSigned in',
-    'x-ui version: OKx-ui 3.5.0',
-    'Xray: OKXray is running',
-    'Inbounds: OK2 inbounds found',
-    'Customer addresses: SkippedNot checked'
-  ]);
+test('a no to the question sends nothing and leaves the form open', async () => {
+  await show('/hosts/1', 'Edit');
+  await screen.findByText('2 of 2 selected');
+  await userEvent.click(screen.getByRole('checkbox', { name: 'Host is on' }));
+  await press('Save');
+  const question = await inQuestion(/^Turn off/);
+  expect(question.getByText(/Active accounts: .*1,240/)).toBeInTheDocument();
+  await userEvent.click(question.getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(button('Save')).toBeEnabled());
+  expect(put).not.toHaveBeenCalled();
 });
 
-test.each([
-  [
-    'Enter the password again: the address changed.',
-    'Enter the password again: the address changed.'
-  ],
-  [[{ loc: ['body', 'port'], msg: 'is bad' }], 'port is bad'],
-  [[], 'The check could not run. Try again.']
-])('a refused request shows the reason from the server (%#)', async (detail, shown) => {
-  await openList(jest.fn().mockRejectedValue({ response: { status: 400, data: { detail } } }));
-
-  expect(await screen.findByText(shown)).toBeInTheDocument();
+test('new inbounds are only saved with the connection they came from', async () => {
+  check = [answer(found(1, 'a'), found(2, 'b'), found(4, 'Four'))];
+  await show('/hosts/1', 'Edit');
+  await screen.findByText('2 of 2 selected');
+  await connect();
+  await userEvent.click(tick('Four (VLESS 8004)'));
+  type(/^Port/, '2054');
+  await press('Save');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Connect again before you save');
+  expect(put).not.toHaveBeenCalled();
 });
 
-test.each([[{}], [{ steps: 'x' }], [null]])(
-  'an answer without steps is a failed check (%#)',
-  async (data) => {
-    await openList(jest.fn().mockResolvedValue({ data }));
-
-    expect(await screen.findByText('The check could not run. Try again.')).toBeInTheDocument();
-  }
-);
-
-test('only a quiet request hides the network error message', async () => {
-  const use = jest.fn();
-  axios.create.mockReturnValue({ interceptors: { response: { use } } });
-  jest.requireActual('components/httpService').default();
-  const failed = use.mock.calls[0][1];
-  const showError = jest.spyOn(toast, 'error').mockReturnValue('');
-
-  const quiet = { code: 'ERR_NETWORK', config: { quiet: true } };
-  await expect(failed(quiet)).rejects.toBe(quiet);
-  expect(showError).not.toHaveBeenCalled();
-
-  const normal = { code: 'ERR_NETWORK', config: {} };
-  await expect(failed(normal)).rejects.toBe(normal);
-  expect(showError).toHaveBeenCalledTimes(1);
-
-  // and the check asks for it
-  const post = jest.fn().mockResolvedValue(answer(REFUSED));
-  await openList(post);
-  expect(await screen.findByText(REFUSED)).toBeInTheDocument();
-  expect(post.mock.calls[0][2]).toEqual({ quiet: true });
+test('a token needs no username, and another way to sign in needs its own password', async () => {
+  await show('/hosts/1', 'Edit');
+  await screen.findByText('2 of 2 selected');
+  await press('API token');
+  expect(screen.queryByLabelText('Username')).not.toBeInTheDocument();
+  await press('Save');
+  expect(await screen.findByText('Write the API token.')).toBeInTheDocument();
+  type('API token', 'typed');
+  await press('Save');
+  await waitFor(() => expect(put).toHaveBeenCalled());
+  expect(put.mock.calls[0][1]).toMatchObject({ username: 'api_token', password: 'typed' });
 });
 
-test('Test again repeats the request', async () => {
-  const post = jest
-    .fn()
-    .mockResolvedValueOnce(answer(REFUSED))
-    .mockResolvedValueOnce(answer('Port 2053 is open, 5 ms'));
-  await openList(post);
-  await screen.findByText(REFUSED);
-  await click('Test again');
-
-  expect(await screen.findByText('Port 2053 is open, 5 ms')).toBeInTheDocument();
-  expect(post.mock.calls[1]).toEqual(post.mock.calls[0]);
+test('a copy is a new host that is off and names its sources', async () => {
+  check = [answer(found(1, 'Fast'), found(2, 'Other', { port: 9 }))];
+  await show('/hosts/1', 'Copy');
+  type(/^Panel address/, 'two.example.com');
+  type('Password', 'typed');
+  await connect();
+  expect(tick('Fast (VLESS 8001)')).toBeChecked();
+  expect(tick('Other (VLESS 9)')).not.toBeChecked();
+  await press('Create host');
+  await waitFor(() => expect(post).toHaveBeenCalledWith('hosts', expect.anything()));
+  const body = post.mock.calls.find(([url]) => url === 'hosts')[1];
+  expect(body).toMatchObject({
+    name: 'Old (copy)',
+    enable: false,
+    inbounds: [{ key: 1, remark: 'Fast', flow: VISION, copy_of: 1001 }]
+  });
+  expect(body).not.toHaveProperty('id');
+  expect(body).not.toHaveProperty('copy_of');
 });
 
-test('closing while it runs ignores the late answer', async () => {
-  let finish;
-  const post = jest
-    .fn()
-    .mockReturnValueOnce(new Promise((resolve) => (finish = resolve)))
-    .mockReturnValueOnce(new Promise(() => {}));
-  HttpService.mockReturnValue({ post });
-  const dialog = createRef();
-  render(<HostCheckDialog ref={dialog} />);
+test('a test lists every step, and says why it could not run', async () => {
+  post.mockResolvedValueOnce({
+    data: {
+      steps: [
+        { key: 'address', status: 'ok', message: 'de.example.com was found' },
+        { key: 'port', status: 'fail', message: 'No answer on port 2053. A firewall may block it.' }
+      ]
+    }
+  });
+  await show('/hosts/1', 'Test connection');
+  expect(await screen.findByText('Failed')).toBeInTheDocument();
+  expect(post).toHaveBeenCalledWith('middleware/hosts/1/test-connection', undefined, {
+    quiet: true
+  });
+  post.mockRejectedValueOnce(refused(404, 'Host not found'));
+  await press('Test again');
+  expect(await screen.findByText('Host not found')).toBeInTheDocument();
+});
 
-  act(() => dialog.current.run('first', undefined, 'First'));
-  await click('close');
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  act(() => dialog.current.run('second', undefined, 'Second'));
-  await act(async () => finish(answer(REFUSED)));
+test('a host that is turning off can be left alone, and one that may work can be turned off', async () => {
+  host = { ...HOST, enable: false, accounts_off: 'pending' };
+  await show('/hosts/1', 'Stop trying');
+  expect(screen.queryByRole('button', { name: 'Turn off on the server' })).not.toBeInTheDocument();
+  const question = await inQuestion(/^Stop trying/);
+  await userEvent.click(question.getByRole('button', { name: 'Stop trying' }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith('middleware/hosts/1/stop-turning-off'));
+});
 
-  expect(screen.getByText('Checking Second...')).toBeInTheDocument();
-  expect(screen.queryByText(REFUSED)).not.toBeInTheDocument();
+test('what the admin ticked and typed survives another answer of x-ui', () => {
+  const rows = [savedRow(inbounds[0])];
+  const first = withFound(rows, [found(1, 'x'), found(2, 'Two'), found(3, 'Three')], []);
+  const typed = first.map((row) =>
+    row.id ? row : { ...row, ticked: true, touched: true, remark: `My ${row.remark}` }
+  );
+  const next = withFound(typed, [found(2, 'Two'), found(3, 'Three', { port: 1 })], []);
+  const { added, edited, removed } = changesOf(next);
+  // the third is another inbound now; the saved one is only missing, not removed
+  expect(added.map(({ remark }) => remark)).toEqual(['My Two']);
+  expect([edited, removed]).toEqual([[], []]);
+  expect(next.find(({ id }) => id).missing).toBe(true);
 });

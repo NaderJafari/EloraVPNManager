@@ -16,6 +16,7 @@ from src.inbounds.models import PREVIEW_TUNNEL_ADDRESS, Inbound, InboundLink
 from src.inbounds.schemas import InboundFingerPrint, InboundNetwork, InboundSecurity
 from src.inbounds.writer import NoLink, Own
 from src.utils import xray
+from src.utils.search import text_like
 
 NOT_READ = "Elora has not read this inbound from x-ui yet."
 CANNOT_WRITE = "This link cannot be written. Check its settings."
@@ -157,7 +158,7 @@ def link_search(q: str):
         )
 
     return or_(
-        InboundLink.remark.ilike(text),
+        text_like(InboundLink.remark, text),
         InboundLink.domain.ilike(text),
         InboundLink.address.ilike(text),
         InboundLink.host.ilike(text),
@@ -165,7 +166,7 @@ def link_search(q: str):
         and_(
             InboundLink.pinned.is_(False),
             or_(
-                blank(InboundLink.remark, Inbound.remark.ilike(text)),
+                blank(InboundLink.remark, text_like(Inbound.remark, text)),
                 blank(
                     InboundLink.address,
                     and_(

@@ -1,287 +1,140 @@
 import { useEffect, useRef, useState } from 'react';
+import { Form, Formik } from 'formik';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Formik } from 'formik';
-import * as Yup from 'yup';
-import { LoadingButton } from '@mui/lab';
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  FormControlLabel,
-  Grid,
-  MenuItem,
-  Stack,
-  Switch,
-  TextField,
-  Typography,
-  useMediaQuery
-} from '@mui/material';
-import { useTheme } from '@mui/material/styles';
-import Tabs from 'components/tabs';
+import * as yup from 'yup';
 import HttpService from 'components/httpService';
-import Http from 'components/httpService/Http';
-import api from 'components/httpService/api';
-import Notification from 'components/toast';
-import { getAllServices } from 'services/servicesService';
-import { separateNum } from 'utils';
-import {
-  CODE_TOKEN,
-  SEGMENTS,
-  countCodes,
-  limitFor,
-  segmentLabel,
-  errorDetail
-} from '../campaignFormat';
-import { visibleLength } from '../telegramHtml';
+import { refreshAll, useGet } from 'ui/data';
+import { SelectField, TextField } from 'ui/fields';
+import { copyName } from 'ui/format';
+import { m, t } from 'ui/i18n';
+import { unsure } from 'ui/errors';
+import { Button, Note, notify, Segments } from 'ui/kit';
+import { FormProblem } from 'ui/Panel';
+import { useTitle } from 'ui/title';
+import { CODE_TOKEN, countCodes, limitFor, needsDays } from '../campaignFormat';
 import { keyboardToRows, rowsError, rowsToKeyboard, usesCode } from '../keyboardBuilder';
-import ButtonBuilder from './ButtonBuilder';
-import Editor from './Editor';
+import { visibleLength } from '../telegramHtml';
+import { Audience, audienceOf } from './Audience';
+import { ButtonsField } from './ButtonsField';
+import { MessageField } from './MessageField';
 import Preview from './Preview';
 import SendConfirm from './SendConfirm';
+import { SendTest } from './SendTest';
 
-const PLACEHOLDER = '{first_name}';
-const COUNT_DEBOUNCE_MS = 400;
+const NAME_TOKEN = '{first_name}';
+const ENABLED = { enable: 1, sort: 'name' };
 
-const countPlaceholders = (text) => text.split(PLACEHOLDER).length - 1;
+/** An empty campaign, or a copy of `from`. */
+export const startOf = (from) =>
+  from
+    ? {
+        name: copyName(from.name),
+        segment: from.segment,
+        segment_days: from.segment_days ?? 7,
+        message: from.message,
+        photo_url: from.photo_url || '',
+        discount_offer_id: from.discount_offer_id ?? null,
+        rows: keyboardToRows(from.keyboard)
+      }
+    : {
+        name: '',
+        segment: 'all',
+        segment_days: 7,
+        message: '',
+        photo_url: '',
+        discount_offer_id: null,
+        rows: []
+      };
 
-const needsDays = (segment) => Boolean(SEGMENTS.find((s) => s.id === segment)?.needsDays);
-
-// Duplicate prefills from the list row passed in location state.
-const initialValuesFrom = (from) => {
-  if (!from) {
-    return {
-      name: '',
-      segment: 'all',
-      segment_days: 7,
-      message: '',
-      photo_url: '',
-      discount_offer_id: null,
-      rows: []
-    };
-  }
-  return {
-    name: `${from.name} (copy)`,
-    segment: from.segment,
-    segment_days: from.segment_days ?? 7,
-    message: from.message,
-    photo_url: from.photo_url || '',
-    // kept only if the offer can still be sent; the composer drops it otherwise
-    discount_offer_id: from.discount_offer_id ?? null,
-    rows: keyboardToRows(from.keyboard)
-  };
-};
-
-const schema = Yup.object({
-  name: Yup.string().trim().required('Give the campaign a name'),
-  segment: Yup.string().required(),
-  segment_days: Yup.number()
-    .nullable()
-    .when('segment', {
-      is: (segment) => needsDays(segment),
-      then: (s) => s.required('Enter a number of days').integer().min(1).max(365),
-      otherwise: (s) => s.nullable()
-    }),
-  message: Yup.string()
-    .required('Write a message')
-    .test('limit', 'Message is too long for Telegram', function (value) {
-      const hasPhoto = Boolean(this.parent.photo_url);
-      const placeholders = countPlaceholders(value || '');
-      const codes = countCodes(value || '');
-      return visibleLength(value || '') <= limitFor({ hasPhoto, placeholders, codes });
-    })
-    .test('code', 'Add {discount_code} to the message, or remove the offer', function (value) {
-      const hasOffer = this.parent.discount_offer_id != null;
-      return !hasOffer || countCodes(value || '') > 0;
-    })
-    .test('nocode', 'Remove {discount_code}, or pick an offer', function (value) {
-      return this.parent.discount_offer_id != null || countCodes(value || '') === 0;
-    }),
-  photo_url: Yup.string().test(
-    'url',
-    'Photo must be an http:// or https:// link',
-    (value) => !value || /^https?:\/\//.test(value)
-  ),
-  rows: Yup.array()
-    .test('rows', 'Fix the buttons marked above', (rows) => rowsError(rows || []) === null)
-    .test('usecode', 'Remove the "Use discount code" button, or pick an offer', function (rows) {
-      return this.parent.discount_offer_id != null || !usesCode(rows || []);
-    })
+const lengthOf = ({ message, photo_url: photo }) => ({
+  length: visibleLength(message),
+  limit: limitFor({
+    hasPhoto: Boolean(photo),
+    placeholders: message.split(NAME_TOKEN).length - 1,
+    codes: countCodes(message)
+  })
 });
 
-const Composer = () => {
-  const location = useLocation();
-  const [initial] = useState(() => initialValuesFrom(location.state?.from));
+const DAYS = m('Enter a whole number of days from 1 to 365.');
 
-  // Sending goes through the confirm dialog, so Formik's own submit is unused.
-  return (
-    <Formik initialValues={initial} validationSchema={schema} onSubmit={() => {}}>
-      {(formik) => <ComposerBody formik={formik} initial={initial} />}
-    </Formik>
-  );
-};
+export const campaignSchema = yup.object({
+  name: yup.string().trim().required(m('Write a name.')).max(128, m('At most 128 characters.')),
+  segment_days: yup
+    .number()
+    .nullable()
+    .when('segment', {
+      is: needsDays,
+      then: (days) => days.typeError(DAYS).required(DAYS).integer(DAYS).min(1, DAYS).max(365, DAYS),
+      otherwise: () => yup.mixed()
+    }),
+  message: yup
+    .string()
+    .required(m('Write a message.'))
+    .test('limit', m('The message is too long for Telegram.'), (value, { parent }) => {
+      const { length, limit } = lengthOf({ ...parent, message: value || '' });
+      return length <= limit;
+    })
+    .test(
+      'code',
+      () => t('Add {code} to the message, or remove the offer.', { code: CODE_TOKEN }),
+      (value, { parent }) => parent.discount_offer_id === null || countCodes(value || '') > 0
+    )
+    .test(
+      'nocode',
+      () => t('Remove {code}, or pick an offer.', { code: CODE_TOKEN }),
+      (value, { parent }) => parent.discount_offer_id !== null || countCodes(value || '') === 0
+    ),
+  photo_url: yup
+    .string()
+    .test(
+      'url',
+      m('Write an address that starts with http.'),
+      (value) => !value || /^https?:\/\//.test(value)
+    ),
+  rows: yup
+    .array()
+    .test('rows', m('Correct the marked buttons.'), (rows) => rowsError(rows || []) === null)
+    .test(
+      'usecode',
+      m('Remove the button “Use discount code”, or pick an offer.'),
+      (rows, { parent }) => parent.discount_offer_id !== null || !usesCode(rows || [])
+    )
+});
 
-const ComposerBody = ({ formik, initial }) => {
+const contentOf = (values) => ({
+  message: values.message,
+  keyboard: rowsToKeyboard(values.rows),
+  photo_url: values.photo_url || null,
+  discount_offer_id: values.discount_offer_id
+});
+
+const offerName = ({ name, kind, code }) =>
+  kind === 'personal'
+    ? t('{name} (personal codes)', { name })
+    : t('{name} ({code})', { name, code });
+
+const Composer = ({ form, sending, onClose }) => {
   const navigate = useNavigate();
-  const submittedRef = useRef(false);
-  const theme = useTheme();
-  const narrow = useMediaQuery(theme.breakpoints.down('md'));
-  const confirmRef = useRef(null);
-  const countSeq = useRef(0);
-
-  const { values, setFieldValue, errors, touched, setTouched, validateForm } = formik;
-  const { segment, segment_days: days, message, photo_url: photoUrl, rows } = values;
-  const offerId = values.discount_offer_id;
-  const areaRef = useRef(null);
-  const [offers, setOffers] = useState([]);
-  const offer = offers.find((o) => o.id === offerId) || null;
-
-  const [tab, setTab] = useState('write');
+  const { values, setFieldValue, setValues, dirty } = form;
+  const area = useRef();
+  const [side, setSide] = useState('write');
   const [withName, setWithName] = useState(true);
-  const [services, setServices] = useState([]);
-  const [servicesLoading, setServicesLoading] = useState(true);
-  const [count, setCount] = useState({ status: 'idle', value: null });
-  const [testing, setTesting] = useState(false);
-  const [testError, setTestError] = useState(null);
-  const [testedSnapshot, setTestedSnapshot] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [tested, setTested] = useState(null);
+  const services = useGet('services', ENABLED);
+  const usable = useGet('discounts/usable');
+  const offers = usable.data?.discounts;
+  const offerId = values.discount_offer_id;
+  const offer = offers?.find(({ id }) => id === offerId);
+  const content = JSON.stringify(contentOf(values));
 
-  const snapshot = JSON.stringify({ message, photo_url: photoUrl, rows, offerId });
-  const notTested = testedSnapshot !== snapshot;
-  const dirty = !submittedRef.current && JSON.stringify(values) !== JSON.stringify(initial);
-
-  // Services for the buy-service button; only enabled ones, sorted by name.
+  // a copy keeps its offer only while that can still be sent
+  const isGone = Boolean(offers) && offerId !== null && !offer;
   useEffect(() => {
-    getAllServices({ sort: '-name' })
-      .then((list) =>
-        setServices(
-          (list || [])
-            .filter((s) => s.enable)
-            .map((s) => ({
-              id: s.id,
-              label: `${s.name}, ${separateNum(s.price - (s.discount || 0), ',', '')}`
-            }))
-        )
-      )
-      .catch(() => Notification.danger('Could not load services'))
-      .finally(() => setServicesLoading(false));
-  }, []);
+    if (isGone) setFieldValue('discount_offer_id', null);
+  }, [isGone, setFieldValue]);
 
-  // Offers that can still be sent. A duplicated campaign keeps its offer only if listed.
-  useEffect(() => {
-    HttpService()
-      .get(`${api.discounts}/usable`)
-      .then(({ data }) => {
-        setOffers(data.discounts);
-        if (offerId != null && !data.discounts.some((o) => o.id === offerId)) {
-          setFieldValue('discount_offer_id', null);
-        }
-      })
-      .catch(() => Notification.danger('Could not load discount offers'));
-  }, []);
-
-  const pickOffer = (value) => {
-    const next = value === '' ? null : Number(value);
-    setFieldValue('discount_offer_id', next);
-    if (next !== null && !message.includes(CODE_TOKEN)) {
-      // at the cursor, like the placeholder button
-      const area = areaRef.current;
-      const at = area ? area.selectionStart : message.length;
-      setFieldValue('message', message.slice(0, at) + CODE_TOKEN + message.slice(at));
-    }
-  };
-
-  // Recipient count, debounced so typing days doesn't fire a request per key.
-  // The sequence number drops answers from requests that were overtaken.
-  useEffect(() => {
-    const seq = ++countSeq.current;
-    if (needsDays(segment) && !(Number(days) >= 1 && Number(days) <= 365)) {
-      setCount({ status: 'idle', value: null });
-      return undefined;
-    }
-    setCount({ status: 'loading', value: null });
-    const timer = setTimeout(() => loadCount(seq), COUNT_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [segment, days]);
-
-  const requestCount = () =>
-    HttpService()
-      .post(`${api.campaigns}/preview_count`, {
-        segment,
-        segment_days: needsDays(segment) ? Number(days) : null
-      })
-      .then(({ data }) => data.count);
-
-  const loadCount = (seq) =>
-    requestCount()
-      .then((value) => {
-        if (seq === countSeq.current) setCount({ status: 'ready', value });
-      })
-      .catch(() => {
-        if (seq === countSeq.current) setCount({ status: 'error', value: null });
-      });
-
-  const sendTest = () => {
-    setTesting(true);
-    setTestError(null);
-    HttpService()
-      .post(`${api.campaigns}/test_send`, {
-        message,
-        keyboard: rowsToKeyboard(rows),
-        photo_url: photoUrl || null,
-        discount_offer_id: offerId
-      })
-      .then(({ data }) => {
-        if (data.ok) {
-          setTestedSnapshot(snapshot);
-          Notification.success('Test sent to your Telegram');
-        } else {
-          setTestError(data.error || 'Test send failed');
-        }
-      })
-      .catch((err) => {
-        setTestError(errorDetail(err, 'Test send failed'));
-      })
-      .finally(() => setTesting(false));
-  };
-
-  // Validate first, then open the confirm dialog with the recipient count.
-  const openConfirm = async () => {
-    const found = await validateForm();
-    if (Object.keys(found).length) {
-      setTouched({ name: true, segment_days: true, message: true, photo_url: true, rows: true });
-      return;
-    }
-    confirmRef.current?.open();
-  };
-
-  const submitCampaign = async () => {
-    setSubmitting(true);
-    try {
-      await HttpService().post(api.campaigns, {
-        name: values.name.trim(),
-        segment,
-        segment_days: needsDays(segment) ? Number(days) : null,
-        message,
-        keyboard: rowsToKeyboard(rows),
-        photo_url: photoUrl || null,
-        discount_offer_id: offerId
-      });
-      submittedRef.current = true;
-      Notification.success('Campaign started');
-      confirmRef.current?.close();
-      navigate('/campaigns');
-    } catch (err) {
-      Http.error(err);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  // shortcut: this only guards tab close and reload. BrowserRouter can't block
-  // sidebar navigation; switch to a data router and useBlocker to cover that.
+  // shortcut: this only guards closing and reloading the tab. BrowserRouter cannot stop a link of
+  // the menu; use a data router and useBlocker to cover that.
   useEffect(() => {
     if (!dirty) return undefined;
     const warn = (event) => {
@@ -292,224 +145,156 @@ const ComposerBody = ({ formik, initial }) => {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
-  const countChip = () => {
-    if (count.status === 'loading') return <Chip size="small" label="Counting…" />;
-    if (count.status === 'error') {
-      return (
-        <Chip
-          size="small"
-          color="error"
-          label="Could not count"
-          onClick={() => {
-            const seq = ++countSeq.current;
-            setCount({ status: 'loading', value: null });
-            loadCount(seq);
-          }}
-        />
-      );
-    }
-    if (count.status === 'ready') {
-      const label =
-        count.value === 0 ? 'No users match' : `${separateNum(count.value, ',', '')} users`;
-      return <Chip size="small" color={count.value === 0 ? 'warning' : 'primary'} label={label} />;
-    }
-    return null;
+  const pickOffer = (picked) => {
+    const { message } = values;
+    if (!picked || message.includes(CODE_TOKEN)) return;
+    const at = area.current?.selectionStart ?? message.length;
+    setValues({
+      ...values,
+      discount_offer_id: picked.id,
+      message: message.slice(0, at) + CODE_TOKEN + message.slice(at)
+    });
   };
 
-  const writeColumn = (
-    <Stack spacing={3}>
-      <Card variant="outlined">
-        <CardContent>
-          <Stack spacing={2}>
-            <TextField
-              label="Campaign name"
-              name="name"
-              value={values.name}
-              onChange={(e) => setFieldValue('name', e.target.value)}
-              error={Boolean(touched.name && errors.name)}
-              helperText={touched.name && errors.name}
-              fullWidth
-            />
-            <Stack direction="row" spacing={2} alignItems="flex-start" flexWrap="wrap">
-              <TextField
-                select
-                label="Audience"
-                value={segment}
-                onChange={(e) => setFieldValue('segment', e.target.value)}
-                sx={{ flex: '2 1 260px' }}
-              >
-                {SEGMENTS.map((s) => (
-                  <MenuItem key={s.id} value={s.id}>
-                    {segmentLabel(s.id, days)}
-                  </MenuItem>
-                ))}
-              </TextField>
-              {needsDays(segment) && (
-                <TextField
-                  type="number"
-                  label="Days"
-                  value={days ?? ''}
-                  onChange={(e) => setFieldValue('segment_days', e.target.value)}
-                  error={Boolean(touched.segment_days && errors.segment_days)}
-                  helperText={touched.segment_days && errors.segment_days}
-                  inputProps={{ min: 1, max: 365 }}
-                  sx={{ flex: '1 1 120px' }}
-                />
-              )}
-            </Stack>
-            <Stack direction="row" alignItems="center" spacing={1}>
-              {countChip()}
-            </Stack>
-          </Stack>
-        </CardContent>
-      </Card>
+  const send = () =>
+    HttpService()
+      .post('campaigns', { name: values.name.trim(), ...audienceOf(values), ...contentOf(values) })
+      .then(() => {
+        notify(t('The campaign is started.'));
+        navigate('/campaigns');
+        refreshAll();
+      })
+      .catch(
+        unsure(
+          m(
+            'No clear answer from the server. Check the list before you try again: it may be sent already.'
+          )
+        )
+      );
 
-      <Card variant="outlined">
-        <CardContent>
-          <TextField
-            select
-            fullWidth
-            label="Discount offer"
-            value={offerId ?? ''}
-            onChange={(e) => pickOffer(e.target.value)}
-            helperText={
-              offer?.kind === 'personal'
-                ? 'Each customer gets their own single-use code in place of {discount_code}.'
-                : 'Optional. {discount_code} in the message is replaced by the code.'
-            }
-            sx={{ mb: 2 }}
-          >
-            <MenuItem value="">No discount code</MenuItem>
-            {offers.map((o) => (
-              <MenuItem key={o.id} value={o.id}>
-                {o.kind === 'personal' ? `${o.name} (personal codes)` : `${o.name} (${o.code})`}
-              </MenuItem>
-            ))}
-          </TextField>
-          <Editor
-            areaRef={areaRef}
-            extraToken={offerId != null ? CODE_TOKEN : null}
-            message={message}
-            onMessageChange={(text) => setFieldValue('message', text)}
-            length={visibleLength(message)}
-            limit={limitFor({
-              hasPhoto: Boolean(photoUrl),
-              placeholders: countPlaceholders(message),
-              codes: countCodes(message)
-            })}
-            photoUrl={photoUrl}
-            onPhotoUrlChange={(url) => setFieldValue('photo_url', url)}
-            photoError={touched.photo_url && errors.photo_url}
-          />
-          {touched.message && errors.message && (
-            <Alert severity="error" sx={{ mt: 2 }}>
-              {errors.message}
-            </Alert>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card variant="outlined">
-        <CardContent>
-          <ButtonBuilder
-            rows={rows}
-            onChange={(next) => setFieldValue('rows', next)}
-            services={services}
-            servicesLoading={servicesLoading}
-            hasOffer={offerId != null}
-          />
-          {touched.rows && errors.rows && (
-            <Alert severity="error" sx={{ mt: 2 }}>
-              {errors.rows}
-            </Alert>
-          )}
-        </CardContent>
-      </Card>
-    </Stack>
-  );
-
-  const previewColumn = (
-    <Stack spacing={2}>
-      <FormControlLabel
-        control={<Switch checked={withName} onChange={(e) => setWithName(e.target.checked)} />}
-        label="Show a sample first name"
-      />
-      <Preview message={message} photoUrl={photoUrl} rows={rows} withName={withName} />
-    </Stack>
-  );
-
+  const failed = [services, usable].filter((one) => one.failed && !one.data);
   return (
-    <Stack spacing={3} sx={{ p: { xs: 1, md: 2 } }}>
-      <Typography variant="h4" component="h1">
-        New campaign
-      </Typography>
-      {narrow && (
-        <Tabs
-          name="composer"
-          value={tab}
-          tabs={[
-            { name: 'Write', id: 'write' },
-            { name: 'Preview', id: 'preview' }
+    <>
+      <div className="phone-only">
+        <Segments
+          label={t('Show')}
+          options={[
+            { id: 'write', name: t('Write') },
+            { id: 'preview', name: t('Preview') }
           ]}
-          onChange={(_, value) => setTab(value)}
+          value={side}
+          onChange={setSide}
         />
-      )}
-      <Box>
-        <Grid container spacing={3}>
-          {(!narrow || tab === 'write') && (
-            <Grid item xs={12} md={7}>
-              {writeColumn}
-            </Grid>
+      </div>
+      <div className={`write only-${side}`}>
+        <Form noValidate>
+          {failed.length > 0 && (
+            <Note red>
+              {t('The services or the discount offers could not be loaded.')}{' '}
+              <Button onClick={() => failed.forEach(({ reload }) => reload())}>{t('Retry')}</Button>
+            </Note>
           )}
-          {(!narrow || tab === 'preview') && (
-            <Grid item xs={12} md={5}>
-              {previewColumn}
-            </Grid>
-          )}
-        </Grid>
+          <TextField name="name" label={t('Campaign name')} required maxLength={128} />
+          <Audience values={values} />
 
-        <Stack
-          direction="row"
-          spacing={2}
-          alignItems="center"
-          justifyContent="flex-end"
-          flexWrap="wrap"
-          sx={{ mt: 3 }}
-        >
-          {testError && (
-            <Alert severity="error" sx={{ flex: 1 }}>
-              {testError}
-            </Alert>
-          )}
-          {!notTested && testedSnapshot && <Chip size="small" color="success" label="Tested" />}
-          {notTested && testedSnapshot && (
-            <Chip size="small" variant="outlined" label="Not tested since last change" />
-          )}
-          <LoadingButton
-            variant="outlined"
-            loading={testing}
-            disabled={!message.trim() || testing}
-            onClick={sendTest}
+          <h2>{t('Message')}</h2>
+          <SelectField
+            name="discount_offer_id"
+            label={t('Discount offer')}
+            empty={t('None')}
+            options={(offers || []).map((one) => ({ id: one.id, name: offerName(one) }))}
+            onEdit={pickOffer}
+            hint={
+              offer?.kind === 'personal'
+                ? t('Each customer gets their own single-use code in place of {code}', {
+                    code: CODE_TOKEN
+                  })
+                : t('Optional. {code} in the message is replaced by the code.', {
+                    code: CODE_TOKEN
+                  })
+            }
+          />
+          <MessageField
+            name="message"
+            area={area}
+            tokens={offerId === null ? [NAME_TOKEN] : [NAME_TOKEN, CODE_TOKEN]}
+            {...lengthOf(values)}
+          />
+          <TextField
+            name="photo_url"
+            label={t('Photo address')}
+            dir="ltr"
+            inputMode="url"
+            hint={t('Leave empty for a message without a photo')}
+          />
+
+          <h2>{t('Buttons')}</h2>
+          <ButtonsField
+            name="rows"
+            services={services.data?.services || []}
+            hasOffer={offerId !== null}
+          />
+
+          <FormProblem />
+          <div className="actions">
+            <Button type="submit" kind="pri">
+              {t('Send campaign')}
+            </Button>
+            <Button to="/campaigns">{t('Cancel')}</Button>
+          </div>
+        </Form>
+        <aside>
+          <h2>{t('Preview')}</h2>
+          <Preview
+            message={values.message}
+            photoUrl={values.photo_url}
+            rows={values.rows}
+            withName={withName}
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={withName}
+              onChange={({ target }) => setWithName(target.checked)}
+            />
+            {t('Show a sample first name')}
+          </label>
+          <SendTest
+            url="campaigns/test_send"
+            body={contentOf(values)}
+            disabled={!values.message.trim()}
+            onSent={() => setTested(content)}
           >
-            Send test to me
-          </LoadingButton>
-          <Button variant="contained" disabled={submitting} onClick={openConfirm}>
-            Send campaign
-          </Button>
-        </Stack>
-      </Box>
-
-      <SendConfirm
-        ref={confirmRef}
-        segment={segment}
-        segmentDays={days}
-        fetchCount={requestCount}
-        offer={offer}
-        onConfirm={submitCampaign}
-        submitting={submitting}
-      />
-    </Stack>
+            {tested && (
+              <span className="muted">
+                {tested === content ? t('Tested') : t('Not tested since the last change')}
+              </span>
+            )}
+          </SendTest>
+        </aside>
+      </div>
+      {sending && <SendConfirm {...{ values, offer, send, onClose }} />}
+    </>
   );
 };
 
-export default Composer;
+const NewCampaign = () => {
+  const { state } = useLocation();
+  const [initial] = useState(() => startOf(state?.from));
+  const [sending, setSending] = useState(false);
+  useTitle(t('New campaign'));
+  return (
+    <div className="ui">
+      <h1>{t('New campaign')}</h1>
+      <Formik
+        initialValues={initial}
+        validationSchema={campaignSchema}
+        onSubmit={() => setSending(true)}
+      >
+        {(form) => <Composer form={form} sending={sending} onClose={() => setSending(false)} />}
+      </Formik>
+    </div>
+  );
+};
+
+export default NewCampaign;

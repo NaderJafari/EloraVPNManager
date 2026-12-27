@@ -1,4 +1,5 @@
 import { getMe, updateMe } from 'services/adminService';
+import { setLanguage } from 'ui/i18n';
 import { setPreferences } from 'utils/preferences';
 import { readToken } from 'utils/session';
 import { SET_ME } from '../../types';
@@ -6,6 +7,8 @@ import { SET_ME } from '../../types';
 /** null when someone signs out. */
 export const setMe = (me) => {
   setPreferences(me);
+  // signed out, the browser keeps the last language
+  if (me) setLanguage(me.language);
   return { type: SET_ME, payload: me };
 };
 

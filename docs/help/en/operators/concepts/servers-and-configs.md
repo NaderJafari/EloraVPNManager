@@ -1,6 +1,6 @@
 # Servers and links
 
-Three pages describe your servers: **Zones**, **Hosts** and **Inbounds**. Each one is inside the one before it. Every inbound has its own links.
+Three pages describe your servers: **Zones**, **Hosts** and **Inbounds**. Each one is inside the one before it. Every inbound has its own links. The page of a zone shows all of its hosts, inbounds and links in one table.
 
 ## The four parts
 

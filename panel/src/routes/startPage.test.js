@@ -23,12 +23,14 @@ beforeEach(() => {
   window.matchMedia = () => ({ matches: true, addListener() {}, removeListener() {} });
   localStorage.clear();
   me = ADMIN;
-  get = jest.fn(() => Promise.resolve({ data: me }));
+  get = jest.fn((url) =>
+    Promise.resolve({ data: url === 'admin/me' ? me : { orders: [], payments: [], total: 0 } })
+  );
   post = jest.fn().mockResolvedValue({ data: { access_token: 'new' } });
   HttpService.mockReturnValue({ get, post });
 });
 
-const Address = () => <output>{useLocation().pathname}</output>;
+const Address = () => <output data-testid="address">{useLocation().pathname}</output>;
 const open = (path) =>
   renderWithStore(
     <>
@@ -37,7 +39,7 @@ const open = (path) =>
     </>,
     { path }
   );
-const address = () => screen.getByRole('status').textContent;
+const address = () => screen.getByTestId('address').textContent;
 
 const login = async () => {
   await userEvent.type(await screen.findByLabelText('Username'), 'reza');
@@ -65,7 +67,9 @@ test('an owner page asks the server nothing for an admin', async () => {
   signIn();
   open('/hosts');
   expect(await screen.findByText('Only owners can open this page')).toBeInTheDocument();
-  expect(get.mock.calls.map(([url]) => url)).toEqual(['admin/me']);
+  // the menu counts what waits, the page itself asks for nothing
+  const asked = new Set(get.mock.calls.map(([url]) => url));
+  expect([...asked].sort()).toEqual(['admin/me', 'orders', 'payments']);
 }, 20000);
 
 test('signing in returns to the page that was asked for', async () => {
@@ -90,22 +94,32 @@ test('the login form says how long to wait after too many tries', async () => {
   expect(await screen.findByText('Too many tries. Try again in 30 seconds.')).toBeInTheDocument();
 }, 20000);
 
-const chooseInAccountMenu = async (name) => {
-  await userEvent.click(await screen.findByRole('button', { name: /Account menu/ }));
-  await userEvent.click(await screen.findByRole('menuitem', { name }));
-};
-
-test('the account menu opens the profile', async () => {
+test('the menu opens the profile', async () => {
   signIn();
   open('/dashboard');
-  await chooseInAccountMenu('My profile');
+  await userEvent.click(await screen.findByRole('button', { name: 'Panel' }));
+  await userEvent.click(screen.getByRole('link', { name: 'My profile' }));
   expect(address()).toBe('/profile');
+}, 20000);
+
+test('one button closes and opens the menu, and the browser remembers it', async () => {
+  window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+  signIn();
+  open('/dashboard');
+  const button = await screen.findByRole('button', { name: 'Menu' });
+  expect(button).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded', 'false');
+  expect(localStorage.getItem('elora_menu_hidden')).toBe('yes');
+  await userEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded', 'true');
+  expect(localStorage.getItem('elora_menu_hidden')).toBeNull();
 }, 20000);
 
 test('logging out forgets the admin', async () => {
   signIn();
   const { store } = open('/dashboard');
-  await chooseInAccountMenu('Logout');
+  await userEvent.click(await screen.findByRole('button', { name: 'Log out' }));
   expect(address()).toBe('/login');
   expect(savedToken()).toBeUndefined();
   expect(store.getState().me).toBeNull();

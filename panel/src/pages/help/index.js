@@ -1,17 +1,20 @@
-import { Box, Button, List, ListItemButton, ListSubheader, Typography } from '@mui/material';
-import { useLocalStorage } from 'hooks/useLocalStorage';
-import useMe from 'hooks/useMe';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Link, useParams } from 'react-router-dom';
+import { useLocalStorage } from 'hooks/useLocalStorage';
 import { saveMe } from 'store/action/me';
-import { tokens } from 'theme/tokens';
+import Gate, { LanguageSwitch } from 'ui/Gate';
+import { setLanguage, useLanguage } from 'ui/i18n';
+import { Button } from 'ui/kit';
+import { useTitle } from 'ui/title';
 import Article from './Article';
 import { addressOf, homeOf, linkFor, loadManifest, loadPage } from './helpContent';
 
+// Not in fa.json: the customer guide has a language of its own, beside that of the panel.
 const WORDS = {
   en: {
-    title: 'Help',
+    operators: 'Help',
+    customers: 'Customer guide',
     pages: 'Pages',
     loading: 'Loading…',
     failed: 'Help could not be loaded',
@@ -24,7 +27,8 @@ const WORDS = {
     concepts: 'Concepts'
   },
   fa: {
-    title: 'راهنما',
+    operators: 'راهنما',
+    customers: 'راهنمای مشتری',
     pages: 'فهرست صفحه‌ها',
     loading: 'در حال بارگذاری…',
     failed: 'راهنما بارگذاری نشد',
@@ -37,9 +41,6 @@ const WORDS = {
     concepts: 'مفهوم‌ها'
   }
 };
-const OTHER = { en: { lang: 'fa', name: 'فارسی' }, fa: { lang: 'en', name: 'English' } };
-// The guide has no panel layout around it. index.css makes every <main> a full-height flex box.
-const STANDALONE = { component: 'main', display: 'block', height: 'auto', mx: 'auto', p: 2 };
 
 const HelpPages = ({ audience, lang, setLang }) => {
   const slug = useParams()['*'];
@@ -48,6 +49,7 @@ const HelpPages = ({ audience, lang, setLang }) => {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [listOpen, setListOpen] = useState(false);
+  const topRef = useRef();
   const contentRef = useRef();
   const lastPath = useRef();
 
@@ -83,11 +85,13 @@ const HelpPages = ({ audience, lang, setLang }) => {
     };
   }, [lang, path, attempt]);
 
+  useTitle(slug && page?.title[lang]);
+
   const shown = text !== null && path;
   useEffect(() => {
     if (!shown) return;
     if (lastPath.current && lastPath.current !== shown) {
-      window.scrollTo(0, 0);
+      topRef.current.scrollIntoView();
       contentRef.current.focus({ preventScroll: true });
     }
     lastPath.current = shown;
@@ -101,118 +105,89 @@ const HelpPages = ({ audience, lang, setLang }) => {
   const renderContent = () => {
     if (manifest && !page)
       return (
-        <>
-          <Typography mb={2}>{words.notFound}</Typography>
-          <Button component={Link} to={homeOf(audience)} variant="contained">
+        <div className="state">
+          <h2>{words.notFound}</h2>
+          <Link className="link" to={homeOf(audience)}>
             {words.toList}
-          </Button>
-        </>
+          </Link>
+        </div>
       );
     if (failed)
       return (
-        <Box role="alert">
-          <Typography mb={2}>{words.failed}</Typography>
-          <Button variant="contained" onClick={retry}>
-            {words.retry}
-          </Button>
-        </Box>
+        <div className="state" role="alert">
+          <h2>{words.failed}</h2>
+          <Button onClick={retry}>{words.retry}</Button>
+        </div>
       );
-    if (text === null) return <Typography role="status">{words.loading}</Typography>;
+    if (text === null) return <p role="status">{words.loading}</p>;
     return (
       <Article text={text} lang={lang} linkTo={(href) => linkFor(path, href, manifest.pages)} />
     );
   };
 
   return (
-    <Box
-      {...(audience === 'customers' && STANDALONE)}
-      lang={lang}
-      dir={lang === 'fa' ? 'rtl' : 'ltr'}
-      typography="body1"
-      color={tokens.ink}
-      width="100%"
-      maxWidth={1100}
-      boxSizing="border-box"
-    >
-      <Box display="flex" flexWrap="wrap" alignItems="center" gap={1} mb={2}>
-        <Typography variant="h4" component="div" sx={{ marginInlineEnd: 'auto' }}>
-          {words.title}
-        </Typography>
-        <Button
-          variant="outlined"
-          aria-expanded={listOpen}
-          onClick={() => setListOpen(!listOpen)}
-          sx={{ display: { md: 'none' } }}
-        >
-          {words.pages}
-        </Button>
-        <Button
-          variant="outlined"
-          lang={OTHER[lang].lang}
-          onClick={() => setLang(OTHER[lang].lang)}
-        >
-          {OTHER[lang].name}
-        </Button>
-      </Box>
-      <Box display="flex" flexDirection={{ xs: 'column', md: 'row' }} gap={{ xs: 2, md: 4 }}>
-        <Box
-          component="nav"
-          aria-label={words.pages}
-          sx={{ display: { xs: listOpen ? 'block' : 'none', md: 'block' }, width: { md: 240 } }}
-          flexShrink={0}
-        >
-          <List disablePadding>
-            {types.map((type) => (
-              <Fragment key={type}>
-                {type && (
-                  <ListSubheader component="div" disableSticky sx={{ background: 'none', px: 2 }}>
-                    {words[type]}
-                  </ListSubheader>
-                )}
+    <>
+      <div className="top" ref={topRef}>
+        <h1>{words[audience]}</h1>
+        <LanguageSwitch value={lang} onChange={setLang} />
+      </div>
+      <Button kind="help-list" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>
+        {words.pages}
+      </Button>
+      <div className="help">
+        <nav aria-label={words.pages} className={listOpen ? 'open' : undefined}>
+          {types.map((type) => (
+            <Fragment key={type}>
+              {type && <h2>{words[type]}</h2>}
+              <ul>
                 {pages
                   .filter((item) => !type || item.type === type)
                   .map((item) => (
-                    <ListItemButton
-                      key={item.path}
-                      component={Link}
-                      to={addressOf(item)}
-                      selected={item === page}
-                      aria-current={item === page ? 'page' : undefined}
-                      onClick={() => setListOpen(false)}
-                      sx={{ textAlign: 'start', borderRadius: 1 }}
-                    >
-                      {item.title[lang]}
-                    </ListItemButton>
+                    <li key={item.path}>
+                      <Link
+                        to={addressOf(item)}
+                        aria-current={item === page ? 'page' : undefined}
+                        onClick={() => setListOpen(false)}
+                      >
+                        {item.title[lang]}
+                      </Link>
+                    </li>
                   ))}
-              </Fragment>
-            ))}
-          </List>
-        </Box>
-        <Box ref={contentRef} tabIndex={-1} sx={{ flexGrow: 1, minWidth: 0, outline: 'none' }}>
+              </ul>
+            </Fragment>
+          ))}
+        </nav>
+        <div ref={contentRef} tabIndex={-1}>
           {renderContent()}
-        </Box>
-      </Box>
-    </Box>
+        </div>
+      </div>
+    </>
   );
 };
 
-// Customers have no profile: their browser remembers the language.
+// Customers have no profile: their browser remembers the language, and Persian comes first.
 const CustomerGuide = () => {
   const [lang, setLang] = useLocalStorage('helpLang', 'fa', -1);
-  return <HelpPages audience="customers" lang={lang} setLang={setLang} />;
+  return (
+    <Gate wide lang={lang} dir={lang === 'fa' ? 'rtl' : 'ltr'}>
+      <HelpPages audience="customers" lang={lang} setLang={setLang} />
+    </Gate>
+  );
 };
 
 const OperatorHelp = () => {
-  const me = useMe();
+  const language = useLanguage();
   const dispatch = useDispatch();
-  const [lang, setLang] = useState(me?.language ?? 'fa');
-
-  const change = (language) => {
-    setLang(language);
-    // Reading goes on when the choice cannot be saved.
-    dispatch(saveMe({ language })).catch(() => {});
+  // the language of the whole panel; reading goes on when it cannot be saved
+  const change = (next) => {
+    setLanguage(next);
+    dispatch(saveMe({ language: next })).catch(() => {});
   };
-  return <HelpPages audience="operators" lang={lang} setLang={change} />;
+  return (
+    <div className="ui">
+      <HelpPages audience="operators" lang={language} setLang={change} />
+    </div>
+  );
 };
 
 const HelpPage = ({ audience }) =>

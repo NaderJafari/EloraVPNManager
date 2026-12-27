@@ -13,11 +13,11 @@ Choose the action first:
 | The order is not delivered yet, or it is a reserve | **Cancel order** | **Orders** |
 | The order was delivered and the customer should not keep it | **Refund** | **Orders** |
 | A payment was approved or recorded by mistake | **Reverse payment** | **Payments** |
-| Money should go back but the service stays on, or a balance is wrong | **New transaction** | **Transactions** |
+| Money should go back but the service stays on, or a balance is wrong | **Add or take money**, or **New transaction** | The page of the customer, or **Transactions** |
 
 ## Cancel an order
 
-1. Open **Orders** and choose **Cancel order** in the ⋮ menu of the order.
+1. Open **Orders**, open the order and press **Cancel order**.
 2. Check the balance after the change.
 3. Write a reason of at least 3 characters. The customer sees it.
 4. Press **Cancel this order**.
@@ -26,7 +26,7 @@ What was charged for the order goes back to the balance. If a discount code was 
 
 ## Refund a delivered order
 
-1. Open **Orders** and choose **Refund** in the ⋮ menu of the completed order.
+1. Open **Orders**, open the completed order and press **Refund**.
 2. Enter the **Amount to refund**. The form shows the highest amount you can return.
 3. Read the note about the service. It says whether the account will be turned off and whether a reserve starts.
 4. Write a reason and press **Refund this order**.
@@ -35,7 +35,7 @@ The service is turned off also after a part refund. A discount code used on the 
 
 ## Reverse a payment
 
-1. Open **Payments** and choose **Reverse payment** in the ⋮ menu of the paid payment.
+1. Open **Payments**, open the paid payment and press **Reverse payment**.
 2. Check the balance after the change. It can go below zero.
 3. Write a reason and press **Reverse this payment**.
 
@@ -53,7 +53,7 @@ To correct a wrong amount, reverse the payment and record it again with **New pa
 ## Check that it worked
 
 - **Transactions** has a new row with the amount.
-- A canceled order or reversed payment has the status **Canceled**. A refunded order keeps the status **Completed**, and its details show **Refunded after delivery**.
+- A canceled order or reversed payment has the status **Canceled**. A refunded order keeps the status **Completed**, and its page shows **Refunded after delivery**.
 - The customer gets a message with the change, your reason and the new balance.
 
 ## If something goes wrong
@@ -61,7 +61,7 @@ To correct a wrong amount, reverse the payment and record it again with **New pa
 - **The form warns about latest manual changes.** Somebody already changed this balance by hand. Make sure the same money is not returned twice.
 - **«This order is being delivered now».** Wait a few minutes and look at the order again. If it was delivered, use a refund.
 - **«This change was already saved».** Your first press worked. Do not send it again.
-- **The action is not in the menu.** The status does not allow it, or somebody else already did it.
+- **The button is not there.** The status does not allow it, or somebody else already did it.
 
 ## Related pages
 

@@ -12,7 +12,7 @@ Connect a new server, so that customers of a zone can use it.
 
 ## Steps
 
-1. If you need a new zone, open **Zones**, press **New zone** and set **Max Account** higher than 0.
+1. If you need a new zone, open **Zones**, press **New zone** and set **Max accounts** higher than 0.
 2. Open **Hosts** and press **New host**. Write a **Name**, choose the **Zone**, and write the **Panel address** and the **Port**. The address is a domain or an IP address, for example `panel.example.com`.
 3. Leave **Use HTTPS** on if the 3x-ui panel has a certificate. If the panel has a secret path, put it first in **Panel path**, for example `/secret/panel/api`.
 4. In **Sign in with**, choose **Username and password** or **API token**, and fill it in.
@@ -20,16 +20,16 @@ Connect a new server, so that customers of a zone can use it.
 6. Tick the inbounds that customers should use, and check the **Name** of each. Customers see this name in their app until you give the link its own name. A note under some types says what is special: MTProto opens in Telegram, WireGuard and AmneziaWG need their own app or one that supports them, the link of HTTP and Mixed starts hidden, and Tunnel and TUN have no links. [Inbounds and links](../reference/inbounds.md) explains each type.
 7. If customers connect through another address, for example a CDN, write it in **Address for customer links**. Otherwise leave it empty.
 8. To test the server before customers see it, turn **Host is on** off now, and read the next section after you save.
-9. Press **Save**. If the host is on, all active accounts of the zone are added to the server within about a minute. HTTP, Mixed, Tunnel and TUN get no accounts.
+9. Press **Create host**. If the host is on, all active accounts of the zone are added to the server within about a minute. HTTP, Mixed, Tunnel and TUN get no accounts.
 10. For a new zone only: open **Services** and add the zone to the plans that should use it.
 
 ## Test it before customers see it
 
 1. Save the host with **Host is on** off.
-2. Open **Inbounds** and choose **Links** in the ⋮ menu of the new inbound. Press **Edit** on its link, turn **Develop (test only)** on and save. For HTTP and Mixed, turn **Show to customers** on too. Elora then asks, because everybody uses the same account: press **Show the link** to go on.
-3. Go back to **Hosts**, edit the host, turn **Host is on** on and save. Wait about a minute.
+2. Open **Inbounds** and press the new inbound. On its page, press **Edit** on its link, turn **Develop** on and save. For HTTP and Mixed, turn **Show to customers** on too. Elora then asks, because everybody uses the same account: press **Show the link** to go on.
+3. Go back to the host, press **Edit**, turn **Host is on** on and save. Wait about a minute.
 4. Add `?develop=true` to the end of a subscription link of an account in this zone, and open it in your app.
-5. When it works, edit the link and turn **Develop (test only)** off.
+5. When it works, edit the link and turn **Develop** off.
 
 ## Check that it worked
 
@@ -44,7 +44,7 @@ Connect a new server, so that customers of a zone can use it.
 - **An inbound cannot be ticked and says "Coming later".** Elora cannot use this type yet. For Shadowsocks 2022 with a ChaCha method, choose an AES method in x-ui and press **Connect** again.
 - **"Connect again before you save new inbounds".** You changed the connection after **Connect**. Press it again.
 - **No customers appear in 3x-ui.** Look at **Accounts** and **x-ui state** on the **Inbounds** page. **Accounts** must say **On**, and the zone must have active accounts. HTTP, Mixed, Tunnel and TUN never have customers.
-- **Customers do not see the new line.** Open **Links** of the inbound: it says why a link is not shown. Check that **Show to customers** is on and **Develop (test only)** is off, and ask customers to update the subscription. On WireGuard and AmneziaWG the link of a new customer appears about a minute after the customer is on the server.
+- **Customers do not see the new line.** Open the page of the inbound: it says why a link is not shown. Check that **Show to customers** is on and **Develop** is off, and ask customers to update the subscription. On WireGuard and AmneziaWG the link of a new customer appears about a minute after the customer is on the server.
 
 ## Related pages
 

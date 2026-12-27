@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AppRoutes from 'routes';
 import { getMe, updateMe } from 'services/adminService';
 import { ADMIN, renderWithStore } from 'testUtils';
+import { setLanguage as setPanelLanguage } from 'ui/i18n';
 import Article from './Article';
 import HelpPage from '.';
 import { linkFor, stripWrapper } from './helpContent';
@@ -102,21 +103,24 @@ const FILES = {
 };
 const fetched = () => global.fetch.mock.calls.map(([url]) => url);
 
-const open = (address, me = { ...ADMIN, language: 'en' }) =>
-  renderWithStore(
+const open = (address, me = { ...ADMIN, language: 'en' }) => {
+  setPanelLanguage(me?.language);
+  return renderWithStore(
     <Routes>
       <Route path="help/*" element={<HelpPage audience="operators" />} />
       <Route path="guide/*" element={<HelpPage audience="customers" />} />
     </Routes>,
     { me, path: address }
   );
+};
 const setLanguage = (value) =>
   localStorage.setItem('elora_helpLang', JSON.stringify({ value, expiry: -1 }));
 
 describe('help page', () => {
+  afterEach(() => act(() => setPanelLanguage('en')));
   beforeEach(() => {
     window.appConfig = { BASE_PREFIX: 'elora' };
-    window.scrollTo = jest.fn();
+    Element.prototype.scrollIntoView = jest.fn();
     localStorage.clear();
     serve(FILES);
   });
@@ -210,11 +214,11 @@ describe('help page', () => {
     setLanguage('en');
     open('/help');
     await screen.findByRole('heading', { name: 'Page A' });
-    expect(window.scrollTo).not.toHaveBeenCalled();
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('link', { name: 'Operator B' }));
     const heading = await screen.findByRole('heading', { name: 'Page B' });
     await waitFor(() => expect(document.activeElement).toContainElement(heading));
-    expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
   });
 
   test('without a login, help asks for one and the guide opens', async () => {

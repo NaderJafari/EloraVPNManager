@@ -1,18 +1,19 @@
+import { m } from 'ui/i18n';
 import { isAllowedLink } from './telegramHtml';
 
 export const MAX_PER_ROW = 8;
 export const MAX_BUTTONS = 100;
 
 export const ACTIONS = [
-  { id: 'buy_menu', label: 'Open buy menu' },
-  { id: 'buy_service', label: 'Buy service' },
-  { id: 'main_menu', label: 'Main menu' },
-  { id: 'my_services', label: 'My services' },
-  { id: 'link', label: 'Open link' }
+  { id: 'buy_menu', label: m('Open buy menu') },
+  { id: 'buy_service', label: m('Buy service') },
+  { id: 'main_menu', label: m('Main menu') },
+  { id: 'my_services', label: m('My services') },
+  { id: 'link', label: m('Open link') }
 ];
 
 // Only offered with a discount offer: the server fills in the customer's own code.
-export const USE_CODE_ACTION = { id: 'use_code', label: 'Use discount code' };
+export const USE_CODE_ACTION = { id: 'use_code', label: m('Use discount code') };
 export const USE_CODE_DATA = 'dc:use:{discount_code}';
 
 export const usesCode = (rows) => rows.some((row) => row.some((b) => b.action === 'use_code'));
@@ -79,11 +80,11 @@ export const canAddButton = (rows, rowIndex) =>
 // First problem in the keyboard, or null. Mirrors the server's button rules.
 export const buttonError = ({ text, action, serviceId, url, unknown }) => {
   const length = (text || '').trim().length;
-  if (length < 1 || length > 64) return 'Button text must be 1 to 64 characters';
-  if (unknown) return 'This button has an unknown action, pick a new one';
-  if (action === 'buy_service' && !serviceId) return 'Pick a service for this button';
+  if (length < 1 || length > 64) return m('Button text must be 1 to 64 characters.');
+  if (unknown) return m('This button has an unknown action, pick a new one.');
+  if (action === 'buy_service' && !serviceId) return m('Pick a service for this button.');
   if (action === 'link' && !isAllowedLink(url)) {
-    return 'Link must start with http://, https:// or tg://';
+    return m('Link must start with http://, https:// or tg://.');
   }
   return null;
 };

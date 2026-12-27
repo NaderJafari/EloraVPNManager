@@ -1,19 +1,13 @@
-import { createRef } from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import HttpService from 'components/httpService';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import OrderForm from './add_edit';
 import OrderDetails from './details';
 import { orderHistory } from './details/history';
+import OrderForm from './OrderForm';
 import { discountToBalance, orderPrice, orderRequest } from './rules';
 
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
-jest.mock('components/httpService/Http', () => ({
-  __esModule: true,
-  default: { success: jest.fn(), error: jest.fn() }
-}));
-jest.mock('components/formik/date_picker', () => ({ __esModule: true, default: () => null }));
 
 const plan = {
   id: 3,
@@ -21,25 +15,22 @@ const plan = {
   price: 100000,
   discount: 10000,
   duration: 30,
-  data_limit: 5 * 1024 ** 3
+  data_limit: 5 * 1024 ** 3,
+  enable: true
 };
 const customer = { id: 7, first_name: 'Ali', balance: 0, accounts: [] };
 
-const openForm = async (props, user = customer) => {
-  const get = jest.fn((url) =>
-    Promise.resolve({
-      data: url.startsWith('users/')
-        ? user
-        : { services: [plan], orders: [], payment_accounts: [], total: 0 }
-    })
+const openForm = async (props) => {
+  const get = jest.fn(() =>
+    Promise.resolve({ data: { services: [plan], orders: [], payment_accounts: [], total: 0 } })
   );
   const post = jest.fn().mockResolvedValue({ data: {} });
   HttpService.mockReturnValue({ get, post });
-  const onDone = jest.fn();
-  const ref = createRef();
-  render(<OrderForm refrence={ref} onDone={onDone} {...props} />);
-  await act(async () => ref.current.changeStatus());
-  return { post, onDone };
+  const onClose = jest.fn();
+  render(<OrderForm customer={customer} onClose={onClose} {...props} />);
+  await screen.findByRole('option', { name: /Gold/ });
+  await userEvent.selectOptions(screen.getByLabelText('Service'), '3');
+  return { post, onClose };
 };
 
 const fill = async (label, value) => {
@@ -60,30 +51,27 @@ test.each([
   ['Payments', { withPayment: true }, 'payments/with-order'],
   ['Users and Orders', {}, 'orders']
 ])('the same input costs the same from %s', async (_, props, url) => {
-  const { post, onDone } = await openForm({ initial: { user_id: 7 }, ...props });
-  await userEvent.click(await screen.findByText('Select Service'));
-  await userEvent.click(await screen.findByText('Gold'));
+  const { post, onClose } = await openForm(props);
   await fill('Fixed discount', '5000');
   await fill('Discount percent', '10');
-  // without this the browser refuses 33.3
-  expect(screen.getByLabelText('Discount percent')).toHaveAttribute('step', 'any');
-  expect(screen.getByText('76,500 Toman')).toBeInTheDocument();
+  expect(screen.getByText('76,500')).toBeInTheDocument();
+  if (!props.withPayment) await userEvent.click(screen.getByLabelText('Allow this debt'));
 
   await userEvent.click(screen.getByRole('button', { name: 'Create order' }));
-  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
   const [sentTo, payload] = post.mock.calls[0];
   expect(sentTo).toBe(url);
-  expect(PRICE_FIELDS.map((name) => payload[name])).toEqual([100000, 10000, 5000, 10, 76500]);
+  expect(PRICE_FIELDS.map((name) => Number(payload[name]))).toEqual([
+    100000, 10000, 5000, 10, 76500
+  ]);
   expect(payload).toMatchObject({ user_id: 7, service_id: 3, account_id: null });
 });
 
 test('a discount above the price is stopped in the form', async () => {
-  const { post } = await openForm({ initial: { user_id: 7 } });
-  await userEvent.click(await screen.findByText('Select Service'));
-  await userEvent.click(await screen.findByText('Gold'));
+  const { post } = await openForm();
   await fill('Fixed discount', '90001');
   await userEvent.click(screen.getByRole('button', { name: 'Create order' }));
-  expect(await screen.findByText('The discount is larger than the price')).toBeInTheDocument();
+  expect(await screen.findByText('The discount is larger than the price.')).toBeInTheDocument();
   expect(post).not.toHaveBeenCalled();
 });
 
@@ -184,12 +172,26 @@ test('the details page shows an order without a service or an account', async ()
     </MemoryRouter>
   );
   expect(await screen.findByText('Canceled')).toBeInTheDocument();
-  expect(get).toHaveBeenCalledWith('orders/9/details');
-  expect(screen.getByText(/NEW10 \(/)).toBeInTheDocument();
+  expect(get.mock.calls[0][0]).toBe('orders/9/details');
+  expect(screen.getAllByText(/NEW10/)[0]).toBeInTheDocument();
   // text, never HTML
-  expect(screen.getByText('<b>asked</b>')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Statement' })).toHaveAttribute(
+  expect(screen.getAllByText('<b>asked</b>')[0]).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Statement/ })).toHaveAttribute(
     'href',
     '/users/7/statement'
   );
+});
+
+test('an order keeps the name of its plan after the plan is disabled', async () => {
+  const off = { ...plan, enable: false };
+  const get = jest.fn((url, { params } = {}) => {
+    const services = params?.enable === -1 ? [off, { ...off, id: 4, name: 'Old' }] : [];
+    return Promise.resolve({ data: { services, orders: [], accounts: [] } });
+  });
+  HttpService.mockReturnValue({ get });
+  const order = { id: 9, user_id: 7, service_id: 3, status: 'OPEN', total: 100000 };
+  render(<OrderForm order={order} onClose={jest.fn()} />);
+  await screen.findByRole('option', { name: /Gold.*Disabled/ });
+  expect(screen.getByLabelText('Service')).toHaveValue('3');
+  expect(screen.queryByRole('option', { name: /Old/ })).toBeNull();
 });

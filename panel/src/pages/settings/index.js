@@ -1,220 +1,137 @@
-import { memo, useRef, useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
-import Tabs from 'components/tabs';
-import { Box } from '@mui/system';
-import { Alert, Grid, Tooltip, Typography } from '@mui/material';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import HttpService from 'components/httpService';
-import api from 'components/httpService/api';
-import Button from 'components/button';
-import { getAllSettings } from 'services/settingService';
-import TelgramSettings from './add_edit/Telegram';
-import InviteFriends from './add_edit/InviteFriends';
-import ActivityLog from './add_edit/ActivityLog';
-import { useCallback } from 'react';
-import SSL from './add_edit/SSL';
-import Basic from './add_edit/Basic';
-import Commerce from './Commerce';
+import { useGet } from 'ui/data';
+import { Confirm } from 'ui/Dialog';
+import { m, t } from 'ui/i18n';
+import { Button, Loading, Note } from 'ui/kit';
+import { Loaded } from 'ui/Record';
+import { Tabs } from 'ui/Tabs';
+import AccountsTab from './accounts';
+import ActivityLog from './ActivityLog';
+import Basic from './Basic';
+import Certificate from './Certificate';
+import InviteFriends from './InviteFriends';
+import Telegram from './Telegram';
 
-const pageName = 'Settings';
-
-const tabs = [
-  { id: 'basic', name: 'Basic' },
-  { id: 'commerce', name: 'Commerce' },
-  { id: 'telegram', name: 'Telegram Bot' },
-  { id: 'invite', name: 'Invite Friends' },
-  { id: 'activity', name: 'Activity Log' },
-  { id: 'ssl', name: 'SSL' }
+const TABS = [
+  ['/settings', m('Basic')],
+  ['/settings?tab=commerce', m('Payment accounts')],
+  ['/settings?tab=telegram', m('Telegram Bot')],
+  ['/settings?tab=invite', m('Invite Friends')],
+  ['/settings?tab=activity', m('Activity Log')],
+  ['/settings?tab=ssl', m('SSL')]
 ];
 
-const Settings = () => {
-  const createRef = useRef();
+// the server reads these only when it starts
+const STORED = {
+  '/settings': Basic,
+  '/settings?tab=telegram': Telegram,
+  '/settings?tab=ssl': Certificate
+};
 
-  const [data] = useState([]);
-  const [item, setItem] = useState([]);
-  const [isLoadingDelete, setIsLoadingDelete] = useState(false);
+const RESTART_SECONDS = 60;
 
-  const [settings, setSettings] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(null);
-  const [managedByDocker, setManagedByDocker] = useState(false);
-  const location = useLocation();
-  const [activeTab, setActiveTab] = useState(() =>
-    tabs.some((t) => t.id === location.state?.tab) ? location.state.tab : 'basic'
-  );
-
-  // Once opened, the invite form stays mounted so switching tabs keeps unsaved edits.
-  const [inviteOpened, setInviteOpened] = useState(activeTab === 'invite');
-
-  const handleTabChange = (event, newValue) => {
-    setActiveTab(newValue);
-    if (newValue === 'invite') setInviteOpened(true);
-  };
-
-  // Fetch settings from the backend
-  const fetchSettings = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await getAllSettings();
-      const dataMapped = data.reduce((obj, item) => ({ ...obj, [item.key]: item.value }), {});
-      setSettings(dataMapped);
-    } catch (err) {
-      setError('Failed to load settings');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Load settings on component mount
+/** The server cannot say when it is back, so the button waits a minute. */
+const Restart = () => {
+  const [asking, setAsking] = useState(false);
+  const [left, setLeft] = useState(0);
   useEffect(() => {
-    fetchSettings();
+    if (!left) return undefined;
+    const timer = setTimeout(() => setLeft(left - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [left]);
+
+  const restart = () => {
+    setLeft(RESTART_SECONDS);
+    // it may stop before it answers
     HttpService()
-      .get(api.version)
-      .then(({ data }) => setManagedByDocker(Boolean(data.managed_by_docker)))
-      .catch((err) => console.error('Error fetching version:', err));
-  }, []);
-
-  // Tabs remount on every switch, so keep the loaded settings in step with what was saved.
-  const handleSaved = useCallback((values) => setSettings((prev) => ({ ...prev, ...values })), []);
-
-  const RestartButton = () => {
-    const [countdown, setCountdown] = useState(0);
-    const intervalRef = useRef(null);
-
-    const handleRestart = async () => {
-      if (countdown > 0) {
-        window.alert('Please, wait to restart');
-        return;
-      }
-
-      if (!window.confirm('Are you sure you want to restart the server?')) {
-        return;
-      }
-
-      setCountdown(60);
-
-      intervalRef.current = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(intervalRef.current);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-
-      try {
-        await HttpService().post(`${api.restart}`);
-      } catch (error) {
-        console.error('Restart failed:', error);
-      }
-    };
-
-    useEffect(() => {
-      return () => {
-        if (intervalRef.current) {
-          clearInterval(intervalRef.current);
-        }
-      };
-    }, []);
-
-    return (
-      <Tooltip
-        title={
-          countdown > 0 ? 'Please wait for the restart to complete' : 'Click to restart server'
-        }
-        arrow
-      >
-        <span>
-          {' '}
-          {/* Wrapper needed for disabled button tooltip */}
-          <Button onClick={handleRestart} variant="outlined" disabled={countdown > 0}>
-            {countdown > 0 ? `Restarting (${countdown}s)` : 'Restart server'}
-          </Button>
-        </span>
-      </Tooltip>
-    );
+      .post('restart')
+      .catch(() => {});
   };
 
   return (
     <>
-      <Box>
-        <Grid container spacing={12} rowSpacing={2}>
-          <Grid item xs={12} md={3}>
-            <Typography variant="h4" component="h1" gutterBottom>
-              {pageName}
-            </Typography>
-          </Grid>
-        </Grid>
-
-        <Box sx={{ width: '100%' }}>
-          <Tabs
-            name="form-tabs"
-            label="Settings sections"
-            panelId="settings-panel"
-            value={activeTab}
-            tabs={tabs}
-            onChange={handleTabChange}
-          />
-
-          {/* These two apply as soon as they are saved, no restart. */}
-          {!['invite', 'activity'].includes(activeTab) && (
-            <Box sx={{ mt: 2 }}>
-              <Alert severity="warning">
-                Every change made here needs to be saved. Please restart the panel to apply changes.
-              </Alert>
-              <Box sx={{ m: 1 }}>
-                <RestartButton />
-              </Box>
-            </Box>
-          )}
-
-          <Box
-            role="tabpanel"
-            id="settings-panel"
-            aria-labelledby={`settings-panel-${activeTab}`}
-            sx={{ mt: 1, p: 2 }}
-          >
-            {activeTab === 'telegram' && (
-              <TelgramSettings
-                initial={settings}
-                onSaved={handleSaved}
-                pageName={pageName}
-                refrence={createRef}
-              />
-            )}
-            {inviteOpened && (
-              <div hidden={activeTab !== 'invite'}>
-                <InviteFriends />
-              </div>
-            )}
-            {activeTab === 'activity' && <ActivityLog />}
-            {activeTab === 'ssl' && (
-              <SSL
-                initial={settings}
-                onSaved={handleSaved}
-                pageName={pageName}
-                refrence={createRef}
-                managedByDocker={managedByDocker}
-              />
-            )}
-            {activeTab === 'basic' && (
-              <Basic
-                initial={settings}
-                onSaved={handleSaved}
-                pageName={pageName}
-                refrence={createRef}
-                managedByDocker={managedByDocker}
-              />
-            )}
-            {activeTab === 'commerce' && (
-              <Commerce initial={settings} pageName={pageName} refrence={createRef} />
-            )}
-          </Box>
-        </Box>
-      </Box>
+      <Button disabled={left > 0} onClick={() => setAsking(true)}>
+        {left > 0 ? t('Restarting, {n} seconds', { n: left }) : t('Restart server')}
+      </Button>
+      {asking && (
+        <Confirm
+          title={t('Restart the server?')}
+          ok={t('Restart')}
+          bad
+          run={restart}
+          onClose={() => setAsking(false)}
+        >
+          {t('The panel and the bots stop for about a minute.')}
+        </Confirm>
+      )}
     </>
   );
 };
 
-export default memo(Settings);
+const Stored = ({ Tab }) => {
+  const settings = useGet('settings');
+  const version = useGet('version');
+  if (version.loading && !version.data) return <Loading />;
+  return (
+    <Loaded state={settings}>
+      {(list) => (
+        <Tab
+          // the server stores an empty value as the word None
+          settings={Object.fromEntries(
+            list.map(({ key, value }) => [key, value === 'None' ? '' : value])
+          )}
+          inDocker={Boolean(version.data?.managed_by_docker)}
+        />
+      )}
+    </Loaded>
+  );
+};
+
+const Settings = () => {
+  const [params] = useSearchParams();
+  const wanted = `/settings?tab=${params.get('tab')}`;
+  const current = TABS.some(([to]) => to === wanted) ? wanted : '/settings';
+  const isInvite = current === '/settings?tab=invite';
+  // once opened it stays, so that another tab does not drop unsaved changes
+  const [inviteOpened, setInviteOpened] = useState(isInvite);
+  if (isInvite && !inviteOpened) setInviteOpened(true);
+  const Tab = STORED[current];
+
+  return (
+    <div className="ui">
+      <h1>{t('Settings')}</h1>
+      <Tabs label={t('Settings sections')} tabs={TABS} current={current} />
+      {/* always there: its countdown goes on in another tab */}
+      <div hidden={!Tab}>
+        <Note>
+          <div className="split">
+            <span>
+              {t('Save first, then restart the server: it reads these only when it starts.')}
+            </span>
+            <Restart />
+          </div>
+        </Note>
+      </div>
+      {Tab && (
+        <div className="narrow" key={current}>
+          <Stored Tab={Tab} />
+        </div>
+      )}
+      {current === '/settings?tab=commerce' && <AccountsTab />}
+      {current === '/settings?tab=activity' && (
+        <div className="narrow">
+          <ActivityLog />
+        </div>
+      )}
+      {inviteOpened && (
+        <div className="narrow" hidden={!isInvite}>
+          <InviteFriends />
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default Settings;

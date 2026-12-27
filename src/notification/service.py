@@ -19,6 +19,7 @@ from src.notification.schemas import (
     NotificationModify,
 )
 from src.users.models import User
+from src.utils.search import text_like
 
 NotificationSortingOptions = Enum(
     "NotificationSortingOptions",
@@ -176,8 +177,8 @@ def get_notifications(
     if q:
         query = query.filter(
             or_(
-                Notification.message.ilike(f"%{q}%"),
-                Notification.details.ilike(f"%{q}%"),
+                text_like(Notification.message, f"%{q}%"),
+                text_like(Notification.details, f"%{q}%"),
             )
         )
 
@@ -239,7 +240,9 @@ def update_notification(
     db_notification.message = modify.message
     db_notification.approve = modify.approve
     db_notification.engine = modify.engine
-    db_notification.status = modify.status
+    # an edit that does not name a status keeps it: the message may have just been sent
+    if "status" in modify.__fields_set__:
+        db_notification.status = modify.status
     db_notification.type = modify.type
 
     db_notification.keyboard = (

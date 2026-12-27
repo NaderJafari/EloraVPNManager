@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
-import { Alert, Box, CircularProgress } from '@mui/material';
-import Button from 'components/button';
 import { ADMIN_CHANGED } from 'components/httpService';
 import useMe from 'hooks/useMe';
 import { loadMe, setMe } from 'store/action/me';
+import Gate from 'ui/Gate';
+import { t } from 'ui/i18n';
+import { Button } from 'ui/kit';
 import ChangePassword from './ChangePassword';
 
 /** Shows the panel only once the server said who is signed in and what they may do. */
@@ -28,16 +29,21 @@ const AdminGate = ({ children }) => {
   }, [load, dispatch]);
 
   if (!me) {
-    return (
-      <Box component="main" display="flex" justifyContent="center" p={4}>
-        {failed ? (
-          <Alert severity="error" action={<Button onClick={load}>Try again</Button>}>
-            Your profile could not be loaded.
-          </Alert>
-        ) : (
-          <CircularProgress aria-label="Loading" />
-        )}
-      </Box>
+    return failed ? (
+      <Gate>
+        <h1>{t('Your profile did not load')}</h1>
+        <p role="alert">{t('Check your connection, then try again.')}</p>
+        <Button kind="pri" onClick={load}>
+          {t('Try again')}
+        </Button>
+      </Gate>
+    ) : (
+      <Gate>
+        <div role="status">
+          <div className="spinner" />
+          <p>{t('Loading your profile')}</p>
+        </div>
+      </Gate>
     );
   }
   return me.must_change_password ? <ChangePassword /> : children;

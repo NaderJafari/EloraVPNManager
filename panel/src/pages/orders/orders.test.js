@@ -1,6 +1,5 @@
 import { webcrypto } from 'crypto';
-import { createRef } from 'react';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import HttpService from 'components/httpService';
 import { RefundOrder, TakePayment } from './actions';
@@ -14,30 +13,21 @@ import {
 } from './rules';
 
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
-jest.mock('components/httpService/Http', () => ({
-  __esModule: true,
-  default: { success: jest.fn(), error: jest.fn() }
-}));
-jest.mock('hooks/usePaymentAccounts', () => ({
-  __esModule: true,
-  default: () => ({ paymentAccounts: [], isLoading: false, getPaymentAccounts: () => {} })
-}));
-jest.mock('components/formik/date_picker', () => ({ __esModule: true, default: () => null }));
 
 // jsdom has no crypto; the refund window makes its request id with it
 beforeAll(() => {
   Object.defineProperty(window, 'crypto', { value: webcrypto, configurable: true });
 });
 
-const openWith = async (Action, data, row) => {
-  const get = jest.fn().mockResolvedValue({ data });
-  const post = jest.fn().mockResolvedValue({ data: { id: row.id } });
+const openWith = async (Action, data, order) => {
+  const get = jest.fn((url) =>
+    Promise.resolve({ data: url.endsWith('-preview') ? data : { payment_accounts: [] } })
+  );
+  const post = jest.fn().mockResolvedValue({ data: { id: order.id } });
   HttpService.mockReturnValue({ get, post });
-  const onDone = jest.fn();
-  const ref = createRef();
-  render(<Action ref={ref} onDone={onDone} />);
-  await act(async () => ref.current.open(row));
-  return { post, onDone };
+  const onClose = jest.fn();
+  render(<Action order={order} onClose={onClose} />);
+  return { post, onClose };
 };
 
 test('each status offers only what the server accepts', () => {
@@ -83,7 +73,7 @@ test('a customer in debt who pays all that is missing needs no debt tick', async
 });
 
 test('taking a payment starts at what is missing, and a debt must be allowed', async () => {
-  const { post, onDone } = await openWith(
+  const { post, onClose } = await openWith(
     TakePayment,
     { price: 100000, balance: 40000, missing: 60000 },
     { id: 7 }
@@ -98,7 +88,7 @@ test('taking a payment starts at what is missing, and a debt must be allowed', a
   expect(submit).toBeDisabled();
   await userEvent.click(screen.getByRole('checkbox'));
   await userEvent.click(submit);
-  await waitFor(() => expect(onDone).toHaveBeenCalledWith({ id: 7 }));
+  await waitFor(() => expect(onClose).toHaveBeenCalled());
   expect(post).toHaveBeenCalledWith(
     'orders/7/pay',
     expect.objectContaining({ price: 100000, amount: 10000, is_debt: true })
@@ -119,12 +109,12 @@ test('a refund says what happens to the service and stays within the limit', asy
     { id: 8 }
   );
   expect(await screen.findByText(/acc10 will be turned off.*#50 then starts/)).toBeInTheDocument();
-  const amount = screen.getByLabelText('Amount to refund');
+  const amount = screen.getByLabelText(/Amount to refund/);
   await userEvent.type(screen.getByLabelText(/Reason/), 'too slow');
   await userEvent.clear(amount);
   await userEvent.type(amount, '70001');
   await userEvent.click(screen.getByRole('button', { name: 'Refund this order' }));
-  expect(await screen.findByText(/At most .* can be refunded/)).toBeInTheDocument();
+  expect(await screen.findByText('That is more than can be refunded.')).toBeInTheDocument();
   expect(post).not.toHaveBeenCalled();
 
   await userEvent.clear(amount);

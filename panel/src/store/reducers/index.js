@@ -1,8 +1,4 @@
 import { combineReducers } from 'redux';
-import Me from './me';
-import Theme from './theme';
+import me from './me';
 
-export default combineReducers({
-  me: Me,
-  theme: Theme
-});
+export default combineReducers({ me });

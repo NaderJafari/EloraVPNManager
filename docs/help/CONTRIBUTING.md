@@ -40,7 +40,7 @@ Keep it in the last block, together with lines such as `Co-Authored-By`. With a 
 ## Languages
 
 - Both languages have the same headings, at the same levels, in the same order.
-- Persian operator pages keep panel labels in English, exactly as on screen and in bold, with the Persian meaning the first time.
+- Operator pages write panel labels in bold, exactly as on screen in the language of the page. The Persian labels are in `panel/src/ui/fa.json` and `fa-server.json`.
 - Customer pages quote the bot's Persian captions exactly, in «». English pages add the meaning in brackets.
 - A Persian file starts with `<div dir="rtl">` and ends with `</div>`, with a blank line inside each. GitHub needs this to show it right-to-left.
 

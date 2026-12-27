@@ -1,227 +1,49 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import CustomGrid from 'components/grid_data';
-import { Box } from '@mui/system';
-import { Typography } from '@mui/material';
-import columns from './columns';
-import HttpService from 'components/httpService';
-import AddEdit from './add_edit';
-import FilterDrawer from 'components/filter_drawer';
-import PageHeader from 'components/page_header';
-import api from 'components/httpService/api';
-import { Alert, Danger } from '../components/alert';
-import Http from 'components/httpService/Http';
-import { convertByteToInt } from 'utils';
-import Chip from 'components/chip';
-import { getReportAccounts } from 'services/reportsService';
-import { Add } from '@mui/icons-material';
-import Button from 'components/button';
-import UsageAccount from './usages';
-import UserSelect from 'pages/components/select/users';
-import { useSearchParams } from 'react-router-dom';
-import SelectBadge from 'components/formik/badge';
-import GLOBAL from 'components/variables';
-import Notification from 'components/toast';
+import { useState } from 'react';
+import { useGet } from 'ui/data';
+import { num } from 'ui/format';
+import { t } from 'ui/i18n';
+import { Button } from 'ui/kit';
+import { List } from 'ui/List';
+import AccountForm from './AccountForm';
+import { accountList } from './list';
 
-const pageName = 'Accounts';
-
-const Accounts = () => {
-  const createRef = useRef();
-  const gridRef = useRef();
-  const filterRef = useRef();
-  const deleteRef = useRef();
-  const resetRef = useRef();
-  const usageRef = useRef();
-
-  const [data] = useState([]);
-  const [item, setItem] = useState([]);
-  const [isLoadingDelete, setIsLoadingDelete] = useState(false);
-  const [isLoadingCopy, setIsLoadingCopy] = useState(false);
-  const [report, setReport] = useState({ active: 0, total: 0 });
-  let [searchParams] = useSearchParams();
-  const initialFilters = { user_id: Number(searchParams.get('userId')) || null, enable: null };
-
-  const getReport = useCallback(async () => {
-    try {
-      const data = await getReportAccounts();
-      setReport(data);
-    } catch (e) {
-      console.log(e);
-    }
-  }, []);
-  useEffect(() => {
-    getReport();
-    const timer = setInterval(() => {
-      getReport();
-    }, 30000);
-    return () => {
-      clearInterval(timer);
-    };
-  }, [getReport, searchParams]);
-
-  const handleAlert = ({ row }, nameRef) => {
-    setItem(row);
-    nameRef.current.open();
-  };
-  const handleEdit = ({ row }) => {
-    createRef.current.changeStatus();
-    setItem({ ...row, data_limit: convertByteToInt(row.data_limit) });
-  };
-  const handleCopyLink = async ({ row }) => {
-    try {
-      await navigator.clipboard.writeText(row?.subscription_url);
-      Notification.success('Text copied to clipboard');
-    } catch (err) {
-      Notification.error('Failed to copy link');
-    }
-  };
-
-  const createRow = (data) => {
-    gridRef.current.createRow(data);
-    setItem({});
-    getReport();
-  };
-
-  // Reset goes through editRow, so the counts refresh there too.
-  const editRow = (data) => {
-    gridRef.current.editRow(data);
-    setItem({});
-    getReport();
-  };
-
-  const handleDelete = () => {
-    setIsLoadingDelete(true);
-    HttpService()
-      .delete(`${api.accounts}/${item?.id}`)
-      .then(() => {
-        gridRef.current.deleteRow(item);
-        deleteRef.current.close();
-        getReport();
-      })
-      .catch((err) => {
-        Http.error(err);
-      })
-      .finally(() => {
-        setIsLoadingDelete(false);
-      });
-  };
-
-  const handleReset = () => {
-    setIsLoadingCopy(true);
-    HttpService()
-      .post(`${api.accounts}/${item?.id}/${api.resetTraffic}`)
-      .then((res) => {
-        editRow(res.data);
-        resetRef.current.close();
-      })
-      .catch((err) => {
-        Http.error(err);
-      })
-      .finally(() => {
-        setIsLoadingCopy(false);
-      });
-  };
-
+const Counts = () => {
+  const { data } = useGet('accounts/report', undefined, { every: 30000 });
+  if (!data) return null;
   return (
-    <>
-      <FilterDrawer ref={filterRef} gridRef={gridRef} initialValues={initialFilters}>
-        <UserSelect name="user_id" label="Customer" />
-        <SelectBadge name="enable" options={GLOBAL.enableStatus} label="Status" />
-      </FilterDrawer>
-      <Danger
-        refrence={deleteRef}
-        onDelete={handleDelete}
-        onDeleteLoading={isLoadingDelete}
-        title={`Delete account "${item?.full_name ?? 'No Name'}"? This can't be undone.`}
-      />
-      <Alert
-        refrence={resetRef}
-        onSubmit={handleReset}
-        isLoadingSubmit={isLoadingCopy}
-        title={`Reset traffic for "${item?.full_name ?? 'No Name'}"? Used traffic goes back to 0.`}
-      />
-      <AddEdit
-        pageName={pageName}
-        refrence={createRef}
-        initial={item}
-        createRow={createRow}
-        editRow={editRow}
-      />
-      <UsageAccount pageName={pageName} refrence={usageRef} initial={item} />
-      <>
-        <Box>
-          <PageHeader title={pageName}>
-            <Button
-              onClick={() => {
-                createRef.current.changeStatus();
-                setItem('');
-              }}
-              icon={<Add />}
-            >
-              New account
-            </Button>
-          </PageHeader>
-          <Box display="flex" flexWrap="wrap" alignItems="center" mb={1}>
-            <Chip variant="chip" color="success" label={`Active: ${report.active}`} />
-            <Chip
-              variant="chip"
-              color="secondary"
-              label={`Disabled: ${report.total - report.active}`}
-            />
-            <Chip variant="chip" color="info" label={`Total: ${report.total}`} />
-            <Typography variant="caption" color="text.secondary">
-              Test accounts are not counted
-            </Typography>
-          </Box>
-        </Box>
-
-        <CustomGrid
-          name="accounts"
-          url={api.accounts}
-          refrence={gridRef}
-          data={data}
-          columns={columns}
-          propsFilter={{
-            user_id: searchParams.get('userId')
-          }}
-          moreActions={[
-            {
-              onClick: handleEdit,
-              icon: 'edit',
-              color: 'primary',
-              name: 'Edit'
-            },
-            {
-              onClick: (data) => handleAlert(data, usageRef),
-              icon: 'bar_chart',
-              color: 'primary',
-              name: 'Usage'
-            },
-            {
-              onClick: handleCopyLink,
-              icon: 'content_copy',
-              color: 'primary',
-              name: 'Copy Link'
-            },
-            {
-              onClick: (data) => handleAlert(data, resetRef),
-              icon: 'refresh',
-              color: 'primary',
-              name: 'Reset'
-            },
-            {
-              onClick: (data) => handleAlert(data, deleteRef),
-              icon: 'delete',
-              color: 'red',
-              name: 'Delete'
-            }
-          ]}
-          paginateServ={true}
-          showFilter={() => filterRef.current.onChange()}
-          defaultSort={{ value: 'expire', ASC: true }}
-        />
-      </>
-    </>
+    <p className="counts">
+      <span>
+        <b>{num(data.active)}</b> {t('Active')}
+      </span>
+      <span>
+        <b>{num(data.total - data.active)}</b> {t('Disabled')}
+      </span>
+      <span>
+        <b>{num(data.total)}</b> {t('Total')}
+      </span>
+      <span className="muted small">
+        {t('Test accounts are left out. Refreshed every 30 seconds.')}
+      </span>
+    </p>
   );
 };
 
-export default memo(Accounts);
+const Accounts = () => {
+  const [adding, setAdding] = useState(false);
+  return (
+    <div className="ui">
+      <List
+        list={accountList}
+        head={<Counts />}
+        actions={
+          <Button kind="pri" onClick={() => setAdding(true)}>
+            {t('New account')}
+          </Button>
+        }
+      />
+      {adding && <AccountForm onClose={() => setAdding(false)} />}
+    </div>
+  );
+};
+
+export default Accounts;

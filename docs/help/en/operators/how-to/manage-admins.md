@@ -17,7 +17,7 @@ Give each person who works in the panel their own login, and see who did what.
 
 ## Add an admin
 
-1. Open **Admins** and press **Add admin**.
+1. Open **Admins** and press **Add an admin**.
 2. Enter a **Username**: 3 to 64 English letters, digits, dots, dashes or underscores. **Name**, **Email** and **Phone** are optional.
 3. Choose the **Role**.
 4. Enter your own password in **Your password** and press **Add admin**.
@@ -28,7 +28,7 @@ At the first sign-in, the panel asks the new admin to choose their own password.
 
 ## Change an admin
 
-Choose one of these in the row's actions:
+Press the admin in the list. Their page shows their details and their newest activity, and has:
 
 | Action | What it does |
 |---|---|
@@ -43,7 +43,7 @@ You cannot disable yourself or change your own role. Change your own password in
 
 ## See who did what
 
-Open the **Activity** tab. It shows sign-ins, changes to admins, and changes to settings, bank accounts and orders, with the time and the IP address. For settings it shows only which ones changed, not their values. Nobody can change or delete these rows in the panel.
+Open the **Activity** tab of the **Admins** page. It shows sign-ins, changes to admins, and changes to settings, bank accounts and orders, with the time and the IP address. For settings it shows only which ones changed, not their values. Nobody can change or delete these rows in the panel.
 
 What customers do, and all other events of the business, are in the [Activity Log](../reference/activity-log.md).
 

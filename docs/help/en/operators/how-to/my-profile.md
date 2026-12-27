@@ -4,13 +4,13 @@ Change your own details, password and preferences. Every admin has a profile, an
 
 ## Before you start
 
-- Open the profile with your name at the bottom of the menu.
+- Open **Panel** in the menu, then **My profile**.
 - You cannot change your username. Only another owner can change your role.
 
 ## Change your details
 
 1. Open the **Profile** tab.
-2. Change the **Name**, **Email** or **Phone**. The menu shows the name.
+2. Change the **Name**, **Email** or **Phone**.
 3. Press **Save**.
 
 ## Change your password
@@ -32,13 +32,14 @@ If you lost a phone, or used a computer that is not yours, press **Sign out ever
 | Preference | What it changes |
 |---|---|
 | **Time zone** | The times you see and enter, for example when an order was made. Outside Tehran, times show the zone beside them. |
-| **Dates** | **Gregorian** or **Jalali** dates in the tables. |
-| **Help language** | The language of these help pages. |
+| **Dates** | **Gregorian** or **Jalali** dates. |
+| **Language** | The language of the panel and of these help pages: Persian or English. |
 | **First page** | The page that opens after you sign in. |
 | **Rows per table** | How many rows a table shows at first: 10, 20 or 30. |
-| **Bot alerts** | Which messages the bot sends you: **Payment receipts**, **System problems**. They need a [linked Telegram](link-telegram.md). |
 
 3. Press **Save**.
+
+**Bot alerts** are in the **Telegram** tab: **Payment receipts** and **System problems**. They need a [linked Telegram](link-telegram.md).
 
 The dashboard, reports and day filters use Tehran days for everyone. So two admins always see the same totals for the same day. Messages to customers do not change either.
 

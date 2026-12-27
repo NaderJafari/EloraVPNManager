@@ -1,201 +1,225 @@
+import { useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { accountRow } from 'pages/accounts/rows';
+import { CancelOrder } from 'pages/components/BalanceCorrection';
+import { transactionRow } from 'pages/transactions/list';
+import { methodName } from 'pages/payments/rules';
+import { useGet } from 'ui/data';
+import { days, gb, id as numberOf, listed, num, when } from 'ui/format';
+import { t } from 'ui/i18n';
+import { Amount, Button, Facts, Name, Note, Row, Status, Two } from 'ui/kit';
+import { Loaded, Record } from 'ui/Record';
+import { useTitle } from 'ui/title';
+import { CompleteOrder, RefundOrder, TakePayment } from '../actions';
+import { finalPrice, planName } from '../list';
+import OrderForm from '../OrderForm';
 import {
-  Alert,
-  Box,
-  Card,
-  Grid,
-  Link,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Typography
-} from '@mui/material';
-import HttpService from 'components/httpService';
-import Http from 'components/httpService/Http';
-import api from 'components/httpService/api';
-import Loading from 'components/loading';
-import Status from 'components/chip/Status';
-import { enumLabel } from 'components/variables';
-import { useEffect, useState } from 'react';
-import { Link as RouterLink, useParams } from 'react-router-dom';
-import { convertByteToInt, separateNum } from 'utils';
-import { showMoment } from 'utils/moments';
-import { priceOf } from '../rules';
+  canCancelOrder,
+  canCompleteOrder,
+  canEditOrder,
+  canPayOrder,
+  canRefundOrder,
+  priceOf,
+  waitsAsReserve
+} from '../rules';
 import { orderHistory } from './history';
 
-const time = (value) => (value ? showMoment(value) : '—');
-
-const To = ({ to, children }) => (
-  <Link component={RouterLink} to={to}>
-    {children}
-  </Link>
-);
-
-const AMOUNT = 'Amount (Toman)';
-const alignOf = (header) => (header === AMOUNT ? 'right' : undefined);
-
-const Section = ({ title, headers, rows, empty }) => (
-  <Box mb={3}>
-    <Typography variant="h6" component="h2" gutterBottom>
-      {title}
-    </Typography>
-    {rows.length === 0 ? (
-      <Typography color="text.secondary">{empty}</Typography>
-    ) : (
-      <Card>
-        <TableContainer>
-          <Table size="small" aria-label={title}>
-            <TableHead>
-              <TableRow>
-                {headers.map((header) => (
-                  <TableCell key={header} align={alignOf(header)}>
-                    {header}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {rows.map((cells, index) => (
-                <TableRow key={index}>
-                  {cells.map((cell, column) => (
-                    <TableCell key={headers[column]} dir="auto" align={alignOf(headers[column])}>
-                      {cell || '—'}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      </Card>
-    )}
-  </Box>
-);
+const FORMS = {
+  pay: TakePayment,
+  complete: CompleteOrder,
+  refund: RefundOrder,
+  edit: OrderForm
+};
 
 const Details = ({ details }) => {
+  const [open, setOpen] = useState(null);
+  const close = () => setOpen(null);
   const { order, payments, transactions, code } = details;
-  const { user, account, service } = order;
+  const { user, account } = order;
   const price = priceOf(order);
-
-  const facts = [
-    [
-      'Customer',
-      user && (
-        <>
-          <span dir="auto">{[user.first_name, user.last_name].filter(Boolean).join(' ')}</span> (#
-          {user.id}) · <To to={`/users/${user.id}/statement`}>Statement</To> ·{' '}
-          <To to={`/orders?userId=${user.id}`}>Orders</To>
-        </>
-      )
-    ],
-    ['Service', service ? service.name : 'Custom, without a service'],
-    [
-      'Size',
-      `${order.duration || 0} days, ${convertByteToInt(order.data_limit || 0).toFixed(1)} GB`
-    ],
-    ['Account', account && account.email],
-    ['Price', separateNum(price.grossTotal)],
-    ['Discount', separateNum(price.totalDiscount)],
-    [
-      'Discount code',
-      code && `${code.code} (${separateNum(code.amount)})${code.returned_at ? ', given back' : ''}`
-    ],
-    ['Final price', separateNum(price.finalPayable)],
-    ['Paid', separateNum(order.paid_amount)],
-    ['Refunded after delivery', order.refunded_amount > 0 && separateNum(order.refunded_amount)]
-  ];
+  const Form = FORMS[open];
 
   return (
     <>
-      <Card sx={{ p: 2, mb: 3 }}>
-        <Grid container spacing={2} component="dl" sx={{ my: 0 }}>
-          {facts.map(([label, value]) => (
-            <Grid item xs={12} sm={6} md={4} key={label}>
-              <Typography component="dt" variant="body2" color="text.secondary">
-                {label}
-              </Typography>
-              <Typography component="dd" sx={{ m: 0, overflowWrap: 'anywhere' }}>
-                {value || '—'}
-              </Typography>
-            </Grid>
-          ))}
-        </Grid>
-      </Card>
-      <Section
-        title="Payments"
-        empty="No payment is linked to this order. It may have been paid from the balance."
-        headers={['ID', 'Paid', AMOUNT, 'Status', 'Method', 'Bank account', 'Verified by']}
-        rows={payments.map((row) => [
-          row.id,
-          time(row.paid_at),
-          separateNum(row.total, ',', ''),
-          enumLabel(row.status),
-          enumLabel(row.method),
-          [row.bank_name, row.card_number].filter(Boolean).join(' '),
-          row.verified_by
-        ])}
+      <Record
+        title={t('Order {id}', { id: numberOf(order.id) })}
+        sub={
+          <>
+            <Status value={order.status} /> {waitsAsReserve(order) && t('Reserve')}
+          </>
+        }
+        big={
+          <>
+            {num(finalPrice(order))} <span className="unit">{t('Toman')}</span>
+          </>
+        }
+        body={
+          <>
+            <p>
+              <bdi>{planName(order)}</bdi>
+            </p>
+            <p className="muted">
+              {listed(
+                days(order.duration || 0),
+                order.data_limit ? t('{size} GB', { size: gb(order.data_limit) }) : t('Unlimited')
+              )}
+            </p>
+            {order.status === 'PAID' && !waitsAsReserve(order) && (
+              <Note>
+                {t(
+                  'Paid orders are delivered automatically. If this one stays here, check the zones of its service.'
+                )}
+              </Note>
+            )}
+            {order.status === 'CANCELED' && order.cancel_reason && (
+              <p>
+                {t('Reason')}: <bdi>{order.cancel_reason}</bdi>
+              </p>
+            )}
+          </>
+        }
+        actions={
+          <>
+            {canPayOrder(order) && (
+              <Button kind="pri" onClick={() => setOpen('pay')}>
+                {t('Take payment')}
+              </Button>
+            )}
+            {canCompleteOrder(order) && (
+              <Button onClick={() => setOpen('complete')}>{t('Complete by hand')}</Button>
+            )}
+            {canEditOrder(order) && <Button onClick={() => setOpen('edit')}>{t('Edit')}</Button>}
+            {canRefundOrder(order) && (
+              <Button kind="del" onClick={() => setOpen('refund')}>
+                {t('Refund')}
+              </Button>
+            )}
+            {canCancelOrder(order) && (
+              <Button kind="del" onClick={() => setOpen('cancel')}>
+                {t('Cancel order')}
+              </Button>
+            )}
+          </>
+        }
+        sections={[
+          [
+            t('Linked|section'),
+            <div key="linked">
+              {user && (
+                <>
+                  <Row
+                    to={`/users/${user.id}`}
+                    title={<Name user={user} />}
+                    right={<Amount value={user.balance} />}
+                    subRight={t('Balance')}
+                  />
+                  <Row to={`/users/${user.id}/statement`} title={t('Statement')} />
+                  <Row to={`/orders?user_id=${user.id}`} title={t('Orders of this customer')} />
+                </>
+              )}
+              {account && <Row {...accountRow(account)} />}
+            </div>
+          ],
+          [
+            t('Price'),
+            <Facts
+              key="price"
+              rows={[
+                [t('Price'), num(price.grossTotal)],
+                [t('Discount'), num(price.totalDiscount)],
+                code && [
+                  t('Discount code'),
+                  <Two key="code" sub={code.returned_at && t('given back')}>
+                    <bdi>{code.code}</bdi> ({num(code.amount)})
+                  </Two>
+                ],
+                [t('Final price'), num(price.finalPayable)],
+                [t('Paid|amount'), <Amount key="paid" value={order.paid_amount} />],
+                order.refunded_amount > 0 && [
+                  t('Refunded after delivery'),
+                  num(order.refunded_amount)
+                ]
+              ]}
+            />
+          ],
+          [
+            t('Payments'),
+            <div key="payments">
+              {payments.map((payment) => (
+                <Row
+                  key={payment.id}
+                  to={`/payments/${payment.id}`}
+                  title={
+                    <>
+                      {numberOf(payment.id)} {t(methodName(payment.method))}
+                    </>
+                  }
+                  right={num(payment.total)}
+                  sub={
+                    <Two
+                      sub={
+                        payment.verified_by &&
+                        t('Verified by {name}', { name: payment.verified_by })
+                      }
+                    >
+                      {when(payment.paid_at)}{' '}
+                      <bdi>
+                        {[payment.bank_name, payment.card_number].filter(Boolean).join(' ')}
+                      </bdi>
+                    </Two>
+                  }
+                  subRight={<Status value={payment.status} />}
+                />
+              ))}
+              {!payments.length && (
+                <p className="muted">
+                  {t('No payment is linked to this order. It may have been paid from the balance.')}
+                </p>
+              )}
+            </div>
+          ],
+          [
+            t('Transactions'),
+            <div key="transactions">
+              {transactions.map((row) => (
+                <Row key={row.id} {...transactionRow(row)} />
+              ))}
+              {!transactions.length && (
+                <p className="muted">{t('No money has moved for this order.')}</p>
+              )}
+            </div>
+          ],
+          [
+            t('History'),
+            <Facts
+              key="history"
+              rows={orderHistory(details).map((row, i) => [
+                <span key={i}>{when(row.at)}</span>,
+                <Two key="text" sub={row.by && t('by {name}', { name: row.by })}>
+                  <bdi>{row.text}</bdi>
+                </Two>
+              ])}
+            />
+          ]
+        ]}
       />
-      <Section
-        title="Transactions"
-        empty="No money has moved for this order."
-        headers={['ID', 'Date', 'Type', AMOUNT, 'Reason', 'By']}
-        rows={transactions.map((row) => [
-          row.id,
-          time(row.created_at),
-          enumLabel(row.type),
-          separateNum(row.amount, ',', ''),
-          row.reason,
-          row.created_by
-        ])}
-      />
-      <Section
-        title="History"
-        headers={['Date', 'What happened', 'By']}
-        rows={orderHistory(details).map((row) => [time(row.at), row.text, row.by])}
-      />
+      {Form && <Form order={order} onClose={close} />}
+      {open === 'cancel' && <CancelOrder id={order.id} onClose={close} />}
     </>
   );
 };
 
-const OrderDetails = () => {
+const Order = () => {
   const { id } = useParams();
-  const [details, setDetails] = useState(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    setDetails(null);
-    setFailed(false);
-    HttpService()
-      .get(`${api.orders}/${id}/details`)
-      .then((res) => live && setDetails(res.data))
-      .catch((err) => {
-        if (!live) return;
-        Http.error(err);
-        setFailed(true);
-      });
-    return () => {
-      live = false;
-    };
-  }, [id]);
-
-  const status = details?.order.status;
+  const details = useGet(`orders/${id}/details`);
+  useTitle(t('Order {id}', { id: numberOf(id) }));
   return (
-    // one block: the page is a flex column and would squeeze the cards
-    <Box>
-      <Box display="flex" alignItems="center" gap={1} mb={2}>
-        <Typography variant="h4" component="h1">
-          Order #{id}
-        </Typography>
-        {status && <Status value={status} />}
-      </Box>
-      {failed && <Alert severity="error">The order could not be loaded.</Alert>}
-      {!failed && !details && <Loading size={35} />}
-      {details && <Details details={details} />}
-    </Box>
+    <div className="ui">
+      <Loaded state={details} missing={t('This order does not exist')} back="/orders">
+        {(data) => <Details key={data.order.id} details={data} />}
+      </Loaded>
+    </div>
   );
 };
 
-export default OrderDetails;
+export default Order;

@@ -16,22 +16,22 @@ An automatic message sends a personal discount code to a customer at the right m
 |---|---|
 | **Offer** | The discount offer. Only an offer with personal codes can be chosen |
 | **Days** | The time before or after the end of the service |
-| **Repeat after days** | Only for **Win back**: 30 to 365 days between two messages |
+| **Repeat after, days** | Only for **Win back**: 30 to 365 days between two messages |
 | **Daily limit** | The most messages in 24 hours, 1 to 1000 |
 | **Message** | The text. It must contain `{discount_code}` |
 
 `{first_name}` works in all three. `{service_name}` and `{days_left}` work only in **Renew early**.
 
-Each card also shows how many customers match now, and for the last 30 days and all time: messages sent, codes used, sales and cost.
+Each message also shows how many customers match now, and for the last 30 days and all time: messages sent, codes used, sales and cost.
 
 ## Actions
 
-The switch on each card turns the message on or off. **Edit** opens the settings, where **Send test to me** sends the message to your own linked Telegram and **Save** keeps your changes.
+**Switch on** and **Switch off** turn the message on or off. **Edit** opens the settings, where **Send test to me** sends the message to your own linked Telegram and **Save** keeps your changes.
 
 ## Rules and limits
 
 - To turn a message on, its offer must be active or scheduled.
-- If the offer is later paused, ended or used up, the message stays on but sends nothing. The card tells you why.
+- If the offer is later paused, ended or used up, the message stays on but sends nothing. The page tells you why.
 - The rules of the offer count too. A customer who cannot use the code gets no message.
 - **Renew early** is sent at most once in 7 days for each service. That customer does not also get the ordinary three-day reminder for the same end date.
 - **Test to paid** is sent once to each customer, and only for tests that ended in the last 30 days. It needs a free test service in the settings.

@@ -414,7 +414,7 @@ class PaymentsResponse(BaseModel):
 
 class PaymentAccountBase(BaseModel):
     card_number: constr(min_length=16, max_length=16)
-    account_number: constr(max_length=128)
+    account_number: Optional[constr(max_length=128)] = None
     bank_name: Optional[str]
     shaba: Optional[str]
     owner_name: str

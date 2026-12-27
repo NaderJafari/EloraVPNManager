@@ -4,6 +4,7 @@
 import unittest
 from datetime import datetime, timedelta
 
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -255,6 +256,20 @@ class UsersRouterTest(UsersListTest):
         data = UserResponse.from_orm(db_user).dict()
         self.assertEqual(data["invited_count"], 2)
         self.assertEqual(data["total_paid"], 200_000)
+
+    def test_router_edit_refuses_a_value_of_another_user(self):
+        import src.users.router as router
+        from src.users.schemas import UserModify
+
+        with self.assertRaises(HTTPException) as refused:
+            router.modify_user(
+                user_id=1,
+                user=UserModify(id=1, username="user2"),
+                db=self.db,
+                admin=None,
+            )
+        self.assertEqual(refused.exception.status_code, 409)
+        self.assertEqual(service.get_user(self.db, 1).username, "user1")
 
 
 if __name__ == "__main__":

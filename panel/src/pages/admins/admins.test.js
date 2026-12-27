@@ -1,11 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import HttpService from 'components/httpService';
-import { verifyState } from 'pages/payments/columns';
 import { ADMIN, OWNER, refused, renderWithStore, signIn } from 'testUtils';
-import Admins from '.';
+import { Route, Routes } from 'react-router-dom';
+import Admins, { AdminActivity } from '.';
+import Admin from './details';
 import { ACTIONS, activityText } from './activityText';
-import { statusOf } from './columns';
+import { statusOf } from './list';
 
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
 jest.setTimeout(20000);
@@ -35,7 +36,7 @@ beforeEach(() => {
               ],
               total: 1
             }
-          : { admins: [OWNER, ADMIN], total: 2 }
+          : { 'admins/1': OWNER, 'admins/2': ADMIN }[url] || { admins: [OWNER, ADMIN], total: 2 }
     })
   );
   post = jest.fn().mockResolvedValue({ data: { admin: ADMIN, temporary_password: PASSWORD } });
@@ -44,37 +45,37 @@ beforeEach(() => {
   HttpService.mockReturnValue({ get, post, put, delete: remove });
 });
 
-const show = async () => {
-  renderWithStore(<Admins />, { me: OWNER });
-  await screen.findByText('reza');
+const show = async (path) => {
+  renderWithStore(
+    <Routes>
+      <Route path="/admins" element={<Admins />} />
+      <Route path="/admins/activity" element={<AdminActivity />} />
+      <Route path="/admins/:id" element={<Admin />} />
+    </Routes>,
+    { me: OWNER, path }
+  );
+  await screen.findByRole('heading', { level: 1 });
 };
-const press = (name, where = screen) =>
-  userEvent.click(where.getByRole('button', { name, hidden: true }));
-const openMenu = async (username) => {
-  const row = screen.getByText(username).closest('[role="row"]');
-  await userEvent.click(within(row).getByRole('menuitem', { name: 'Actions' }));
-  return screen.findByRole('menu');
+const press = async (name) => {
+  const buttons = await screen.findAllByRole('button', { name });
+  await userEvent.click(buttons[buttons.length - 1]);
 };
-const choose = async (username, action) => {
-  await userEvent.click(within(await openMenu(username)).getByText(action));
-  return screen.findByRole('dialog');
-};
+const type = async (label, text) => userEvent.type(await screen.findByLabelText(label), text);
 
 test('the status that matters most is shown', () => {
   const changing = { ...ADMIN, must_change_password: true };
-  expect(statusOf({ ...changing, enable: false }).label).toBe('Disabled');
-  expect(statusOf(changing).label).toBe('Must change password');
-  expect(statusOf(ADMIN).label).toBe('Active');
+  expect(statusOf({ ...changing, enable: false })[0]).toBe('Disabled');
+  expect(statusOf(changing)[0]).toBe('Must change password');
+  expect(statusOf(ADMIN)[0]).toBe('Active');
 });
 
-test('a new admin gets a temporary password that is shown once', async () => {
-  await show();
+test('a new admin gets a temporary password that only Done closes', async () => {
+  await show('/admins');
+  await press('Add an admin');
+  await type(/^Username/, 'reza');
+  await type('Your password', 'secret');
   await press('Add admin');
-  const dialog = await screen.findByRole('dialog');
-  await userEvent.type(within(dialog).getByLabelText('Username'), 'reza');
-  await userEvent.type(within(dialog).getByLabelText('Your password'), 'secret');
-  await press('Add admin', within(dialog));
-  expect(await screen.findByDisplayValue(PASSWORD)).toBeInTheDocument();
+  expect(await screen.findByText(PASSWORD)).toBeInTheDocument();
   expect(post).toHaveBeenCalledWith('admins/', {
     username: 'reza',
     role: 'admin',
@@ -83,41 +84,38 @@ test('a new admin gets a temporary password that is shown once', async () => {
     phone_number: '',
     current_password: 'secret'
   });
-  expect(screen.getByText(/will not be shown again/)).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  expect(screen.getByText(PASSWORD)).toBeInTheDocument();
   await press('Done');
-  await waitFor(() => expect(screen.queryByDisplayValue(PASSWORD)).toBeNull());
+  await waitFor(() => expect(screen.queryByText(PASSWORD)).toBeNull());
 });
 
 test('a wrong password keeps the form and what was typed', async () => {
   post.mockRejectedValue(refused(400, 'Your current password is wrong'));
-  await show();
+  await show('/admins');
+  await press('Add an admin');
+  await type(/^Username/, 'reza');
+  await type('Your password', 'typo');
   await press('Add admin');
-  const dialog = await screen.findByRole('dialog');
-  await userEvent.type(within(dialog).getByLabelText('Username'), 'reza');
-  await userEvent.type(within(dialog).getByLabelText('Your password'), 'typo');
-  await press('Add admin', within(dialog));
   expect(await screen.findByText('Your current password is wrong')).toBeInTheDocument();
-  expect(within(dialog).getByLabelText('Username')).toHaveValue('reza');
+  expect(screen.getByLabelText(/^Username/)).toHaveValue('reza');
 });
 
-test("one's own row cannot be disabled, reset or given another role", async () => {
-  await show();
-  const menu = await openMenu('sara');
-  expect(within(menu).getByText('Edit')).toBeInTheDocument();
-  expect(within(menu).queryByText('Disable')).toBeNull();
-  expect(within(menu).queryByText('Reset password')).toBeNull();
-  await userEvent.click(within(menu).getByText('Edit'));
-  const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).getByLabelText('Name')).toHaveValue('Sara K.');
-  expect(within(dialog).queryByLabelText('Role')).toBeNull();
+test('the own record cannot be disabled, reset or given another role', async () => {
+  await show('/admins/1');
+  expect(screen.queryByRole('button', { name: 'Disable' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Reset password' })).toBeNull();
+  await press('Edit');
+  expect(await screen.findByLabelText('Name')).toHaveValue('Sara K.');
+  expect(screen.queryByLabelText(/^Role/)).toBeNull();
 });
 
-test('a new name needs no password', async () => {
-  await show();
-  const dialog = await choose('reza', 'Edit');
-  expect(within(dialog).queryByLabelText('Your password')).toBeNull();
-  await userEvent.type(within(dialog).getByLabelText('Phone'), '0912');
-  await press('Save', within(dialog));
+test('a new name needs no password, a new role does', async () => {
+  await show('/admins/2');
+  await press('Edit');
+  expect(screen.queryByLabelText('Your password')).toBeNull();
+  await type('Phone', '0912');
+  await press('Save');
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith('admins/2', {
       full_name: 'Reza M.',
@@ -125,18 +123,16 @@ test('a new name needs no password', async () => {
       phone_number: '0912'
     })
   );
-});
+  await waitFor(() => expect(screen.queryByLabelText('Phone')).toBeNull());
 
-test('a new role needs the password', async () => {
-  await show();
-  const dialog = await choose('reza', 'Edit');
-  await userEvent.click(within(dialog).getByLabelText('Role'));
-  await userEvent.click(await screen.findByRole('option', { name: /Owner/ }));
-  await press('Save', within(dialog));
-  expect(await within(dialog).findByText('Enter your password')).toBeInTheDocument();
+  put.mockClear();
+  await press('Edit');
+  await userEvent.selectOptions(await screen.findByLabelText(/^Role/), 'owner');
+  await press('Save');
+  expect(await screen.findByText('Enter your password')).toBeInTheDocument();
   expect(put).not.toHaveBeenCalled();
-  await userEvent.type(within(dialog).getByLabelText('Your password'), 'secret');
-  await press('Save', within(dialog));
+  await type(/^Your password/, 'secret');
+  await press('Save');
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith(
       'admins/2',
@@ -146,28 +142,30 @@ test('a new role needs the password', async () => {
 });
 
 test('disabling asks first', async () => {
-  await show();
-  const dialog = await choose('reza', 'Disable');
+  await show('/admins/2');
+  await press('Disable');
   expect(put).not.toHaveBeenCalled();
-  await press('Disable', within(dialog));
+  await press('Disable');
   await waitFor(() => expect(put).toHaveBeenCalledWith('admins/2', { enable: false }));
 });
 
 test('a reset shows the new temporary password', async () => {
-  await show();
-  const dialog = await choose('reza', 'Reset password');
-  await userEvent.type(within(dialog).getByLabelText('Your password'), 'secret');
-  await press('Reset password', within(dialog));
-  expect(await screen.findByDisplayValue(PASSWORD)).toBeInTheDocument();
+  await show('/admins/2');
+  await press('Reset password');
+  await type('Your password', 'secret');
+  await press('Reset password');
+  expect(await screen.findByText(PASSWORD)).toBeInTheDocument();
   expect(post).toHaveBeenCalledWith('admins/2/reset-password', { current_password: 'secret' });
 });
 
-test('the activity tab says who did what', async () => {
-  await show();
-  await userEvent.click(screen.getByRole('tab', { name: 'Activity' }));
-  expect(await screen.findByText('sara disabled reza')).toBeInTheDocument();
+test('the activity page says who did what', async () => {
+  await show('/admins/activity');
+  expect(await screen.findByText(/disabled/)).toHaveTextContent(/sara\W* disabled \W*reza/);
   expect(screen.getByText('10.0.0.7')).toBeInTheDocument();
 });
+
+// without the invisible marks around names
+const sentence = (row) => activityText(row).replace(/[\u2066-\u2069]/g, '');
 
 test('every action has a sentence', () => {
   const names = `sign_in sign_in_throttled admin_created admin_edited role_changed admin_enabled
@@ -176,15 +174,15 @@ test('every action has a sentence', () => {
     payment_account_deleted order_edited first_owner_created owner_recovered`.split(/\s+/);
   expect(Object.keys(ACTIONS).sort()).toEqual([...names].sort());
   names.forEach((action) => {
-    const text = activityText({ action, actor: 'sara', target: 'reza', details: null });
+    const text = sentence({ action, actor: 'sara', target: 'reza', details: null });
     expect(text).not.toMatch(/undefined|null|_/);
   });
-  expect(activityText({ action: 'moon_landing', actor: 'sara' })).toBe('sara: moon_landing');
+  expect(sentence({ action: 'moon_landing', actor: 'sara' })).toBe('sara: moon_landing');
 });
 
 test('the sentences carry what changed', () => {
   const text = (action, details, more) =>
-    activityText({ action, actor: 'sara', target: null, details, ...more });
+    sentence({ action, actor: 'sara', target: null, details, ...more });
   expect(text('role_changed', { old: 'admin', new: 'owner' }, { target: 'reza' })).toBe(
     'sara changed the role of reza from admin to owner'
   );
@@ -209,20 +207,4 @@ test('the sentences carry what changed', () => {
   expect(text('admin_edited', { full_name: { old: null, new: 'S' } }, { target: 'sara' })).toBe(
     'sara edited their own details (full name: empty to S)'
   );
-});
-
-test('a payment says who approved or rejected it', () => {
-  const topup = { verify: true, verified_by: null, reviewed_by: 'sara' };
-  expect(verifyState({ ...topup, status: 'CANCELED' }).main).toBe('Rejected by sara');
-  expect(verifyState({ ...topup, status: 'PAID' }).main).toBe('Approved by sara');
-});
-
-test('a reversed payment keeps the name of who approved it', () => {
-  const reversed = { verify: true, verified_by: null, status: 'CANCELED', reversed: true };
-  expect(verifyState({ ...reversed, reviewed_by: 'sara' })).toEqual({
-    main: 'Approved by sara',
-    sub: 'Reversed'
-  });
-  // nobody is saved as the one who approved it, so there is no name to show
-  expect(verifyState({ ...reversed, reviewed_by: null }).main).toBe('Not confirmed');
 });

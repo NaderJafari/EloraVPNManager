@@ -41,7 +41,8 @@ logger = logging.getLogger("uvicorn.error")
 def bulk_extend_accounts(
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.get_current),
-    pre_message_text: str = "",
+    # the message of a customer has room for 4096 characters
+    pre_message_text: str = Query("", max_length=3500),
     # Bounded so a typo can't shrink accounts or overflow dates halfway through the batch.
     extend_day: int = Query(0, ge=0, le=3650),
     extend_data_limit_percent: int = Query(0, ge=0, le=1000),

@@ -20,6 +20,7 @@ from src.accounts.schemas import (
 from src.hosts.models import HostZone
 from src.notification.models import Notification
 from src.users.models import User
+from src.utils.search import text_like
 
 AccountSortingOptions = Enum(
     "AccountSortingOptions",
@@ -231,12 +232,12 @@ def get_accounts(
         query = query.join(User, Account.user_id == User.id)
         query = query.filter(
             or_(
-                Account.email.ilike(f"%{q}%"),
-                Account.user_title.ilike(f"%{q}%"),
-                Account.service_title.ilike(f"%{q}%"),
+                text_like(Account.email, f"%{q}%"),
+                text_like(Account.user_title, f"%{q}%"),
+                text_like(Account.service_title, f"%{q}%"),
                 Account.uuid.ilike(f"%{q}%"),
-                User.first_name.ilike(f"%{q}%"),
-                User.last_name.ilike(f"%{q}%"),
+                text_like(User.first_name, f"%{q}%"),
+                text_like(User.last_name, f"%{q}%"),
                 User.username.ilike(f"%{q}%"),
                 User.telegram_username.ilike(f"%{q}%"),
                 cast(User.telegram_chat_id, String).ilike(f"%{q}%"),

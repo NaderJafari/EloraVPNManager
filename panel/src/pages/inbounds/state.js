@@ -1,119 +1,108 @@
-import { Stack, Typography } from '@mui/material';
-import Chip from 'components/chip';
-import Tooltip from 'components/tooltip';
 import dayjs from 'dayjs';
+import { serverText } from 'ui/errors';
+import { waited, when } from 'ui/format';
+import { m, t } from 'ui/i18n';
+import { Chip, Two } from 'ui/kit';
 import { parseServerTime } from 'utils';
-import { showMoment } from 'utils/moments';
-import OWN_FORMATS from './ownFormats';
+import OWN_FORMATS, { typeName } from './ownFormats';
 
-const state = (text, color, note = '') => ({ text, color, note });
+// `text` is the English one, to compare with; `note` is in the language of the panel
+const state = (text, tone = '', note = '') => ({ text, tone, note });
 
-export const MAY_WORK = 'Off, accounts may still work on the server';
-const turningOff = state('Turning off', 'warning');
-const mayWork = state(MAY_WORK, 'warning');
+export const ON = m('On');
+export const MAY_WORK = m('Off, accounts may still work on the server');
+const turningOff = state(m('Turning off'), 'wait');
+const mayWork = state(MAY_WORK, 'wait');
 
 /** Whether the accounts of an inbound are on; `accounts_off` is what x-ui still has to do. */
-export const accountsState = ({ enable, accounts_off, host }) => {
-  if (enable && host.enable) return state('On', 'success');
-  if (accounts_off === 'pending') return turningOff;
-  if (accounts_off !== 'done') return mayWork;
+export const accountsState = ({ enable, accounts_off: off, host }) => {
+  if (enable && host.enable) return state(ON, 'ok');
+  if (off === 'pending') return turningOff;
+  if (off !== 'done') return mayWork;
   // its own switch is on: it comes back with the host
-  return state(enable ? 'Off: host is off' : 'Off', 'default');
+  return state(enable ? m('Off: host is off') : m('Off'));
 };
 
 /** The same for a host, by its own switch: an on host may have an inbound still turning off. */
-export const hostAccounts = ({ enable, accounts_off }) => {
-  if (enable) return state('On', 'success');
-  if (accounts_off === 'pending') return turningOff;
-  return accounts_off === 'unknown' ? mayWork : state('Off', 'default');
+export const hostAccounts = ({ enable, accounts_off: off }) => {
+  if (enable) return state(ON, 'ok');
+  if (off === 'pending') return turningOff;
+  return off === 'unknown' ? mayWork : state(m('Off'));
 };
 
 /** What x-ui says about an inbound. */
-export const inboundState = (row) => {
-  const { host, x_ui_state, missing_since, other_protocol, type, protocol } = row;
-  if (!host.enable) return state('Host is off', 'default');
-  if (x_ui_state === 'missing')
+export const inboundState = (inbound) => {
+  const { host, x_ui_state: found, type, protocol } = inbound;
+  if (!host.enable) return state(m('Host is off'));
+  if (found === 'missing')
     return state(
-      'Missing in x-ui',
-      'error',
-      `Not found since ${showMoment(missing_since)}. Accounts are not changed.`
+      m('Missing in x-ui'),
+      'no',
+      t('Not found since {time}. Accounts are not changed.', { time: when(inbound.missing_since) })
     );
-  if (x_ui_state === 'other_type')
+  if (found === 'other_type')
     return state(
-      'Other type in x-ui',
-      'error',
-      `x-ui now has ${other_protocol} under this ID. Accounts are not changed. If the inbound has another ID in x-ui now, edit the ID here. Removing it also deletes its links.`
+      m('Other type in x-ui'),
+      'no',
+      t(
+        'x-ui now has {type} under this ID. Accounts are not changed. If the inbound has another ID in x-ui now, edit the ID here. Removing it also deletes its links.',
+        { type: typeName(inbound.other_protocol) }
+      )
     );
   if (host.last_error) {
-    const since = host.last_contact_at ? `Since ${showMoment(host.last_contact_at)}. ` : '';
-    return state('Not reached', 'warning', since + host.last_error);
+    const { last_contact_at: since } = host;
+    const reason = serverText(host.last_error);
+    return state(
+      m('Not reached'),
+      'wait',
+      since ? `${t('Since {time}.', { time: when(since) })} ${reason}` : reason
+    );
   }
-  if (x_ui_state === 'not_read') return state('Not read yet', 'default');
-  if (x_ui_state === 'off') return state('Off in x-ui', 'warning');
+  if (found === 'not_read') return state(m('Not read yet'));
+  if (found === 'off') return state(m('Off in x-ui'), 'wait');
   return state(
-    'OK',
-    'success',
+    m('OK'),
+    'ok',
     // the server saves these types as vless
-    type === protocol || OWN_FORMATS[protocol] ? '' : `Entered as ${type}, x-ui says ${protocol}.`
+    type === protocol || OWN_FORMATS[protocol]
+      ? ''
+      : t('Entered as {type}, x-ui says {protocol}.', {
+          type: typeName(type),
+          protocol: typeName(protocol)
+        })
   );
 };
 
-const age = (time) => {
+/** When Elora last reached a host, as `{ text, note }` in the language of the panel. */
+export const hostContact = ({ last_contact_at: last, last_error: error }, now = dayjs()) => {
+  const note = error ? serverText(error) : '';
+  if (!last) return { text: t('Never'), failed: Boolean(error), note };
+  if (error)
+    return { text: t('Not reached since {time}', { time: when(last) }), failed: true, note };
   // the server's clock may be a little ahead: below one minute covers that too
-  const minutes = dayjs().diff(parseServerTime(time), 'minute');
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? '' : 's'} ago`;
+  if (now.diff(parseServerTime(last), 'minute') < 1) return { text: t('Just now'), note };
+  return { text: t('{time} ago', { time: waited(last, now) }), note };
 };
 
-export const hostContact = ({ last_contact_at, last_error }) => {
-  const color = last_error ? 'warning' : 'default';
-  if (!last_contact_at) return state('Never', color, last_error || '');
-  if (last_error)
-    return state(`Not reached since ${showMoment(last_contact_at)}`, color, last_error);
-  return state(age(last_contact_at), color);
-};
-
+export const SHOWN = m('Shown');
 /** Whether customers get a link; the same rule as `/sub` in the server. */
 export const linkState = (link, inbound) => {
-  if (!link.enable) return state('Not shown: link is off', 'default');
-  if (!inbound.enable) return state('Not shown: accounts are off', 'default');
-  if (!inbound.host.enable) return state('Not shown: host is off', 'default');
-  if (!link.pinned && inbound.off_in_x_ui) return state('Not shown: off in x-ui', 'default');
-  if (link.problem) return state('Not shown: has a problem', 'error');
-  return link.develop ? state('Test only', 'warning') : state('Shown', 'success');
+  if (!link.enable) return state(m('Not shown: link is off'));
+  if (!inbound.enable) return state(m('Not shown: accounts are off'));
+  if (!inbound.host.enable) return state(m('Not shown: host is off'));
+  if (!link.pinned && inbound.off_in_x_ui) return state(m('Not shown: off in x-ui'));
+  if (link.problem) return state(m('Not shown: has a problem'), 'no');
+  return link.develop ? state(m('Test only'), 'wait') : state(SHOWN, 'ok');
 };
 
-/** A state in a list. A phone has no tooltips, so there the note takes the lines it needs. */
-export const StateCell = ({ text, color, note }) => (
-  <Tooltip title={note} fullWidth>
-    <Stack alignItems="flex-start" minWidth={0}>
-      <Chip
-        size="small"
-        color={color}
-        label={text}
-        sx={{
-          m: 0,
-          height: 'auto',
-          minHeight: 24,
-          '& .MuiChip-label': { whiteSpace: { xs: 'normal', sm: 'nowrap' } }
-        }}
-      />
-      {note && (
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          maxWidth="100%"
-          overflow="hidden"
-          textOverflow="ellipsis"
-          whiteSpace={{ xs: 'normal', sm: 'nowrap' }}
-        >
-          {note}
-        </Typography>
-      )}
-    </Stack>
-  </Tooltip>
+/** A state in words, with what it means below it. */
+export const State = ({ text, tone, note }) => (
+  <Two sub={note}>
+    <Chip tone={tone}>{t(text)}</Chip>
+  </Two>
 );
+
+export const Contact = ({ host }) => {
+  const { text, failed, note } = hostContact(host);
+  return <Two sub={note}>{failed ? <Chip tone="wait">{text}</Chip> : text}</Two>;
+};

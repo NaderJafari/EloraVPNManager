@@ -374,6 +374,7 @@ class NotificationsTest(PanelCase):
         body = dict(user_id=user.id, level=0, message="private", type="general")
         saved = self.call("POST", "/notifications/", body)
         path = f"/notifications/{saved['id']}"
+        self.assertEqual(self.call("GET", path)["message"], "private")
         self.call("PUT", path, dict(body, id=saved["id"]))  # nothing changed
         self.call("PUT", path, dict(body, id=saved["id"], approve=True, message="b"))
         self.call("DELETE", path)
@@ -547,6 +548,13 @@ class ServersTest(PanelCase):
             edited.details,
             {"host_zone_id": zone_id, "changed": {"max_account": [5, 9]}},
         )
+
+    def test_zone_with_accounts_is_not_deleted(self):
+        self.db.add(Account(id=1, user_id=1, host_zone_id=1, uuid=UUID, email="a"))
+        self.db.commit()
+        self.router = host_zone_router
+        self.call("DELETE", "/host-zones/1", status=409)
+        self.assertEqual(self.db.query(HostZone).count(), 1)
 
     def add_host(self):
         self.db.add(Host(id=1, **self.HOST))

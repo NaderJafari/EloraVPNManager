@@ -67,7 +67,7 @@ Copy backups to another computer, because they are lost together with the server
 
 ## Change your password
 
-1. In the panel, open your profile with your name at the bottom of the menu.
+1. In the panel, open **Panel** in the menu, then **My profile**.
 2. Open the **Security** tab, enter the current password and a new one, and press **Change password**.
 
 If you forgot your password, another owner can reset it on the **Admins** page. If no owner can sign in, run this on the server, with your own user name in place of `admin`:

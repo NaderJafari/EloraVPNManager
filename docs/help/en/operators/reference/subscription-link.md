@@ -20,7 +20,7 @@ A connection appears when all of these are true:
 - its host is in the zone of the account;
 - its inbound is on in x-ui, or the link has **Fixed values**;
 - the link has no problem. The list of links says what is wrong;
-- **Develop (test only)** is off;
+- **Develop** is off;
 - for WireGuard and AmneziaWG: x-ui has given the customer an address, about a minute after the customer is on the server;
 - for HTTP and Mixed: the service of the customer is on, has not ended and has data left.
 
@@ -31,7 +31,7 @@ Add these to the end of the link, for example `?plain=true`. They are for you, n
 | Option | What it does |
 |---|---|
 | `plain=true` | Gives the connections as readable text. The browser saves a file: open it in a text editor |
-| `develop=true` | Adds the connections marked **Develop (test only)** |
+| `develop=true` | Adds the connections marked **Develop** |
 | `address=` | Puts one address in all connections, to test it |
 | `resolve=true` | Replaces domains with their IP address. An address from `address=` stays as you wrote it |
 | `q=` | Keeps only the connections that match the text, also in values that come from x-ui |
@@ -43,7 +43,7 @@ Add these to the end of the link, for example `?plain=true`. They are for you, n
 - An app shows only the connections of types that it knows. MTProto links are for Telegram. Links of WireGuard and AmneziaWG need the app of that type, or an app that supports it. [Inbounds and links](inbounds.md) lists the types.
 - Apps read the link again every 12 hours by default. After a change of servers, ask the customer to update the subscription in the app.
 - An account that is off keeps its link, and the link shows the status, but the servers refuse the connection. Links of HTTP and Mixed are not in it then, but one that was saved before still works.
-- The link starts with **Subscription Base URL** from **Settings**. If that address is wrong, no customer can connect a new device.
+- The link starts with **Subscription address** from **Settings**. If that address is wrong, no customer can connect a new device.
 - The name in the app is the customer's own name for the service, or else the name of the plan.
 - The support button opens the address `SUBSCRIPTION_SUPPORT_URL` from the `/opt/elora/.env` file, or the customer bot if that is empty.
 

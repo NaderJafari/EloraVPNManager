@@ -6,6 +6,7 @@ A notification is one message to one customer in the bot. The **Notifications** 
 
 | Column | Meaning |
 |---|---|
+| **Customer** | Who gets it |
 | **Message** | The start of the text |
 | **Status** | See the next table |
 | **Approved** | Only approved messages are sent |
@@ -19,24 +20,25 @@ A notification is one message to one customer in the bot. The **Notifications** 
 | **Failed** | It could not be delivered, for example because the customer blocked the bot |
 | **Canceled** | It will not be sent |
 
-The tabs at the top filter by status. The filters are **Type** and **Approval**. When you come from the failed messages of a campaign, only that campaign is shown.
+The tabs at the top filter by status. **Filters** has **Type**, **Approval**, **Customer** and **Campaign number**. When you come from the failed messages of a campaign, only that campaign is shown.
 
 ## Fields of a new notification
 
 | Field | Meaning |
 |---|---|
-| **Users**, **Account** | The customer, and the account if the message is about one |
-| **Status**, **Type** | Leave the status on pending to send the message |
-| **Engine** | Messages are always sent in Telegram, whatever you choose |
-| **Photo Url** | The address of a photo to send with the text |
+| **User**, **Account** | The customer, and the account if the message is about one |
 | **Message** | The text. Telegram formatting tags such as `<b>` work |
-| **Approve** | Must be on, or the message waits |
+| **Photo address** | A photo to send with the text: its web address or its Telegram file ID |
+| **Approve and send** | Must be on, or the message waits |
+| **Status**, **Type** | Under **Advanced**. Leave the status on pending to send the message |
+| **Engine** | Under **Advanced**. Messages are always sent in Telegram, whatever you choose |
 
 ## Actions
 
 - **New notification** writes a message to one customer.
 - **Send campaign** opens the campaign page, for a message to many customers.
-- In the ⋮ menu, **Info** shows the whole message, **Edit** changes it and **Delete** removes it from the list.
+- **Message several users** on the **Users** page writes one message to a few customers you choose.
+- Press a row to read the whole message. There, **Edit** changes it and **Delete** removes it from the list.
 
 ## Rules and limits
 

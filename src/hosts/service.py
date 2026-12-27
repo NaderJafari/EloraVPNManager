@@ -21,6 +21,7 @@ from src.inbounds.keys import SHARED_TYPES
 from src.inbounds.models import Inbound, InboundLink
 from src.inbounds.service import ask_flow, lock_inbounds, switches_only
 from src.middleware.x_ui import uses_token
+from src.utils.search import text_like
 
 HostSortingOptions = Enum(
     "HostSortingOptions",
@@ -190,7 +191,7 @@ def update_host(db: Session, db_host: Host, modify: HostModify):
 
 def host_search(q: str):
     return or_(
-        Host.name.ilike(f"%{q}%"),
+        text_like(Host.name, f"%{q}%"),
         Host.domain.ilike(f"%{q}%"),
         Host.ip.ilike(f"%{q}%"),
         cast(Host.port, String).ilike(f"%{q}%"),
@@ -316,8 +317,8 @@ def get_host_zones(
     if q:
         query = query.filter(
             or_(
-                HostZone.name.ilike(f"%{q}%"),
-                HostZone.description.ilike(f"%{q}%"),
+                text_like(HostZone.name, f"%{q}%"),
+                text_like(HostZone.description, f"%{q}%"),
             )
         )
 

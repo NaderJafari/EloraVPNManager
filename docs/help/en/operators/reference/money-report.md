@@ -1,6 +1,6 @@
 # Money Report
 
-The **Money Report** page adds up all balance changes in a period. It opens with the last 30 days. Choose **From** and **To (included)** and press **Show** for another period.
+The **Money Report** page adds up all balance changes in a period. It opens with the last 30 days. Choose **From** and **To, included** and press **Show** for another period.
 
 ## In this period
 
@@ -24,7 +24,7 @@ The **Money Report** page adds up all balance changes in a period. It opens with
 
 ## Statement of one customer
 
-The statement lists every change of one customer's balance, with the balance after each one. Open it with **Statement** on the **Users** page, from the order details page, or from a warning in this report. **Export CSV** saves it as a file for Excel.
+The statement lists every change of one customer's balance, with the balance after each one. Open it with **Statement** on the page of the customer or of an order, or from a warning in this report. **Export CSV** saves it as a file for Excel, and the report has the same button.
 
 A dash under **By** means that the customer, the system, or an admin from before names were stored made the change.
 

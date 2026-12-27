@@ -3,16 +3,10 @@ import userEvent from '@testing-library/user-event';
 import HttpService from 'components/httpService';
 import dayjs from 'dayjs';
 import { MemoryRouter } from 'react-router-dom';
-import ActivityLog from 'pages/settings/add_edit/ActivityLog';
 import Activity from '.';
 import { actorText, showValue, toQuery } from './activityFormat';
 
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
-jest.mock('components/httpService/Http', () => ({
-  __esModule: true,
-  default: { success: jest.fn(), error: jest.fn() }
-}));
-jest.mock('components/formik/date_picker', () => ({ __esModule: true, default: () => null }));
 
 const NOW = dayjs('2026-05-31T15:00');
 const midnight = (day) => dayjs(`${day}T00:00+03:30`).toISOString();
@@ -91,18 +85,19 @@ const ACTIONS = [
   { action: 'bot.menu', label: 'Menu button', kind: 'bot' }
 ];
 
-const open = async (answer, wide = true) => {
-  window.matchMedia = () => ({ matches: wide, addListener() {}, removeListener() {} });
-  const get = jest.fn((url, options) =>
-    url === 'activity/actions' ? Promise.resolve({ data: ACTIONS }) : answer(options.params)
-  );
+const open = async (answer) => {
+  const get = jest.fn((url, options) => {
+    if (url === 'activity/actions') return Promise.resolve({ data: ACTIONS });
+    if (url === 'activity') return answer(options.params);
+    return Promise.resolve({ data: { users: [] } }); // the customer picker of the filters
+  });
   HttpService.mockReturnValue({ get });
   render(
     <MemoryRouter initialEntries={['/activity']}>
       <Activity />
     </MemoryRouter>
   );
-  await screen.findByRole('tab', { name: 'Business events' });
+  await screen.findByRole('button', { name: 'Business events' });
   const asked = () => get.mock.calls.filter(([url]) => url === 'activity').map((c) => c[1].params);
   return { asked };
 };
@@ -115,9 +110,9 @@ test('opens on business events, and the tabs switch the kind', async () => {
   expect(asked()).toHaveLength(1);
   expect(asked()[0]).toMatchObject({ kind: 'event', start_date: expect.any(String) });
 
-  await userEvent.click(screen.getByRole('tab', { name: 'Bot activity' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Bot activity' }));
   await waitFor(() => expect(asked().pop().kind).toBe('bot'));
-  await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+  await userEvent.click(screen.getByRole('button', { name: 'All' }));
   await waitFor(() => expect(asked().pop().kind).toBeUndefined());
 });
 
@@ -140,7 +135,7 @@ test('a changed filter starts over, and a late answer is ignored', async () => {
     return kind === 'bot' ? new Promise((resolve) => (late = resolve)) : page([row(2)], 'after-2');
   });
   await screen.findByText('Summary 2');
-  await userEvent.click(screen.getByRole('tab', { name: 'Bot activity' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Bot activity' }));
   await waitFor(() => expect(late).toBeDefined());
   await userEvent.type(screen.getByRole('searchbox', { name: 'Search' }), 'nine');
   expect(await screen.findByText('Summary 9')).toBeInTheDocument();
@@ -152,38 +147,28 @@ test('a changed filter starts over, and a late answer is ignored', async () => {
   expect(screen.getByText('Summary 9')).toBeInTheDocument();
 });
 
-test('the filters of the drawer are sent, and cleared', async () => {
+test('the filters are sent, and cleared', async () => {
   const { asked } = await open(() => page([]));
   await screen.findByText('No activity found');
   await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
-  await userEvent.type(await screen.findByLabelText('Order ID'), '812');
-  await userEvent.click(screen.getByRole('combobox', { name: 'Result' }));
-  await userEvent.click(await screen.findByRole('option', { name: 'Refused' }));
-  await userEvent.click(screen.getByRole('button', { name: 'Apply filters' }));
+  await userEvent.type(screen.getByLabelText('Order number'), '812');
+  await userEvent.selectOptions(screen.getByLabelText('Result'), 'refused');
+  await userEvent.click(screen.getByRole('button', { name: 'Show' }));
   await waitFor(() =>
-    expect(asked().pop()).toEqual({ kind: 'event', order_id: 812, result: 'refused' })
+    expect(asked().pop()).toEqual({ kind: 'event', order_id: '812', result: 'refused' })
   );
-  const orderId = async () => {
-    await waitFor(() => expect(screen.queryByLabelText('Order ID')).toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
-    return screen.findByLabelText('Order ID');
-  };
-  expect(await orderId()).toHaveValue(812);
-  await userEvent.click(screen.getByRole('button', { name: 'Close filters' }));
-  await waitFor(() => expect(screen.queryByLabelText('Order ID')).toBeNull());
-
-  await userEvent.click(await screen.findByRole('button', { name: 'Clear filters' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
   await waitFor(() => expect(asked().pop().order_id).toBeUndefined());
-  expect(await orderId()).toHaveValue(null);
-}, 20000);
+});
 
 test('an event is chosen by its name, and dropped with its tab', async () => {
   const { asked } = await open(() => page([]));
-  await userEvent.click(screen.getByRole('combobox', { name: 'Event' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Filters' }));
   expect(screen.queryByRole('option', { name: 'Menu button' })).toBeNull();
-  await userEvent.click(await screen.findByRole('option', { name: 'Order paid' }));
+  await userEvent.selectOptions(screen.getByLabelText('Event'), 'Order paid');
+  await userEvent.click(screen.getByRole('button', { name: 'Show' }));
   await waitFor(() => expect(asked().pop().action).toBe('order.paid'));
-  await userEvent.click(screen.getByRole('tab', { name: 'Bot activity' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Bot activity' }));
   await waitFor(() => expect(asked().pop().kind).toBe('bot'));
   expect(asked().pop().action).toBeUndefined();
 });
@@ -191,12 +176,12 @@ test('an event is chosen by its name, and dropped with its tab', async () => {
 test('a failed load says so and can be tried again', async () => {
   let isDown = true;
   await open(() => (isDown ? Promise.reject(new Error('down')) : page([row(1)])));
-  expect(await screen.findByText('This list could not be loaded.')).toBeInTheDocument();
+  expect(await screen.findByText('This could not be loaded')).toBeInTheDocument();
   expect(screen.queryByText('No activity found')).toBeNull();
   isDown = false;
   await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
   expect(await screen.findByText('Summary 1')).toBeInTheDocument();
-  expect(screen.queryByText('This list could not be loaded.')).toBeNull();
+  expect(screen.queryByText('This could not be loaded')).toBeNull();
 });
 
 test('older entries that fail to load keep the list, and can be tried again', async () => {
@@ -214,63 +199,16 @@ test('older entries that fail to load keep the list, and can be tried again', as
   expect(screen.getByText('Summary 2')).toBeInTheDocument();
 });
 
-test.each([
-  ['table', true],
-  ['phone list', false]
-])(
-  'a row of the %s opens its details by keyboard',
-  async (_, wide) => {
-    await open(() => page([EDIT]), wide);
-    (await screen.findByRole('button', { name: /Service edited/ })).focus();
-    await userEvent.keyboard('{Enter}');
-    const dialog = await screen.findByRole('dialog');
-    const line = (name) => within(dialog).getByRole('row', { name });
-    expect(line(/Price/)).toHaveTextContent('Price100250');
-    expect(line(/Enable/)).toHaveTextContent('EnableYesNo');
-    expect(within(dialog).getByText('Uuid')).toBeInTheDocument();
-    expect(within(dialog).getByText('boss')).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close details' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  },
-  20000
-);
-
-describe('settings', () => {
-  const openSettings = async (put) => {
-    HttpService.mockReturnValue({
-      get: () => Promise.resolve({ data: { bot_days: 90, event_days: 730 } }),
-      put
-    });
-    render(<ActivityLog />);
-    return screen.findByLabelText('Keep bot activity (days)');
-  };
-  const save = () => userEvent.click(screen.getByRole('button', { name: 'Save' }));
-  const enter = async (field, value) => {
-    await userEvent.clear(field);
-    await userEvent.type(field, value);
-  };
-
-  test('5 and 4000 are refused, 0 is accepted', async () => {
-    const put = jest.fn((_, values) => Promise.resolve({ data: values }));
-    const field = await openSettings(put);
-    for (const value of ['5', '4000']) {
-      await enter(field, value);
-      await save();
-      expect(await screen.findByText('Must be 0, or 7 to 3650.')).toBeInTheDocument();
-    }
-    expect(put).not.toHaveBeenCalled();
-    await enter(field, '0');
-    await save();
-    await waitFor(() =>
-      expect(put).toHaveBeenCalledWith('activity/settings', { bot_days: 0, event_days: 730 })
-    );
-  });
-
-  test('a save that fails is shown', async () => {
-    const field = await openSettings(() => Promise.reject(new Error('down')));
-    await enter(field, '30');
-    await save();
-    expect(await screen.findByRole('alert')).toHaveTextContent('not saved');
-    expect(field).toHaveValue(30);
-  });
+test('a row opens its details by keyboard', async () => {
+  await open(() => page([EDIT]));
+  (await screen.findByRole('button', { name: 'Service edited' })).focus();
+  await userEvent.keyboard('{Enter}');
+  const dialog = await screen.findByRole('dialog');
+  const line = (name) => within(dialog).getByRole('row', { name });
+  expect(line(/Price/)).toHaveTextContent('Price100250');
+  expect(line(/Enable/)).toHaveTextContent('EnableYesNo');
+  expect(within(dialog).getByText('Uuid')).toBeInTheDocument();
+  expect(within(dialog).getByText('boss')).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 });

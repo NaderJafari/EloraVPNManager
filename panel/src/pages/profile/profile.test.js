@@ -22,7 +22,7 @@ afterEach(() => jest.useRealTimers());
 
 const show = async (tab, me = {}) => {
   const view = renderWithStore(<Profile />, { me: { ...ADMIN, ...me } });
-  if (tab) await userEvent.click(screen.getByRole('tab', { name: tab }));
+  if (tab) await userEvent.click(screen.getByRole('link', { name: tab }));
   return view;
 };
 const click = (name) => userEvent.click(screen.getByRole('button', { name }));
@@ -43,21 +43,27 @@ test('the profile tab sends only its own fields', async () => {
 
 test('preferences are saved without the profile, and used at once', async () => {
   await show('Preferences');
-  await userEvent.click(screen.getByLabelText('Gregorian'));
-  await userEvent.click(screen.getByLabelText('Payment receipts'));
+  await userEvent.selectOptions(screen.getByLabelText('Dates'), 'gregorian');
   await click('Save');
   await waitFor(() =>
     expect(put).toHaveBeenCalledWith('admin/me', {
       time_zone: 'Asia/Tehran',
       date_format: 'gregorian',
-      language: 'fa',
+      language: 'en',
       start_page: 'dashboard',
-      rows_per_page: 10,
-      alert_receipts: false,
-      alert_system: true
+      rows_per_page: 10
     })
   );
   await waitFor(() => expect(preferences().date_format).toBe('gregorian'));
+});
+
+test('the bot alerts are saved alone', async () => {
+  await show('Telegram');
+  await userEvent.click(screen.getByLabelText('Payment receipts'));
+  await click('Save');
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('admin/me', { alert_receipts: false, alert_system: true })
+  );
 });
 
 test('the saved zone can be chosen in a browser that cannot list zones', async () => {
@@ -65,7 +71,6 @@ test('the saved zone can be chosen in a browser that cannot list zones', async (
   Intl.supportedValuesOf = undefined;
   try {
     await show('Preferences', { time_zone: 'Asia/Baku' });
-    await userEvent.click(screen.getByLabelText('Time zone'));
     expect(screen.getByRole('option', { name: 'Asia/Baku' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Asia/Tehran' })).toBeInTheDocument();
   } finally {
@@ -75,7 +80,6 @@ test('the saved zone can be chosen in a browser that cannot list zones', async (
 
 test('an admin cannot choose an owner page as the first page', async () => {
   await show('Preferences');
-  await userEvent.click(screen.getByLabelText('First page'));
   expect(screen.getByRole('option', { name: 'Payments' })).toBeInTheDocument();
   expect(screen.queryByRole('option', { name: 'Settings' })).toBeNull();
 });
@@ -97,7 +101,7 @@ test('signing out everywhere asks first', async () => {
   await click('Sign out everywhere');
   expect(post).not.toHaveBeenCalled();
   const dialog = await screen.findByRole('dialog');
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Sign out everywhere' }));
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Sign out' }));
   await waitFor(() => expect(savedToken()).toBeUndefined());
   expect(post).toHaveBeenCalledWith('admin/me/sign-out-everywhere');
 });
@@ -105,8 +109,8 @@ test('signing out everywhere asks first', async () => {
 test('a linked Telegram shows its name and can be unlinked', async () => {
   remove.mockResolvedValue({ data: ADMIN });
   await show('Telegram', { telegram_id: 7, telegram_username: 'reza_k' });
-  expect(screen.getByText('@reza_k')).toBeInTheDocument();
-  await click('Unlink');
+  expect(screen.getByText(/@reza_k/)).toBeInTheDocument();
+  await click('Unlink Telegram');
   expect(remove).not.toHaveBeenCalled();
   await userEvent.click(
     within(await screen.findByRole('dialog')).getByRole('button', { name: 'Unlink' })
@@ -133,7 +137,7 @@ test('a wrong password stays in the dialog', async () => {
   await show('Telegram');
   await askForLink(userEvent);
   expect(await screen.findByText('Your current password is wrong')).toBeInTheDocument();
-  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByLabelText('Your password')).toBeInTheDocument();
   expect(savedToken()).toBe('old');
 });
 
@@ -144,7 +148,7 @@ test('a link is shown until it is used, and checked every 5 seconds', async () =
   post.mockResolvedValue({ data: { url: LINK, expires_at } });
   get.mockResolvedValue({ data: ADMIN });
   renderWithStore(<Profile />, { me: { ...ADMIN, payment_bot_url: 'https://t.me/pay_bot' } });
-  await user.click(screen.getByRole('tab', { name: 'Telegram' }));
+  await user.click(screen.getByRole('link', { name: 'Telegram' }));
   await askForLink(user);
   expect(post).toHaveBeenCalledWith('admin/me/telegram-link', { current_password: 'secret' });
   expect(await screen.findByRole('link', { name: 'Open in Telegram' })).toHaveAttribute(
@@ -152,7 +156,7 @@ test('a link is shown until it is used, and checked every 5 seconds', async () =
     LINK
   );
   expect(screen.getByText(/works once, until/)).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'the payment bot' })).toHaveAttribute(
+  expect(screen.getByRole('link', { name: 'Open the payment bot' })).toHaveAttribute(
     'href',
     'https://t.me/pay_bot'
   );
@@ -161,7 +165,7 @@ test('a link is shown until it is used, and checked every 5 seconds', async () =
   expect(get).toHaveBeenCalledTimes(1);
   get.mockResolvedValue({ data: { ...ADMIN, telegram_id: 7, telegram_username: 'reza_k' } });
   await act(async () => jest.advanceTimersByTime(5000));
-  expect(screen.getByText('@reza_k')).toBeInTheDocument();
+  expect(screen.getByText(/@reza_k/)).toBeInTheDocument();
   expect(screen.queryByText('Open in Telegram')).toBeNull();
   await act(async () => jest.advanceTimersByTime(20000));
   expect(get).toHaveBeenCalledTimes(2);
@@ -174,7 +178,7 @@ test('an unused link disappears when it expires, and the checks stop', async () 
   post.mockResolvedValue({ data: { url: LINK, expires_at } });
   get.mockResolvedValue({ data: ADMIN });
   renderWithStore(<Profile />, { me: ADMIN });
-  await user.click(screen.getByRole('tab', { name: 'Telegram' }));
+  await user.click(screen.getByRole('link', { name: 'Telegram' }));
   await askForLink(user);
   await screen.findByText('Open in Telegram');
   await act(async () => jest.advanceTimersByTime(20000));
@@ -189,7 +193,7 @@ test('Persian letters count as one character each, as the text says', async () =
   await show('Security');
   await userEvent.type(screen.getByLabelText('New password'), 'رمزعبورمن');
   await click('Change password');
-  expect(await screen.findByText('Use at least 12 characters')).toBeInTheDocument();
+  expect(await screen.findByText('Use at least 12 characters.')).toBeInTheDocument();
   expect(post).not.toHaveBeenCalled();
 });
 

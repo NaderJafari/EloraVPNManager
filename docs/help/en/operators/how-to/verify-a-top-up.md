@@ -26,16 +26,16 @@ To see the open requests again, send `/pending`. It lists the 10 newest. A card 
 
 ## Decide in the panel
 
-1. Open **Payments** and choose the **Pending** tab. A top-up from the bot shows the customer's amount with the word **Submitted** under it.
-2. Choose **Edit** in the row's actions.
-3. To approve: press **Use this amount**, or type the amount that really arrived. Set **Payment Status** to **Paid** and press **Save Changes**.
-4. To reject: set **Payment Status** to **Canceled** and press **Save Changes**. The customer is told, but without a reason. To give a reason, reject in the payment bot.
+1. Open **Waiting**, or the **Pending** tab of **Payments**. A top-up from the bot shows the amount the customer entered.
+2. Press the row to open the payment. A yellow note warns you if the customer also sent the same amount another time.
+3. To approve: check **Amount that arrived** and correct it if needed. The page shows the balance after it, with the bonus. Press **Approve**.
+4. To reject: press **Reject** and confirm. The customer is told, but without a reason. To give a reason, reject in the payment bot.
 
 The panel does not show the receipt picture. It is in the payment bot.
 
 ## How the bonus is calculated
 
-Each bank account can have a bonus rule: **Bonus Threshold (Toman)** and **Bonus Percent**. The bonus is added only when the approved amount is **more than** the threshold. An amount equal to the threshold gets no bonus.
+Each bank account can have a bonus rule: **Bonus above, Toman** and **Bonus percent**. The bonus is added only when the approved amount is **more than** the threshold. An amount equal to the threshold gets no bonus.
 
 Example with invented numbers: threshold 1,000,000 and 10 percent. An approved amount of 1,500,000 adds a bonus of 150,000, so the balance goes up by 1,650,000. An approved amount of 1,000,000 adds no bonus.
 
@@ -54,8 +54,8 @@ Only owners can change bank accounts and their bonus rules, in the panel and in 
 ## If something goes wrong
 
 - **The bot says the request was already decided.** Another admin decided it, you decided it in the other place, or the customer canceled it. Nothing changed because of your press.
-- **You approved by mistake.** A paid payment cannot be edited. Use **Reverse payment** in the row's actions on the **Payments** page.
-- **The panel says the total must be greater than zero.** Enter the amount that arrived, then save again.
+- **You approved by mistake.** A paid payment cannot be edited. Use **Reverse payment** on the page of the payment.
+- **The panel asks for the amount.** Enter the amount that arrived, then press **Approve** again.
 - **The card did not reach the payment bot.** The main bot sends a warning with the request number to the admins who get **System problems**. Open the payment bot once and press Start, because it cannot write to you before that. Decide it in the panel.
 - **Requests are waiting too long.** When a request has waited more than 3 hours, the payment bot sends a reminder. It checks every 6 hours.
 

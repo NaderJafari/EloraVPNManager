@@ -11,12 +11,12 @@ Links from older versions of Elora have fixed values. Switch them, and they take
 
 ## Steps
 
-1. Open **Inbounds** and choose **Links** in the ⋮ menu of an inbound.
+1. Open **Inbounds** and press an inbound. Its page shows its links.
 2. Press **Switch to x-ui** on a link with the mark **Fixed values**.
 3. Compare **Now** and **After**. The line below them says which values stay as the link's own, because they differ from x-ui.
-4. Press **Switch 1 link**.
+4. Press **Switch links: 1**.
 5. Update the subscription in your own app and connect with this link.
-6. For all other links of a server, open **Hosts** and choose **Switch links to x-ui** in the ⋮ menu of the host. Compare the links, then press the button with the number of links.
+6. For all other links of a server, open the host on the **Hosts** page and press **Switch links to x-ui**. Compare the links, then press the button with the number of links.
 
 ## Check that it worked
 

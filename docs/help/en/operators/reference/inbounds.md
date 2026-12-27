@@ -33,7 +33,7 @@ The search looks in the names of the inbound and its host, and in the name, sear
 | State | Meaning | What to do |
 |---|---|---|
 | **OK** | x-ui has the inbound, and it is on. | Nothing. |
-| **Not read yet** | Elora has not read it from x-ui yet. | Wait, or refresh the host. |
+| **Not read yet** | Elora has not read it from x-ui yet. | Wait, or press **Read from x-ui** on the page of the host. |
 | **Off in x-ui** | The inbound is switched off in x-ui. Customers do not get its links, except those with fixed values. | Switch it on in x-ui if customers should use it. |
 | **Not reached** | The server did not answer, or refused the sign-in. | Check the server and its sign-in details on the **Hosts** page. |
 | **Missing in x-ui** | x-ui has no inbound with this ID. | If it has another ID now, edit the ID here. If it is gone, delete the inbound here. |
@@ -58,20 +58,20 @@ A link takes its values from x-ui. When you change the port or the security in x
 | **Name** | The text that names the link for the customer. Empty: the name of the inbound. |
 | **Inbound** | The inbound it belongs to. You can move a link to another one. |
 | **Address**, **Port** | Where the customer's app connects. Fill them in when customers connect through another address, for example a CDN. |
-| **Security**, **SNI**, **Finger Print**, **ALPN** | Security of the connection. The form shows only those that the inbound uses. |
-| **Request Host**, **Path** | Shown only when the network of the inbound uses them. MASQUE has only **Path**. |
+| **Security**, **SNI**, **Finger print**, **ALPN** | Security of the connection. The form shows only those that the inbound uses. |
+| **Request host**, **Path** | Shown only when the network of the inbound uses them. MASQUE has only **Path**. |
 | **Network**, **Public key**, **Short ID**, **SpiderX** | Shown only when the link already has its own value. |
 | **Search label** | Never in the link itself. The search uses it. |
 | **Show to customers** | Off: no customer gets the link. |
-| **Develop (test only)** | On: customers do not get the link in their normal subscription. |
+| **Develop** | On: customers do not get the link in their normal subscription. |
 
 Some types have fewer fields. Besides the name, the inbound, the address, the port, the search label and the two switches, the form shows:
 
 | Type | Fields |
 |---|---|
-| Hysteria | **SNI**, **Finger Print**, **ALPN** |
+| Hysteria | **SNI**, **Finger print**, **ALPN** |
 | TUIC | **SNI**, **ALPN** |
-| MASQUE | **SNI**, **Finger Print**, **ALPN**, **Path** |
+| MASQUE | **SNI**, **Finger print**, **ALPN**, **Path** |
 | MTProto | None. The customer's link has no name either: the name is only for you |
 | WireGuard, AmneziaWG, HTTP, Mixed | None |
 
@@ -87,7 +87,7 @@ Some types have fewer fields. Besides the name, the inbound, the address, the po
 | HTTP, Mixed | Apps that can use an HTTP or SOCKS5 proxy. Everybody uses the same account. See below |
 | Tunnel, TUN | They have no customers and no links |
 
-- Not every app reads every type. Try a new type in the apps that your customers use, with **Develop (test only)** on, before you show it to them.
+- Not every app reads every type. Try a new type in the apps that your customers use, with **Develop** on, before you show it to them.
 - Shadowsocks 2022 with ChaCha is not supported, because x-ui has no customers on it, and its newer versions turn such inbounds into AES. Choose an AES method in x-ui.
 - An older 3x-ui may not have all of these types. Update it if a type is missing there.
 - If an inbound of a type that is new here (Shadowsocks 2022, Hysteria, TUIC, MASQUE, MTProto, WireGuard or AmneziaWG) was already in Elora before this version, Elora gives its customers new keys at the first cleanup, some minutes after the update. Links that you copied straight from x-ui then stop working. Send customers their subscription link; for MTProto, send the new `tg://` link (see "Rules and limits").
@@ -110,7 +110,7 @@ On these types x-ui has no customers, only accounts that everybody shares. The l
 - Customers do not get the link while their service is off, has ended or has no data left. But whoever saved the link can go on using it.
 - Replacing a subscription link does not change this account. Turning the inbound or its host off in Elora, or deleting it, does not change it either. To stop saved links, change the account in x-ui or switch the inbound off there. After a change, Elora writes the new account into the link, and customers must update the subscription.
 
-That is why the link starts hidden. It is also hidden after you copy a host, duplicate the link or switch it to x-ui, and when Elora first reads that an inbound has this type. The same happens when you move the host to another server: Elora also takes a new panel port, panel path, **Use HTTPS** or way to sign in as a move. The update to this version hides such links once, except those with fixed values. The list of links says so. To show it, edit the link, turn **Show to customers** on and press **Save**. Elora then asks. **Show the link** saves it. **Cancel** goes back to the form, and what you typed is still there. Elora also asks when **Develop (test only)** is on, because anybody can add `?develop=true` to their own subscription link and get the link.
+That is why the link starts hidden. It is also hidden after you copy a host, duplicate the link or switch it to x-ui, and when Elora first reads that an inbound has this type. The same happens when you move the host to another server: Elora also takes a new panel port, panel path, **Use HTTPS** or way to sign in as a move. The update to this version hides such links once, except those with fixed values. The list of links says so. To show it, edit the link, turn **Show to customers** on and press **Save**. Elora then asks. **Show the link** saves it. **Cancel** goes back to the form, and what you typed is still there. Elora also asks when **Develop** is on, because anybody can add `?develop=true` to their own subscription link and get the link.
 
 ### Tunnel and TUN
 
@@ -125,28 +125,28 @@ Links from older versions of Elora have the mark **Fixed values**. They stay exa
 ## Actions
 
 - **Add inbounds** opens the **Hosts** page. Edit the host there, press **Connect**, tick the inbounds and save. It creates nothing in x-ui. A new inbound gets one link that takes everything from x-ui. Tunnel and TUN get none.
-- **Links** opens the links of an inbound. There you can add, edit, duplicate and delete them, and copy a sample. A sample does not work for connecting: each customer gets their own ID in the link. Only the links of HTTP and Mixed are real: whoever has one can connect.
-- **Duplicate** makes a copy of a link, with " Clone" after its name and **Develop (test only)** on. Edit it and switch that off when it is ready. A copy for HTTP or Mixed also has **Show to customers** off.
+- Press a row to open the page of an inbound. It shows its links, and there you can add, edit, duplicate and delete them, and copy a sample. A sample does not work for connecting: each customer gets their own ID in the link. Only the links of HTTP and Mixed are real: whoever has one can connect.
+- **Duplicate** makes a copy of a link, with " Clone" after its name and **Develop** on. Edit it and switch that off when it is ready. A copy for HTTP or Mixed also has **Show to customers** off.
 - **Switch to x-ui** is on links with fixed values. It shows the old and the new link before anything changes.
 - **Edit** changes the name, the flow and **Accounts on**.
 - **Turn off on the server** is there only when the state is **Off, accounts may still work on the server**. It turns the accounts off there now.
 - **Delete clients** deletes the accounts that Elora made on this inbound from x-ui. While **Accounts on** is on, Elora adds active accounts again. It does not work while the inbound is missing or has another type in x-ui.
 - **Delete** first deletes the accounts that Elora made on this inbound from the server. Then it removes the inbound and all its links from Elora. The inbound itself stays in x-ui. If the server does not answer, nothing is removed, and you can choose **Remove from Elora only**. The accounts then stay on the server and may still work there.
-- **Refresh**, in the row's actions on the **Hosts** page, reads all inbounds of that host from x-ui at once.
+- **Read from x-ui**, on the page of a host, reads all inbounds of that host from x-ui at once.
 
 ## Rules and limits
 
 - One host cannot have two inbounds with the same **x-ui id**. An inbound cannot move to another host: add it on that host.
 - After you add an inbound, all active accounts of its zone are added to it within about a minute. HTTP, Mixed, Tunnel and TUN get no accounts.
 - Elora names its customers on the server with the **x-ui id**, an underscore and the client ID, for example `3_ali`. A client you made by hand in x-ui with a name like this is removed. Clients with other names are left alone.
-- Elora reads x-ui by itself, whenever it adds new accounts. Use **Refresh** when you do not want to wait.
+- Elora reads x-ui by itself, whenever it adds new accounts. Use **Read from x-ui** when you do not want to wait.
 - Customers get a link only when the link, its inbound and its host are all on, and the link is not for testing only.
-- To test a link with **Develop (test only)** on, add `?develop=true` to the end of a subscription link and open that link in your app.
+- To test a link with **Develop** on, add `?develop=true` to the end of a subscription link and open that link in your app.
 - Customers see a change after their app updates the subscription.
-- **Test** on the **Hosts** page says when an inbound that is on here is missing or off in x-ui.
+- **Test connection** on the page of a host says when an inbound that is on here is missing or off in x-ui.
 - While an inbound is **Missing in x-ui** or has **Other type in x-ui**, Elora adds, changes and deletes no accounts on it by itself. Customers keep its links. When x-ui has the right inbound again, Elora goes on.
 - When you turn **Accounts on** off, customers no longer get the links. Elora also turns the accounts off on the server, so open connections stop. When you turn it on again, the accounts work again within a few minutes. On HTTP and Mixed Elora turns nothing off on the server.
-- If a server is gone and an inbound stays **Turning off**, choose **Stop trying** in the ⋮ menu of its host on the **Hosts** page.
+- If a server is gone and an inbound stays **Turning off**, choose **Stop trying** on the page of its host.
 - When you change the **Flow**, here or in the form of the host, Elora also changes it for the accounts that are already on the server. This takes a few minutes and needs 3x-ui 3.5.0 or newer. Connections may drop. Ask customers to update the subscription if they cannot connect.
 - A very large inbound can take too long to delete. Turn it off first, wait until it says **Off**, and then delete it. If that fails too, choose **Remove from Elora only**: its accounts are already off.
 - The customer's key on every inbound, except HTTP and Mixed, comes from the UUID of the account, the last part of the subscription link. Replacing the subscription link replaces all these keys. If someone changes the key of a customer in x-ui, Elora puts its own back.

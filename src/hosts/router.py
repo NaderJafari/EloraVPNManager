@@ -3,6 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 import src.hosts.service as service
+from src.accounts.models import Account
 from src.admins.schemas import Admin
 from src.database import get_db
 from src.hosts.schemas import (
@@ -197,8 +198,12 @@ def get_host(
 
     try:
         service.remove_host_zone(db=db, db_host_zone=db_host_zone)
-    except IntegrityError:  # a host was added meanwhile
+    except IntegrityError:  # it has accounts, or a host was added meanwhile
         db.rollback()
+        if db.query(Account.id).filter_by(host_zone_id=host_zone_id).first():
+            raise HTTPException(
+                status_code=409, detail="This zone is in use. Disable it instead"
+            )
         raise in_use
     return {}
 
