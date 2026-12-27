@@ -164,7 +164,7 @@ async def custom_http_exception_handler(request: Request, exc: StarletteHTTPExce
 
     return JSONResponse(
         status_code=exc.status_code,
-        content={"detail": str(exc.detail)},
+        content={"detail": exc.detail},
         headers=getattr(exc, "headers", None),
     )
 
