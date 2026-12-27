@@ -7,7 +7,7 @@ import socket
 import threading
 import time
 from contextlib import contextmanager
-from typing import Iterator, List
+from typing import Iterator, List, Optional
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -44,6 +44,7 @@ class Cutter:
         self.fired = False
         self._closed = False
         self._handles: List[socket.socket] = []
+        self._retired: List[socket.socket] = []
         self._lock = threading.Lock()
 
     @contextmanager
@@ -58,8 +59,9 @@ class Cutter:
         finally:
             timer.cancel()
             timer.join()
+            self._release()
 
-    def watch(self, sock: socket.socket) -> None:
+    def watch(self, sock: socket.socket) -> socket.socket:
         # a second handle, because TLS takes over the first one
         handle = sock.dup()
         with self._lock:
@@ -69,6 +71,21 @@ class Cutter:
                 handle.close()
             else:
                 self._handles.append(handle)
+        return handle
+
+    def retire(self, handle: socket.socket) -> None:
+        """Its connection was closed. The reply may still be read from it, so it is
+        only let go at the end of the limit."""
+        with self._lock:
+            self._retired.append(handle)
+
+    def _release(self) -> None:
+        with self._lock:
+            while self._retired:
+                handle = self._retired.pop()
+                if handle in self._handles:
+                    self._handles.remove(handle)
+                    handle.close()
 
     def close(self) -> None:
         with self._lock:
@@ -96,12 +113,19 @@ class _WatchedConnection:
     """Mixed into urllib3's connection classes."""
 
     cutter: Cutter
+    _handle: Optional[socket.socket] = None
 
     def _new_conn(self) -> socket.socket:
         sock = connect(self._dns_host, self.port, self.timeout, allowed_gai_family())
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        self.cutter.watch(sock)
+        self._handle = self.cutter.watch(sock)
         return sock
+
+    def close(self) -> None:
+        super().close()
+        if self._handle:
+            self.cutter.retire(self._handle)
+            self._handle = None
 
 
 class BoundedAdapter(HTTPAdapter):

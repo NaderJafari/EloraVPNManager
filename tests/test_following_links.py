@@ -237,9 +237,10 @@ class SubscriptionTest(FollowingCase):
         self.add(port=443)
         self.read(internal_only=True)
         self.assertEqual(self.links(resolve=True), [])
-        with patch("socket.gethostbyname", return_value="192.0.2.77"):
+        with patch("socket.gethostbyname") as lookup:
             (link,) = self.links(resolve=True, address="cdn.example.com")
-        self.assertIn("@192.0.2.77:443?", link)
+        lookup.assert_not_called()
+        self.assertIn("@cdn.example.com:443?", link)
 
     def test_q_finds_values_from_x_ui(self):
         self.add()
