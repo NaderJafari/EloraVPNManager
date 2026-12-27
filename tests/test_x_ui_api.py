@@ -281,6 +281,21 @@ class TestMHSANAEIEndpoints(unittest.TestCase):
         self.assertIn("500", logs.output[0])
         self.assertNotIn("planted", "".join(logs.output))
 
+    def test_get_inbound_is_none_on_any_failure(self):
+        obj = {"id": 5}
+        self.session.request.return_value = _json_response(
+            200, {"success": True, "obj": obj}
+        )
+        self.assertEqual(self.client.get_inbound(5), obj)
+        for payload in ({"success": False, "obj": obj}, {"success": True, "obj": []}):
+            self.session.request.return_value = _json_response(200, payload)
+            self.assertIsNone(self.client.get_inbound(5))
+        self.session.request.side_effect = requests.ConnectionError("planted")
+        with self.assertLogs("uvicorn.default", "WARNING") as logs:
+            self.assertIsNone(self.client.get_inbound(5))
+        self.assertIn("ConnectionError", logs.output[0])
+        self.assertNotIn("planted", "".join(logs.output))
+
     def test_add_client_omits_alter_id_and_supports_trojan_password(self):
         self.session.request.return_value = _json_response(
             200, {"success": True, "msg": "Client added"}
@@ -533,7 +548,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             host_id=1,
             enable=True,
             flow=InboundFlow.xtls_rprx_vision,
-            type=InboundType.VLESS,
+            protocol="vless",
             host=_make_db_host(),
         )
         inb2 = SimpleNamespace(
@@ -543,7 +558,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             host_id=1,
             enable=True,
             flow=None,
-            type=InboundType.Trojan,
+            protocol="trojan",
             host=_make_db_host(),
         )
         accounts = [
@@ -566,7 +581,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
         ]
 
         fake_api = MagicMock()
-        fake_api.get_inbound_clients.side_effect = [
+        fake_api.clients_in.side_effect = [
             [{"email": "1_acc1", "id": "u-1"}],  # inbound 1 already has acc1
             [],  # inbound 2 is brand-new empty inbound
         ]
@@ -584,6 +599,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             patch.object(account_jobs, "GetDB", return_value=fake_db_ctx),
             patch.object(account_jobs, "get_accounts", return_value=accounts),
             patch.object(account_jobs, "get_inbounds", return_value=([inb1, inb2], 2)),
+            patch.object(account_jobs, "apply_reply", return_value=True),
             patch.object(account_jobs, "get_host", return_value=host_obj),
             patch.object(account_jobs, "XUI", return_value=fake_xui) as mock_xui_cls,
         ):
@@ -612,12 +628,12 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             host_id=1,
             enable=True,
             flow=None,
-            type=InboundType.Trojan,
+            protocol="trojan",
             host=_make_db_host(),
         )
 
         fake_api = MagicMock()
-        fake_api.get_inbound_clients.return_value = [
+        fake_api.clients_in.return_value = [
             {"email": "3_to_disable", "password": "u-1", "enable": True},
             {"email": "3_to_enable", "password": "u-2", "enable": False},
             {"email": "3_wrong_zone", "password": "u-3", "enable": True},
@@ -647,6 +663,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
         with (
             patch.object(account_jobs, "GetDB", return_value=fake_db_ctx),
             patch.object(account_jobs, "get_inbounds", return_value=([inb], 1)),
+            patch.object(account_jobs, "apply_reply", return_value=True),
             patch.object(account_jobs, "get_host", return_value=host_obj),
             patch.object(account_jobs, "XUI", return_value=fake_xui),
             patch.object(

@@ -26,15 +26,16 @@ The **Zone** list above the table shows the hosts of one zone. **New host** at t
 - **Test** checks the server step by step and names what is wrong: the address, the port, the certificate, the sign-in, the x-ui version, Xray, the inbounds and the addresses that customers connect to. Each step says **OK**, **Warning**, **Failed** or **Skipped**. It works on a host that is off too.
 - **Test connection**, in the form, makes the same check before you save, without the addresses of customers.
 - **Edit** changes the fields.
-- **Copy** makes a new host with the same inbounds. The copy is off and has an invented domain and IP, and no password, so write the real ones before you turn it on. Inbound configs are not copied.
-- **Delete** removes the host, its inbounds and its inbound configs from Elora.
+- **Copy** makes a new host with the same inbounds. The copy is off and has an invented domain and IP, and no password, so write the real ones before you turn it on. Links are not copied.
+- **Refresh** reads all inbounds of the host from 3x-ui at once. The result is on the **Inbounds** page, in **x-ui state**.
+- **Delete** removes the host, its inbounds and their links from Elora.
 
 ## Rules and limits
 
 - Only owners can open this page.
 - Turn **Master** on whenever the 3x-ui panel has a certificate. With `http` the password travels without protection.
-- When a host is off, its configs disappear from the subscription of customers. People who are already connected stay connected, and Elora no longer turns them off when their time ends.
-- **Delete** does not touch the server. Customers stay on it. To clean it, first use **Delete Clients** for each of its inbounds on the **Inbounds** page.
+- When a host is off, its links disappear from the subscription of customers. People who are already connected stay connected, and Elora no longer turns them off when their time ends.
+- **Delete** does not touch the server. Customers stay on it. To clean it, first use **Delete clients** for each of its inbounds on the **Inbounds** page.
 - When you move a host to another zone, the customers of the old zone are removed from it and the customers of the new zone are added.
 - When you change the domain, the port or the API path, or turn **Master** off, write the password again. This way a saved password never goes to a new place by itself.
 - The test needs 3x-ui 3.5.0 or newer.
@@ -43,5 +44,5 @@ The **Zone** list above the table shows the hosts of one zone. **New host** at t
 ## Related pages
 
 - [Add a server](../how-to/add-a-server.md)
-- [Inbounds](inbounds.md)
+- [Inbounds and links](inbounds.md)
 - [Zones](zones.md)

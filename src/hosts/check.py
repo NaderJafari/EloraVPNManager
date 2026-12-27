@@ -16,6 +16,7 @@ from urllib3.util.connection import allowed_gai_family
 
 from src.hosts.models import Host
 from src.hosts.schemas import HostConnection, HostType
+from src.inbounds.links import is_shown
 from src.inbounds.remote import UnreadableInbound, read_inbound
 from src.inbounds.schemas import InboundNetwork
 from src.logger import logger
@@ -86,8 +87,11 @@ def check_host(
     conn: HostConnection,
     selected: Optional[Dict[int, str]] = None,
     addresses: Sequence[CustomerAddress] = (),
+    on_list: Optional[Callable[[List[Any]], None]] = None,
 ) -> HostCheck:
-    """`selected` maps the x-ui id of an inbound to its name in Elora."""
+    """`selected` maps the x-ui id of an inbound to its name in Elora.
+
+    `on_list` gets x-ui's inbounds at the end, only when they were read."""
     check = _Check(conn, selected or {}, addresses)
     steps = []
     skip = ""
@@ -109,6 +113,8 @@ def check_host(
             skip = NOT_CHECKED
     if check.xui:
         check.xui.close()
+    if on_list and check.items is not None:
+        on_list(check.items)
     return HostCheck(
         ok=all(step.status != "fail" for step in steps),
         steps=steps,
@@ -117,21 +123,16 @@ def check_host(
 
 
 def customer_addresses(db_host: Host) -> List[CustomerAddress]:
-    """Where customers connect: the same configs as in the subscription links."""
+    """Where customers connect: the same links as in the subscription."""
     found = {}
     for inbound in db_host.inbounds:
-        for config in inbound.inbound_configs:
-            if (
-                config.enable
-                and inbound.enable
-                and db_host.enable
-                and config.develop is not True
-            ):
-                udp = config.network == InboundNetwork.kcp
+        for link in inbound.links:
+            if is_shown(link):
+                udp = link.network == InboundNetwork.kcp.value
                 found.setdefault(
-                    (config.address, config.port, udp),
+                    (link.address, link.port, udp),
                     CustomerAddress(
-                        config.remark or "", config.address or "", config.port, udp
+                        link.remark or "", link.address or "", link.port, udp
                     ),
                 )
     return list(found.values())[:MAX_CUSTOMER_ADDRESSES]
@@ -205,6 +206,7 @@ class _Check:
         self.addresses = addresses
         self.xui: Optional[XUI] = None
         self.server_status: Dict[str, Any] = {}
+        self.items: Optional[List[Any]] = None
         self.found: List[CheckedInbound] = []
 
     def left(self) -> float:
@@ -353,6 +355,7 @@ class _Check:
             items = None
         if items is None:
             return "fail", "x-ui did not return its inbounds."
+        self.items = items
 
         unreadable = 0
         for item in items:
