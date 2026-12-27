@@ -16,6 +16,7 @@ from urllib3.util.connection import allowed_gai_family
 
 from src.hosts.models import Host
 from src.hosts.schemas import MAX_INBOUNDS, HostConnection, HostType
+from src.inbounds.keys import TUNNELS
 from src.inbounds.links import is_shown, name_of, values_of
 from src.inbounds.remote import (
     UnreadableInbound,
@@ -60,7 +61,7 @@ SANAEI_STEPS = STEPS[3:]
 
 NOT_CHECKED = "Not checked"
 Result = Tuple[str, str]  # status and message
-UDP_NETWORKS = (InboundNetwork.kcp.value, "hysteria", "tuic", "masque")
+UDP_NETWORKS = (InboundNetwork.kcp.value, "hysteria", "tuic", "masque", *TUNNELS)
 
 
 class CheckStep(BaseModel):

@@ -27,6 +27,7 @@ from src.inbounds.writer import defaults, uses_path
 
 PREVIEW_UUID = "00000000-0000-4000-8000-000000000000"
 PREVIEW_EMAIL = "customer"
+PREVIEW_TUNNEL_ADDRESS = "10.0.0.2/32"
 
 
 class Inbound(Base):
@@ -199,6 +200,7 @@ class InboundLink(Base):
                 values_of(self).address,
                 name_of(self),
                 PREVIEW_EMAIL,
+                tunnel_address=PREVIEW_TUNNEL_ADDRESS,
             )
         except Exception:  # one bad link must not break the list
             return None
@@ -208,6 +210,23 @@ class InboundLink(Base):
         from src.inbounds.links import problem_of
 
         return problem_of(self, PREVIEW_UUID, PREVIEW_EMAIL)
+
+
+class InboundAddress(Base):
+    """The address inside the tunnel that x-ui gave an account."""
+
+    __tablename__ = "inbound_address"
+
+    account_id = Column(
+        Integer, ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    inbound_id = Column(
+        Integer,
+        ForeignKey("inbound.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    )
+    address = Column(String(128), nullable=False)  # with commas, when it has more
 
 
 class InboundConfig(Base):

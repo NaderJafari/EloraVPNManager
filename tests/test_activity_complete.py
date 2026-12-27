@@ -178,7 +178,7 @@ JOBS = {
     "clean_activity_log": ("log.cleaned",),
     "check_ledger": ("ledger.mismatch",),
     "run_stale_topup_reminder": ("topup.waiting",),
-    "sync_new_accounts": "copies state to the servers",
+    "sync_new_accounts": "copies state to and from the servers",
     "sync_accounts_traffic": "copies state from the servers",
     "process_pending_notifications": "messages are listed under Notifications",
     "used_traffic_notification_job": "messages are listed under Notifications",

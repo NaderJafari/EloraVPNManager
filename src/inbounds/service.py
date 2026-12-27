@@ -12,7 +12,7 @@ from src.hosts.models import Host
 from src.hosts.schemas import PickedInbound
 from src.inbounds.accounts import is_on, switched
 from src.inbounds.links import link_search, name_of
-from src.inbounds.models import Inbound, InboundLink
+from src.inbounds.models import Inbound, InboundAddress, InboundLink
 from src.inbounds.schemas import (
     ACCOUNTS_OFF_PENDING,
     InboundCreate,
@@ -143,6 +143,12 @@ def update_inbound(db: Session, db_inbound: Inbound, modify: InboundModify):
     changes = diff("inbound", before, db_inbound)
     if changes:
         _record_inbound(db, "inbound.edited", db_inbound, changes)
+    if moved:
+        # after the new id is written: a job that read the old inbound cannot add one
+        db.flush()
+        db.query(InboundAddress).filter_by(inbound_id=db_inbound.id).delete(
+            synchronize_session=False
+        )
     db.commit()
     db.refresh(db_inbound)
 

@@ -19,7 +19,13 @@ from src.inbounds.links import (
     values_of,
     write_link,
 )
-from src.inbounds.models import PREVIEW_EMAIL, PREVIEW_UUID, Inbound, InboundLink
+from src.inbounds.models import (
+    PREVIEW_EMAIL,
+    PREVIEW_TUNNEL_ADDRESS,
+    PREVIEW_UUID,
+    Inbound,
+    InboundLink,
+)
 from src.inbounds.schemas import MAX_SWITCHED
 from src.inbounds.service import record_link
 
@@ -146,6 +152,7 @@ def preview(link: InboundLink) -> Dict[str, Any]:
                 values_of(following).address,
                 name_of(following),
                 PREVIEW_EMAIL,
+                tunnel_address=PREVIEW_TUNNEL_ADDRESS,
             )
             kept = {name: value for name, value in columns.items() if value is not None}
         except writer.NoLink as error:

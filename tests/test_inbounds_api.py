@@ -15,7 +15,7 @@ from src.accounts.models import Account
 from src.admins.schemas import Admin
 from src.database import Base
 from src.hosts.models import Host, HostZone
-from src.inbounds.models import Inbound, InboundConfig, InboundLink
+from src.inbounds.models import Inbound, InboundAddress, InboundConfig, InboundLink
 from src.inbounds.schemas import (
     InboundCreate,
     InboundFlow,
@@ -71,7 +71,17 @@ class InboundsApiCase(unittest.TestCase):
             "connect",
             lambda connection, record: connection.execute("PRAGMA foreign_keys=ON"),
         )
-        models = (ActivityLog, HostZone, Host, Inbound, InboundConfig, InboundLink)
+        models = (
+            ActivityLog,
+            HostZone,
+            Host,
+            User,
+            Account,
+            Inbound,
+            InboundAddress,
+            InboundConfig,
+            InboundLink,
+        )
         Base.metadata.create_all(self.engine, tables=[m.__table__ for m in models])
         self.db = Session(self.engine, autoflush=False, expire_on_commit=False)
         self.addCleanup(self.db.close)

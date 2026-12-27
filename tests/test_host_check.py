@@ -209,7 +209,7 @@ class HostCheckTest(CheckCase):
             inbounds=(
                 inbound(1, streamSettings=tls),
                 inbound(2, listen="127.0.0.1", remark="a\nb" + "x" * 200),
-                inbound(3, protocol="wireguard"),
+                inbound(3, protocol="new"),
                 inbound(4, protocol="tuic"),
             )
         )
@@ -1129,6 +1129,8 @@ class CustomerAddressesTest(unittest.TestCase):
             ("masque", "h3,h2", True),
             ("masque", "h2", False),
             ("mtproto", None, False),
+            ("wireguard", None, True),
+            ("amneziawg", None, True),
         ):
             with self.subTest(protocol, alpns=alpns):
                 # its own network never counts there

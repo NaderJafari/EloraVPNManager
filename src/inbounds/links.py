@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from src.hosts.models import Host, HostZone
 from src.inbounds import writer
-from src.inbounds.models import Inbound, InboundLink
+from src.inbounds.models import PREVIEW_TUNNEL_ADDRESS, Inbound, InboundLink
 from src.inbounds.schemas import InboundFingerPrint, InboundNetwork, InboundSecurity
 from src.inbounds.writer import NoLink, Own
 from src.utils import xray
@@ -63,9 +63,11 @@ def write_link(
     remark: str,
     email: str,
     shadowrocket: bool = False,
+    tunnel_address: Optional[str] = None,
 ) -> str:
     """Raises NoLink with a text for the admin when a following link cannot work.
-    `email` is the customer's name on the server."""
+    `email` is the customer's name on the server, `tunnel_address` what x-ui gave them.
+    """
     flow = link.inbound.flow.value if link.inbound.flow else None
     if not link.pinned:
         if not link.inbound.settings:
@@ -79,6 +81,7 @@ def write_link(
             flow=flow,
             name=remark,
             shadowrocket=shadowrocket,
+            tunnel_address=tunnel_address,
         )
     return xray.generate_vless_config(
         address=address,
@@ -103,7 +106,14 @@ def write_link(
 def problem_of(link: InboundLink, uuid: str, email: str) -> Optional[str]:
     """Why customers cannot get this link, or None."""
     try:
-        write_link(link, uuid, values_of(link).address, name_of(link), email)
+        write_link(
+            link,
+            uuid,
+            values_of(link).address,
+            name_of(link),
+            email,
+            tunnel_address=PREVIEW_TUNNEL_ADDRESS,
+        )
     except NoLink as error:
         return str(error)
     except Exception:

@@ -12,13 +12,15 @@ import re
 from typing import Any, Dict, List, NamedTuple, Optional
 from urllib.parse import quote, quote_plus
 
-from src.inbounds.keys import SHADOWSOCKS_2022_BYTES, client_key
+from src.inbounds.keys import SHADOWSOCKS_2022_BYTES, TUNNELS, client_key
 
 # control characters, and halves of a pair, which cannot be written as UTF-8
 UNSAFE_TEXT = re.compile("[\x00-\x1f\x7f\ud800-\udfff]")
+# and every other character that some reader takes for a new line
+UNSAFE_LINE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]")
 
 # They have one transport and one security: a link has no values of its own for these
-OWN_FORMATS = ("hysteria", "tuic", "masque", "mtproto")
+OWN_FORMATS = ("hysteria", "tuic", "masque", "mtproto", *TUNNELS)
 TYPES = ("vless", "vmess", "trojan", "shadowsocks", *OWN_FORMATS)
 SECURITIES = ("none", "tls", "reality")
 NETWORKS = ("tcp", "ws", "grpc", "kcp", "httpupgrade", "xhttp")
@@ -72,7 +74,8 @@ def defaults(params: Dict[str, Any], host_address: str) -> Own:
     kind, settings = params["protocol"], params.get("settings") or {}
     network, security = params.get("network"), params["security"]
     if kind in OWN_FORMATS:
-        network, security = kind, "none" if kind == "mtproto" else "tls"
+        network = kind
+        security = "none" if kind in ("mtproto", *TUNNELS) else "tls"
     transport = params.get("transport") or {}
     if kind == "masque":
         transport = settings
@@ -115,9 +118,10 @@ def write(
     flow: Optional[str],
     name: str,
     shadowrocket: bool = False,
+    tunnel_address: Optional[str] = None,
 ) -> str:
     """Raises NoLink when no working link can be written. `email` is the customer's
-    name on the server."""
+    name on the server, `tunnel_address` what x-ui gave them there."""
     kind, settings = params["protocol"], params.get("settings") or {}
     blank = defaults(params, host_address)
     address, port = own.address or blank.address, own.port or blank.port
@@ -133,6 +137,26 @@ def write(
     keys = client_key(params, uuid, email)
     if keys is None:
         raise NoLink("This customer cannot use this type.")
+    if kind in TUNNELS:
+        server_key = settings.get("public_key" if kind == "wireguard" else "publicKey")
+        if not server_key:
+            raise NoLink("The server's public key is missing.")
+        if not tunnel_address:
+            raise NoLink("x-ui has not given this customer an address yet.")
+        if kind == "amneziawg":
+            private = keys["privateKey"]
+            return _amneziawg(settings, private, tunnel_address, address, port, name)
+        values = {
+            "publickey": server_key,
+            "address": tunnel_address,
+            "mtu": settings.get("mtu"),
+            "dns": settings.get("dns"),
+            "fm": _finalmask(params.get("finalmask") or {}, kind),
+        }
+        values = {key: value for key, value in values.items() if value}
+        _refuse_unsafe([address, name, values])
+        server = f"{_user(keys['privateKey'])}@{_url_host(address)}:{port}"
+        return f"{kind}://{server}?{_query(values)}#{quote(name, safe='')}"
     if kind in OWN_FORMATS:
         return _own_format(params, own, keys, uuid, email, address, port, name)
 
@@ -250,6 +274,74 @@ def _own_format(
     if kind == "hysteria" and settings.get("version") != 1:
         scheme = "hysteria2"
     return f"{scheme}://{server}?{query}#{quote(name, safe='')}"
+
+
+AWG_OPTIONAL = {
+    **{f"I{n}": f"i{n}" for n in range(1, 6)},
+    "HeaderProtectionKey": "headerProtectionKey",
+    "ContentPaddingAddition": "contentPaddingAddition",
+    "RekeyAfterTime": "rekeyAfterTime",
+    "RekeyTimeout": "rekeyTimeout",
+    "RejectAfterTime": "rejectAfterTime",
+    "KeepaliveTimeout": "keepaliveTimeout",
+    "MaxHandshakeAttempts": "maxHandshakeAttempts",
+}
+
+
+def _amneziawg(
+    settings: Dict[str, Any],
+    private_key: str,
+    tunnel_address: str,
+    address: str,
+    port: int,
+    name: str,
+) -> str:
+    """The whole configuration file is the link. Lines and order as in x-ui."""
+    dns = [settings[key] for key in ("primaryDns", "secondaryDns") if settings.get(key)]
+    # what S4 adds to each packet must fit too
+    mtu = max(1420 - max(settings.get("s4", 0), 0), 1280)
+    if settings.get("mtu", 0) > 0:
+        mtu = min(settings["mtu"], 65535)
+    host = address.strip("[]")
+
+    lines = [
+        "[Interface]",
+        f"PrivateKey = {private_key}",
+        f"Address = {', '.join(tunnel_address.split(','))}",
+    ]
+    if dns:
+        lines.append(f"DNS = {', '.join(dns)}")
+    lines.append(f"MTU = {mtu}")
+    for key in ("Jc", "Jmin", "Jmax", "S1", "S2"):
+        lines.append(f"{key} = {settings.get(key.lower(), 0)}")
+    for key in ("S3", "S4"):
+        if settings.get(key.lower(), 0) > 0:
+            lines.append(f"{key} = {settings[key.lower()]}")
+    for number in "1234":
+        value = settings.get(f"h{number}") or ""
+        lines.append(f"H{number} = {value if value.strip() else number}")
+    for key, field in AWG_OPTIONAL.items():
+        if settings.get(field):
+            lines.append(f"{key} = {settings[field]}")
+    for key, field in (
+        ("RandomTrailers", "randomTrailers"),
+        ("DisableCookies", "disableCookies"),
+    ):
+        if settings.get(field):
+            lines.append(f"{key} = on")
+    lines += [
+        "",
+        f"# {name}",
+        "[Peer]",
+        f"PublicKey = {settings['publicKey']}",
+        "AllowedIPs = "
+        + ((settings.get("clientAllowedIPs") or "").strip() or "0.0.0.0/0, ::/0"),
+        f"Endpoint = {f'[{host}]' if ':' in host else host}:{port}",
+    ]
+    # a new line could open [Interface] again, whose PostUp runs as root
+    if any(map(UNSAFE_LINE.search, lines)):
+        raise NoLink("A value holds a character that no link may have.")
+    return "vpn://" + _base64("\n".join(lines), url=True)
 
 
 def _pin_as_hex(pin: str) -> str:

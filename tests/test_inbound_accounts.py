@@ -198,13 +198,18 @@ class XUI:
         self.assert_no_transaction("add")
         self._call("add")
         for entry in entries:
-            client = entry["client"]
+            client, key = entry["client"], entry["inboundIds"][0]
+            if self.protocols.get(key) in ("wireguard", "amneziawg"):
+                # the first free one; an update keeps it
+                taken = [c.get("allowedIPs") for c in self.inbounds[key].values()]
+                n = next(n for n in range(2, 250) if [f"10.0.0.{n}/32"] not in taken)
+                client = {**client, "allowedIPs": [f"10.0.0.{n}/32"]}
             self.add(
-                entry["inboundIds"][0],
+                key,
                 client["email"],
                 uuid=client["id"],
                 flow=client.get("flow", ""),
-                **{k: client[k] for k in KEY_FIELDS if k in client},
+                **{k: client[k] for k in (*KEY_FIELDS, "allowedIPs") if k in client},
             )
         return True
 

@@ -21,7 +21,7 @@ from src.hosts.schemas import (
     HostResponse,
 )
 from src.inbounds import accounts, refresh
-from src.inbounds.models import Inbound, InboundLink
+from src.inbounds.models import Inbound, InboundAddress, InboundLink
 from src.inbounds.refresh import apply_list, apply_reply, record_contact, refresh_host
 from src.inbounds.schemas import InboundModify, InboundType
 from src.inbounds.service import update_inbound
@@ -69,7 +69,13 @@ class RefreshCase(unittest.TestCase):
         self.engine = make_engine(
             [
                 table.__table__
-                for table in (AccountUsedTraffic, Host, Inbound, InboundLink)
+                for table in (
+                    AccountUsedTraffic,
+                    Host,
+                    Inbound,
+                    InboundAddress,
+                    InboundLink,
+                )
             ]
         )
         self.addCleanup(self.engine.dispose)

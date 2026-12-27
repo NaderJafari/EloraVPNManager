@@ -114,10 +114,10 @@ class ClientKeyTest(unittest.TestCase):
             self.key("wireguard", uuid_=upper.lower()),
         )
 
-    def test_tunnel_keys_depend_on_the_inbound_and_are_not_offered_yet(self):
+    def test_tunnel_keys_depend_on_the_inbound(self):
         for protocol in ("wireguard", "amneziawg"):
             self.assertTrue(is_derived({"protocol": protocol}))
-            self.assertFalse(is_available({"protocol": protocol}))
+            self.assertTrue(is_available({"protocol": protocol}))
 
     def test_masque_takes_no_colon_in_the_name(self):
         self.assertIsNone(self.key("masque", email="1_bob:x"))

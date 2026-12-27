@@ -22,11 +22,18 @@ from src.inbounds.accounts import (
     apply_flow,
     count_traffic,
     one_at_a_time,
+    save_addresses,
     sign_in,
     still_on,
     turn_off_waiting,
 )
-from src.inbounds.keys import client_key, is_derived, is_wrong, params_of
+from src.inbounds.keys import (
+    TUNNELS,
+    client_key,
+    is_derived,
+    is_wrong,
+    params_of,
+)
 from src.inbounds.refresh import (
     NO_ANSWER,
     apply_list,
@@ -221,6 +228,12 @@ def update_client_in_all_inbounds(
         _close_xui_cache(xui_cache)
 
 
+def _save_addresses(db, inbound: Inbound, obj: dict, clients: List[dict]) -> None:
+    # a reply without settings has no clients either: it says nothing about them
+    if inbound.protocol in TUNNELS and obj.get("settings"):
+        save_addresses(db, inbound, clients)
+
+
 def _new_key(xui: XUI, inbound: Inbound, params: dict, account: Account, client: dict):
     """The key that this client must get, or None when it can keep what it has."""
     name = client["email"]
@@ -282,6 +295,10 @@ def clean_up_inbounds() -> None:
                     params = params_of(inbound)
                     key_seconds = 0.0
                     remote_inbound_clients = xui.api.clients_in(remote_inbound)
+                    if fresh:
+                        _save_addresses(
+                            db, inbound, remote_inbound, remote_inbound_clients
+                        )
 
                     emails_to_disable: List[str] = []
                     emails_to_enable: List[str] = []
@@ -453,6 +470,7 @@ def sync_new_accounts() -> None:
                     if on_node(remote_inbound) and host_id not in remote_options:
                         remote_options[host_id] = xui.api.list_options()
                     option = find_row(remote_options.get(host_id), inbound.key)
+                    saved = inbound.settings
                     if not (
                         apply_reply(db, inbound, remote_inbound, option)
                         and still_on(db, inbound)
@@ -463,6 +481,11 @@ def sync_new_accounts() -> None:
                         continue
 
                     remote_inbound_clients = xui.api.clients_in(remote_inbound)
+                    # else the same object: this reply could not be read
+                    if inbound.settings is not saved:
+                        _save_addresses(
+                            db, inbound, remote_inbound, remote_inbound_clients
+                        )
 
                     remote_emails = {
                         client.get("email", "")
