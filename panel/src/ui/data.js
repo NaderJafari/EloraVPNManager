@@ -16,7 +16,7 @@ const readRows = async (read, query, name) => {
   for (let from = MOST; from < query.limit && last === MOST; from += MOST) {
     const part = await read({
       ...query,
-      offset: query.offset + from,
+      offset: (query.offset || 0) + from,
       limit: Math.min(query.limit - from, MOST)
     });
     // a new row moves the others: one of them may come twice
