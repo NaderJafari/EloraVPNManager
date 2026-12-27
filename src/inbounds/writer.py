@@ -164,7 +164,8 @@ def write(
             "fm": _finalmask(params.get("finalmask") or {}, kind),
         }
         values = {key: value for key, value in values.items() if value}
-        _refuse_unsafe([address, name, values])
+        # the app makes a file with one value per line from it, as for AmneziaWG below
+        _refuse_unsafe([address, name, values], UNSAFE_LINE)
         server = f"{_user(keys['privateKey'])}@{_url_host(address)}:{port}"
         return f"{kind}://{server}?{_query(values)}#{quote(name, safe='')}"
     if kind in OWN_FORMATS:
@@ -666,11 +667,11 @@ def _url_host(address: str) -> str:
     return f"[{quote(plain, safe=':')}]" if is_v6 else quote(address, safe="")
 
 
-def _refuse_unsafe(value: Any) -> None:
+def _refuse_unsafe(value: Any, unsafe: "re.Pattern[str]" = UNSAFE_TEXT) -> None:
     if isinstance(value, dict):
         value = [*value.keys(), *value.values()]
     if isinstance(value, list):
         for item in value:
-            _refuse_unsafe(item)
-    elif isinstance(value, str) and UNSAFE_TEXT.search(value):
+            _refuse_unsafe(item, unsafe)
+    elif isinstance(value, str) and unsafe.search(value):
         raise NoLink("A value holds a character that no link may have.")

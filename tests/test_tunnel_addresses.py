@@ -171,6 +171,11 @@ class SaveTest(AddressCase):
                 ["10.0.0.1"] * 4 + [f"10.0.0.{n}" for n in (2, 3, 4)],
                 "10.0.0.1/32,10.0.0.2/32,10.0.0.3/32,10.0.0.4/32",
             ),
+            # only the first 16 are read
+            (["x"] * 15 + ["10.0.0.2", "10.0.0.3"], "10.0.0.2/32"),
+            ("x," * 15 + "10.0.0.2,10.0.0.3", "10.0.0.2/32"),
+            (["x"] * 16 + ["10.0.0.2"], None),
+            ("x," * 16 + "10.0.0.2", None),
             (None, None),
             (5, None),
             ({"a": 1}, None),
@@ -564,10 +569,17 @@ class WriterTest(unittest.TestCase):
             ):
                 with self.subTest(char=ascii(char), options=[*options]):
                     self.refused(params("amneziawg"), **options)
-        for options in ({"name": "a\nb"}, {"host": "a\nb"}, {"tunnel_address": "a\nb"}):
-            self.refused(params(), **options)
-        for name in ("dns", "public_key"):
-            self.refused(params(settings={name: "a\nb"}))
+            for options in (
+                {"name": bad},
+                {"host": bad},
+                {"own": Own(address=bad)},
+                {"tunnel_address": bad},
+            ):
+                with self.subTest("wireguard", char=ascii(char), options=[*options]):
+                    self.refused(params(), **options)
+            for name in ("dns", "public_key"):
+                with self.subTest("wireguard", char=ascii(char), name=name):
+                    self.refused(params(settings={name: bad}))
 
 
 class SubscriptionTest(FollowingCase):

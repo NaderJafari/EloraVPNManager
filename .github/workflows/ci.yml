@@ -92,7 +92,7 @@ jobs:
       - name: Fill the links and the hosts from old rows
         run: |
           psql "$SERVER/postgres" -c 'CREATE DATABASE links'
-          MIGRATION_TEST_URL="$SERVER/links" python -m unittest tests.test_inbound_link_migration tests.test_host_form_migration tests.test_tunnel_addresses.MigrationTest -v
+          MIGRATION_TEST_URL="$SERVER/links" python -m unittest tests.test_inbound_link_migration tests.test_host_form_migration tests.test_tunnel_addresses.MigrationTest tests.test_shared_types.MigrationTest -v
 
   panel:
     runs-on: ubuntu-latest

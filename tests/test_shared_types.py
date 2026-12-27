@@ -1,9 +1,18 @@
-"""HTTP and Mixed, where everybody uses one account, and Tunnel and TUN, without links."""
+"""HTTP and Mixed, where everybody uses one account, and Tunnel and TUN, without links.
 
+CI runs MigrationTest on PostgreSQL too, with MIGRATION_TEST_URL.
+"""
+
+import os
 import unittest
 from datetime import datetime, timedelta
 from unittest.mock import patch
 
+import sqlalchemy as sa
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from alembic.script import ScriptDirectory
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
@@ -46,6 +55,54 @@ def remote(key=1, protocol="http", **changes):
             **changes,
         },
     )
+
+
+class MigrationTest(unittest.TestCase):
+    def test_following_links_with_the_shared_account_are_hidden(self):
+        engine = sa.create_engine(os.environ.get("MIGRATION_TEST_URL", "sqlite://"))
+        self.addCleanup(engine.dispose)
+        conn = engine.connect()
+        self.addCleanup(conn.close)  # rolls back
+        meta = sa.MetaData()
+        inbound = sa.Table(
+            "inbound",
+            meta,
+            sa.Column("id", sa.Integer, primary_key=True),
+            sa.Column("settings", sa.JSON(none_as_null=True)),
+        )
+        link = sa.Table(
+            "inbound_link",
+            meta,
+            sa.Column("id", sa.Integer, primary_key=True),
+            sa.Column("inbound_id", sa.Integer),
+            sa.Column("enable", sa.Boolean),
+            sa.Column("pinned", sa.Boolean, nullable=False),
+        )
+        meta.create_all(conn, checkfirst=False)
+        saved = [{"protocol": p} for p in ("http", "mixed", "vless", "tun")]
+        # the network of an old VLESS inbound, not its type
+        saved += [{"protocol": "vless", "network": "http"}, {}, None]
+        for id_, settings in enumerate(saved, 1):
+            conn.execute(inbound.insert(), {"id": id_, "settings": settings})
+            for pinned in (False, True):
+                conn.execute(
+                    link.insert(),
+                    {"inbound_id": id_, "enable": True, "pinned": pinned},
+                )
+
+        def shown():
+            rows = conn.execute(sa.select(link).where(link.c.enable))
+            return {(row.inbound_id, row.pinned) for row in rows}
+
+        before = shown()
+        self.assertEqual(len(before), 14)
+        scripts = ScriptDirectory.from_config(Config("alembic.ini"))
+        revision = scripts.get_revision("e5c9a3f7b1d4").module
+        with Operations.context(MigrationContext.configure(conn)):
+            revision.upgrade()
+            self.assertEqual(before - shown(), {(1, False), (2, False)})
+            revision.downgrade()
+        self.assertEqual(before - shown(), {(1, False), (2, False)})
 
 
 class WriterTest(unittest.TestCase):
@@ -227,6 +284,15 @@ class ConfirmTest(LinkCase):
             self.edit(link, remark="New")
         self.assertEqual(raised.exception.status_code, 404)
 
+    def test_an_inbound_that_is_deleted_during_a_copy(self):
+        link = self.add(enable=False)
+        self.between(
+            lambda other: other.delete(other.get(Inbound, self.inbound.id)),
+        )
+        with self.assertRaises(HTTPException) as raised:
+            router.copy_link(link.id, db=self.db, admin=None)
+        self.assertEqual(raised.exception.status_code, 404)
+
     def test_a_copy_is_hidden(self):
         link = self.add(confirm=True)
         copy = router.copy_link(link.id, db=self.db, admin=None)
@@ -380,6 +446,27 @@ class HostTest(HostSaveCase):
                 self.db.query(Inbound).filter(Inbound.host_id != 1).delete()
                 self.db.query(Host).filter(Host.id != 1).delete()
                 self.db.commit()
+
+    def test_a_host_that_moves_hides_the_shared_account(self):
+        self.add_inbound(1, "vless")
+        for key, protocol in ((2, "http"), (3, "mixed")):
+            self.add_inbound(key, protocol)
+        for key in (1, 2, 3):
+            for pinned in (False, True):
+                self.db.add(
+                    InboundLink(inbound_id=key * 1000, enable=True, pinned=pinned)
+                )
+        self.db.commit()
+
+        def hidden():
+            with Session(self.engine) as db:
+                rows = db.query(InboundLink).filter(InboundLink.enable.is_(False))
+                return {(row.inbound_id, row.pinned) for row in rows}
+
+        self.edit_host(name="Renamed")
+        self.assertEqual(hidden(), set())
+        self.edit_host(password="n3w", domain="moved.example.com")
+        self.assertEqual(hidden(), {(2000, False), (3000, False)})
 
 
 class OffTest(HostSaveCase):
