@@ -1,7 +1,7 @@
 const TUNNEL =
   'Most VPN apps do not read this link. Customers need the WireGuard or AmneziaWG app, or an app that supports it.';
 const SHARED =
-  'Everybody uses the same account. The link stays hidden until you agree to show it to customers.';
+  'Everybody uses the same account. The link starts hidden, and customers get it only after you agree.';
 const NO_LINKS = 'This type has no customers and no links.';
 
 /** Types without the network and security of the others, by x-ui's name.

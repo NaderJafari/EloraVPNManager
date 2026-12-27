@@ -187,7 +187,7 @@ test('a VLESS inbound with the old network "http" is not one of type HTTP', asyn
 test.each([
   ['wireguard', /^Most VPN apps do not read this link\. Customers need the WireGuard or AmneziaWG/],
   ['amneziawg', /^Most VPN apps do not read this link\. Customers need the WireGuard or AmneziaWG/],
-  ['mixed', /^Everybody uses the same account\. The link stays hidden until you agree/]
+  ['mixed', /^Everybody uses the same account\. The link starts hidden/]
 ])('%s: the form says what is special', async (protocol, text) => {
   await openForm({ ...inbound, protocol, link_defaults: ownFormat(protocol) }, {});
   expect(within(screen.getByRole('alert')).getByText(text)).toBeInTheDocument();

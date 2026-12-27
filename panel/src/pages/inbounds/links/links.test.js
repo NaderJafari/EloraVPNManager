@@ -87,7 +87,7 @@ test('a hidden link with the shared account says why, and what the links hold', 
   const dialog = await openLinks();
   const reasons = within(dialog)
     .getAllByRole('listitem')
-    .map((item) => within(item).queryAllByText(/hidden until you agree to show it/).length);
+    .map((item) => within(item).queryAllByText(/customers get it only after you agree/).length);
   expect(reasons).toEqual([0, 1, 0, 0]);
   expect(within(dialog).getByText(/hold the real account that everybody uses/)).toBeInTheDocument();
   expect(within(dialog).queryByText(/are samples/)).not.toBeInTheDocument();

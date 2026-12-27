@@ -257,7 +257,7 @@ test('tunnels and shared types: names, notes, and only real accounts are counted
   });
   await connect();
   const app = /^Most VPN apps do not read this link/;
-  const hidden = /^Everybody uses the same account\. The link stays hidden/;
+  const hidden = /^Everybody uses the same account\. The link starts hidden/;
   const none = 'This type has no customers and no links.';
   for (const [name, note] of [
     ['WireGuard 8001', app],
