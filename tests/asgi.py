@@ -5,13 +5,17 @@ import json
 from urllib.parse import urlencode
 
 from fastapi import FastAPI
+from starlette.exceptions import HTTPException
 
+from src import custom_http_exception_handler
 from src.admins.schemas import Admin
 from src.database import get_db
 
 
 def make_app(router, db, signed_in=True):
     app = FastAPI()
+    # the panel gets errors in the form that this gives them
+    app.add_exception_handler(HTTPException, custom_http_exception_handler)
     app.include_router(router, prefix="/api")
     app.dependency_overrides[get_db] = lambda: db
     if signed_in:

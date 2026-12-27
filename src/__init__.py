@@ -148,23 +148,15 @@ if os.path.exists(static_path) and os.path.isdir(static_path):
 # Custom exception handler for 404 errors
 @app.exception_handler(StarletteHTTPException)
 async def custom_http_exception_handler(request: Request, exc: StarletteHTTPException):
-    if exc.status_code == 404:
-        # If path starts with /api, return 404 API error
-        if request.url.path.startswith("/api/"):
-            return JSONResponse(
-                status_code=404,
-                content={"detail": "API endpoint not found"},
-                headers=getattr(exc, "headers", None),
-            )
-
-        # For all other paths, serve index.html
+    # a page of the panel: serve index.html
+    if exc.status_code == 404 and not request.url.path.startswith("/api/"):
         index_path = os.path.join(static_path, "index.html")
         if os.path.exists(index_path):
             return FileResponse(index_path)
 
     return JSONResponse(
         status_code=exc.status_code,
-        content={"detail": exc.detail},
+        content={"detail": exc.detail},  # may have a code for the panel
         headers=getattr(exc, "headers", None),
     )
 

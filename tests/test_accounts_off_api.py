@@ -14,7 +14,7 @@ import src.middleware.router as middleware
 from src.activity.models import ActivityLog
 from src.hosts.models import Host, HostZone
 from src.inbounds import accounts
-from src.inbounds.models import Inbound, InboundConfig
+from src.inbounds.models import Inbound
 from src.inbounds.router import router as inbound_router
 from src.jobs import account_jobs
 from tests.asgi import make_app, request
@@ -30,7 +30,6 @@ HOST_FIELDS = "id host_zone_id name domain ip port username api_path enable mast
 class ApiCase(AccountsCase):
     def setUp(self):
         super().setUp()
-        InboundConfig.__table__.create(self.engine)
         self.bob = self.add_account("bob")
         self.web = []  # the sessions of the requests
         self.xui.assert_no_transaction = self.assert_no_transaction

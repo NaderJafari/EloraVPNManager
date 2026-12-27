@@ -29,7 +29,7 @@ from src.discount.router import discount_router
 from src.hosts.models import Host, HostZone
 from src.hosts.router import host_router, host_zone_router
 from src.inbounds import accounts as server_accounts
-from src.inbounds.models import Inbound, InboundAddress, InboundConfig, InboundLink
+from src.inbounds.models import Inbound, InboundAddress, InboundLink
 from src.inbounds.router import router as inbound_router
 from src.notification.models import Notification
 from src.notification.router import notification_router
@@ -53,7 +53,6 @@ class PanelCase(DiscountTestCase):
                 Host.__table__,
                 Inbound.__table__,
                 InboundAddress.__table__,
-                InboundConfig.__table__,
                 InboundLink.__table__,
             ]
         )

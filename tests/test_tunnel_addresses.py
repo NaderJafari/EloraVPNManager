@@ -26,7 +26,6 @@ from src.inbounds.models import (
     PREVIEW_TUNNEL_ADDRESS,
     Inbound,
     InboundAddress,
-    InboundConfig,
     InboundLink,
 )
 from src.inbounds.schemas import InboundModify
@@ -272,7 +271,6 @@ class SaveTest(AddressCase):
         self.assertEqual(self.addresses(), {})
 
     def test_deleting_what_they_belong_to(self):
-        InboundConfig.__table__.create(self.engine)
         self.db.execute(sa.text("PRAGMA foreign_keys=ON"))
         user = User(username="carl", hashed_password="x")
         self.db.add(user)
