@@ -2,6 +2,7 @@ import Markdown from 'markdown-to-jsx';
 import { Link } from 'react-router-dom';
 
 const Pre = (props) => <pre {...props} dir="ltr" />;
+const Code = (props) => <code {...props} dir="ltr" />;
 
 const Table = (props) => (
   <div className="scroll">
@@ -29,6 +30,7 @@ const Article = ({ text, lang, linkTo }) => (
         overrides: {
           a: { component: HelpLink, props: { linkTo } },
           pre: Pre,
+          code: Code,
           table: Table,
           // the page around the article has the first heading
           h1: 'h2',
