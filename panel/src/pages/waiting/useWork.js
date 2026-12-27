@@ -3,9 +3,10 @@ import { parseServerTime } from 'utils';
 import { waitsAsReserve } from 'pages/orders/rules';
 
 const LIMIT = 100;
+const PAID_LIMIT = 1000; // many may be reserves, which hide a stuck one behind them
 const DELIVERY_MINUTES = 10; // a paid order is normally delivered within a minute
 
-const oldest = (status) => ({ status, sort: 'created', limit: LIMIT });
+const oldest = (status, limit = LIMIT) => ({ status, sort: 'created', limit });
 
 /** What an admin has to do, the longest waiting first, and how much of it there is. */
 export const workOf = ({ topups, open, pending, paid }, now = Date.now()) => {
@@ -33,16 +34,18 @@ export const workOf = ({ topups, open, pending, paid }, now = Date.now()) => {
     items,
     total: topups.total + open.total + pending.total + stuck.length,
     // shortcut: at most 100 of each kind are read, enough until that many wait at once
-    isCut: [topups, open, pending, paid].some(({ total }) => total > LIMIT)
+    isCut: [topups, open, pending].some(({ total }) => total > LIMIT) || paid.total > PAID_LIMIT
   };
 };
 
-const useWork = (every) => {
+/** With `countOnly` the lists whose number the server gives are not read whole. */
+const useWork = (every, countOnly) => {
   const options = { every };
-  const topups = useGet('payments', oldest('PENDING'), options);
-  const open = useGet('orders', oldest('OPEN'), options);
-  const pending = useGet('orders', oldest('PENDING'), options);
-  const paid = useGet('orders', oldest('PAID'), options);
+  const limit = countOnly ? 1 : LIMIT;
+  const topups = useGet('payments', oldest('PENDING', limit), options);
+  const open = useGet('orders', oldest('OPEN', limit), options);
+  const pending = useGet('orders', oldest('PENDING', limit), options);
+  const paid = useGet('orders', oldest('PAID', PAID_LIMIT), { every, rows: 'orders' });
   const all = [topups, open, pending, paid];
   const ready = all.every(({ data }) => data);
   return {

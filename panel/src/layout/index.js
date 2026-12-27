@@ -88,7 +88,7 @@ const SearchBox = ({ small, onOpen }) => {
 
 /** `small` shows only the icons; the pages of a heading then open beside it. */
 export const Menu = ({ current, small, onToggle, onOpen }) => {
-  const waiting = useWork(60000).data?.total;
+  const waiting = useWork(60000, true).data?.total;
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { role } = useMe();
