@@ -33,6 +33,7 @@ The search box finds a customer by name, username, phone number, chat ID or ID, 
 
 At the top of the list, **New user** adds a customer and **Message several users** writes one message to the customers you choose. Press a row to open the page of a customer. It shows what waits for them, their accounts, the balance history, orders, payments, messages and invites. The other actions are there.
 
+- The Telegram username at the top opens the chat with the customer. The chat ID is beside it.
 - **Edit** changes the fields below.
 - **Renew**, **Sell a reserve** and **Copy link** stand beside each account of the customer.
 - **Statement** lists every change of the balance.

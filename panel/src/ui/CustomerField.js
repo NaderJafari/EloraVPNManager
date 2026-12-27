@@ -15,14 +15,36 @@ const SORTS = [
   { id: 'balance', name: m('Lowest balance') }
 ];
 
+const joined = (...parts) => parts.filter(Boolean).join(' · ');
+const chatOf = ({ telegram_chat_id: chat }) => chat && `${t('Chat ID')} ${ltr(chat)}`;
+const phoneAndId = (user) =>
+  joined(user.phone_number && ltr(digits(user.phone_number)), ltr(`#${digits(user.id)}`));
+
 export const contactOf = (user) =>
-  [
-    user.telegram_username && ltr(`@${user.telegram_username}`),
-    user.phone_number && ltr(digits(user.phone_number)),
-    ltr(`#${digits(user.id)}`)
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  joined(
+    user.telegram_username ? ltr(`@${user.telegram_username}`) : chatOf(user),
+    phoneAndId(user)
+  );
+
+/** The same with a link that opens the chat, for a place that is not a link itself. */
+export const Contact = ({ user }) => (
+  <>
+    {user.telegram_username && (
+      <>
+        <a
+          className="link"
+          href={`https://t.me/${user.telegram_username}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {ltr(`@${user.telegram_username}`)}
+        </a>
+        {' · '}
+      </>
+    )}
+    {joined(chatOf(user), phoneAndId(user))}
+  </>
+);
 
 /** Search, sort and quick filters over all customers. `onPick` gets the full record. */
 export const CustomerList = ({ onPick }) => {
@@ -178,7 +200,11 @@ export const CustomerField = ({ name, label, required, onPick, disabled }) => {
           <span>
             {known ? <Name user={known} /> : ltr(`#${digits(value)}`)}
             <br />
-            {known && <span className="small">{contactOf(known)}</span>}
+            {known && (
+              <span className="small">
+                <Contact user={known} />
+              </span>
+            )}
           </span>
           {!disabled && (
             <Button

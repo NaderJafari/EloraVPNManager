@@ -12,7 +12,7 @@ import TransactionForm from 'pages/transactions/TransactionForm';
 import { transactionRow } from 'pages/transactions/list';
 import { workOf } from 'pages/waiting/useWork';
 import HttpService from 'components/httpService';
-import { contactOf } from 'ui/CustomerField';
+import { Contact } from 'ui/CustomerField';
 import { refreshAll, useGet } from 'ui/data';
 import { Confirm } from 'ui/Dialog';
 import { dayOf, id as numberOf, num, timeLeft, usage, userName, waited } from 'ui/format';
@@ -179,7 +179,7 @@ const Details = ({ user }) => {
           <h1>
             <Name user={user} />
           </h1>
-          {contactOf(user)}
+          <Contact user={user} />
           <span className="muted">
             {' · '}
             {t('joined {day}', { day: dayOf(user.created_at) })}
