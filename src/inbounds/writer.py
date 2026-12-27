@@ -12,10 +12,14 @@ import re
 from typing import Any, Dict, List, NamedTuple, Optional
 from urllib.parse import quote, quote_plus
 
+from src.inbounds.keys import SHADOWSOCKS_2022_BYTES, client_key
+
 # control characters, and halves of a pair, which cannot be written as UTF-8
 UNSAFE_TEXT = re.compile("[\x00-\x1f\x7f\ud800-\udfff]")
 
-TYPES = ("vless", "vmess", "trojan", "shadowsocks")
+# They have one transport and one security: a link has no values of its own for these
+OWN_FORMATS = ("hysteria", "tuic", "masque", "mtproto")
+TYPES = ("vless", "vmess", "trojan", "shadowsocks", *OWN_FORMATS)
 SECURITIES = ("none", "tls", "reality")
 NETWORKS = ("tcp", "ws", "grpc", "kcp", "httpupgrade", "xhttp")
 PATH_NETWORKS = ("ws", "httpupgrade", "xhttp")
@@ -65,14 +69,19 @@ def uses_path(network: Optional[str], transport: Dict[str, Any]) -> bool:
 
 def defaults(params: Dict[str, Any], host_address: str) -> Own:
     """What each blank field means now."""
+    kind, settings = params["protocol"], params.get("settings") or {}
     network, security = params.get("network"), params["security"]
+    if kind in OWN_FORMATS:
+        network, security = kind, "none" if kind == "mtproto" else "tls"
     transport = params.get("transport") or {}
-    if not uses_path(network, transport):
+    if kind == "masque":
+        transport = settings
+    elif not uses_path(network, transport):
         transport = {}
     values = (params.get(security) or {}) if security != "none" else {}
-    fingerprint = values.get("fingerprint")
-    if not fingerprint and values.get("cipher_suites"):
-        fingerprint = "unsafe"
+    if kind == "tuic":
+        values = settings
+    fingerprint = _fingerprint(kind, values)
     internal = params["internal_only"]
     return Own(
         address=None if internal else params.get("address") or host_address or None,
@@ -90,16 +99,25 @@ def defaults(params: Dict[str, Any], host_address: str) -> Own:
     )
 
 
+def _fingerprint(kind: str, values: Dict[str, Any]) -> Optional[str]:
+    # the cipher suites work only with this one; Hysteria links do not name them
+    suites = values.get("cipher_suites") and kind != "hysteria"
+    return values.get("fingerprint") or ("unsafe" if suites else None)
+
+
 def write(
     params: Dict[str, Any],
     own: Own,
     *,
     host_address: str,
     uuid: str,
+    email: str,
     flow: Optional[str],
     name: str,
+    shadowrocket: bool = False,
 ) -> str:
-    """Raises NoLink when no working link can be written."""
+    """Raises NoLink when no working link can be written. `email` is the customer's
+    name on the server."""
     kind, settings = params["protocol"], params.get("settings") or {}
     blank = defaults(params, host_address)
     address, port = own.address or blank.address, own.port or blank.port
@@ -112,6 +130,11 @@ def write(
             if params["internal_only"]
             else "The address or port is missing."
         )
+    keys = client_key(params, uuid, email)
+    if keys is None:
+        raise NoLink("This customer cannot use this type.")
+    if kind in OWN_FORMATS:
+        return _own_format(params, own, keys, uuid, email, address, port, name)
 
     transport = params.get("transport") or {} if network == blank.network else {}
     if uses_path(network, transport):
@@ -130,7 +153,9 @@ def write(
     _refuse_unsafe([address, name, uuid, settings, values])
 
     if kind == "vmess":
-        return _vmess(values, transport, network, security, address, port, uuid, name)
+        return _vmess(
+            values, transport, network, security, address, port, keys["id"], name
+        )
 
     values["type"] = network
     if security != "none" or kind != "shadowsocks":
@@ -140,19 +165,104 @@ def write(
     if kind == "vless":
         values["encryption"] = settings.get("encryption") or "none"
     if kind == "shadowsocks":
-        user = _base64(f"{settings['method']}:{uuid}", url=True)
+        method, password = settings["method"], keys["password"]
+        if method.startswith("2022"):
+            parts = (method, settings["password"], password)
+            # that app does not decode the percent signs of the standard form
+            user = _base64(":".join(parts), url=True) if shadowrocket else _user(*parts)
+        else:
+            user = _base64(f"{method}:{password}", url=True)
         if values.get("headerType") == "http":
             obfs = f"obfs-local;obfs=http;obfs-host={values.get('host', '')}"
             for key in ("type", "headerType", "host", "path"):
                 values.pop(key, None)
             values["plugin"] = obfs
     else:
-        user = quote(uuid, safe="")
+        user = _user(*keys.values())
     scheme = "ss" if kind == "shadowsocks" else kind
-    query = "&".join(f"{k}={quote_plus(str(v))}" for k, v in sorted(values.items()))
     return (
-        f"{scheme}://{user}@{_url_host(address)}:{port}?{query}#{quote(name, safe='')}"
+        f"{scheme}://{user}@{_url_host(address)}:{port}?{_query(values)}"
+        f"#{quote(name, safe='')}"
     )
+
+
+def _own_format(
+    params: Dict[str, Any],
+    own: Own,
+    keys: Dict[str, str],
+    uuid: str,
+    email: str,
+    address: str,
+    port: int,
+    name: str,
+) -> str:
+    kind, settings = params["protocol"], params.get("settings") or {}
+    if kind == "mtproto":
+        values = {"server": address.strip("[]"), "port": port, "secret": keys["secret"]}
+    elif kind == "tuic":
+        values = {
+            "congestion_control": settings.get("congestion_control"),
+            "udp_relay_mode": settings.get("udp_relay_mode"),
+            "alpn": ",".join(own.alpns or settings.get("alpn") or []),
+            "sni": own.sni or settings.get("sni"),
+            "allow_insecure": "0",
+        }
+    else:
+        values = {"security": "tls", **_security(kind, "tls", params, own, uuid)}
+    if kind == "hysteria":
+        # its apps know the pins by another name, and no cipher suites
+        del values["pcs"], values["cs"]
+        pins = (params.get("tls") or {}).get("pins") or []
+        smallest, _, largest = (settings.get("packet_size") or "").partition("-")
+        values.update(
+            {
+                "pinSHA256": ",".join(map(_pin_as_hex, pins)),
+                "obfs": settings.get("obfs"),
+                "obfs-password": settings.get("obfs_password"),
+                "minPacketSize": smallest,
+                "maxPacketSize": largest,
+                "mport": settings.get("hop_ports"),
+            }
+        )
+    if kind == "masque":
+        _refuse_unsafe(email)
+        offered = values["alpn"].split(",")
+        sign_in = "Basic " + _base64(f"{email}:{keys['password']}")
+        values.update(
+            type=kind,
+            # apps refuse a list here
+            alpn="h2" if "h2" in offered and "h3" not in offered else "h3",
+            path=own.path or settings.get("path"),
+            fm=_finalmask(params.get("finalmask") or {}, kind),
+            headers=_json({"Authorization": sign_in}),
+        )
+    values = {key: value for key, value in values.items() if value not in (None, "")}
+    _refuse_unsafe([address, name, uuid, values])
+
+    if kind == "mtproto":
+        return f"tg://proxy?{_query(values)}"
+    server, scheme = f"{_url_host(address)}:{port}", kind
+    if kind == "masque":
+        # its apps read a "+" as a plus, not as a space
+        query = _query(values).replace("+", "%20")
+    else:
+        server, query = f"{_user(*keys.values())}@{server}", _query(values)
+    if kind == "hysteria" and settings.get("version") != 1:
+        scheme = "hysteria2"
+    return f"{scheme}://{server}?{query}#{quote(name, safe='')}"
+
+
+def _pin_as_hex(pin: str) -> str:
+    """The apps read only hex; x-ui also keeps pins in base64."""
+    pin = pin.strip()
+    digits = pin.replace(":", "")
+    if re.fullmatch("[0-9a-fA-F]{64}", digits):
+        return digits.lower()
+    if re.fullmatch("[0-9a-zA-Z+/_-]{43}=?", pin):
+        return base64.urlsafe_b64decode(
+            pin[:43].replace("+", "-").replace("/", "_") + "="
+        ).hex()
+    return pin
 
 
 def _check(
@@ -160,6 +270,8 @@ def _check(
 ) -> None:
     if kind not in TYPES:
         raise NoLink("Elora does not write links for this type yet.")
+    if kind in OWN_FORMATS:
+        return
     if network not in NETWORKS:
         raise NoLink("Elora cannot write a link for this network.")
     if security not in SECURITIES:
@@ -170,7 +282,10 @@ def _check(
         if not settings.get("method"):
             raise NoLink("The Shadowsocks method is missing.")
         if settings["method"].startswith("2022"):
-            raise NoLink("Elora does not write links for Shadowsocks 2022 yet.")
+            if settings["method"] not in SHADOWSOCKS_2022_BYTES:
+                raise NoLink("Elora does not support this Shadowsocks method.")
+            if not settings.get("password"):
+                raise NoLink("The Shadowsocks server password is missing.")
 
 
 def _transport(network: str, transport: Dict[str, Any]) -> Dict[str, Any]:
@@ -207,9 +322,7 @@ def _security(
         return {}
     # x-ui's values of another security must not leak into this one
     theirs = (params.get(security) or {}) if params["security"] == security else {}
-    fingerprint = own.fingerprint or theirs.get("fingerprint")
-    if not fingerprint and theirs.get("cipher_suites"):
-        fingerprint = "unsafe"
+    fingerprint = own.fingerprint or _fingerprint(kind, theirs)
     values = {
         "sni": own.sni or theirs.get("sni"),
         "fp": None if fingerprint == "none" else fingerprint,
@@ -415,6 +528,14 @@ def _base64(text: str, url: bool = False) -> str:
     if url:
         return base64.urlsafe_b64encode(data).decode().rstrip("=")
     return base64.b64encode(data).decode()
+
+
+def _query(values: Dict[str, Any]) -> str:
+    return "&".join(f"{k}={quote_plus(str(v))}" for k, v in sorted(values.items()))
+
+
+def _user(*parts: str) -> str:
+    return ":".join(quote(part, safe="") for part in parts)
 
 
 def _url_host(address: str) -> str:

@@ -28,7 +28,7 @@ Add these to the end of the link, for example `?plain=true`. They are for you, n
 
 | Option | What it does |
 |---|---|
-| `plain=true` | Shows the connections as readable text |
+| `plain=true` | Gives the connections as readable text. The browser saves a file: open it in a text editor |
 | `develop=true` | Adds the connections marked **Develop (test only)** |
 | `address=` | Puts one address in all connections, to test it |
 | `resolve=true` | Replaces domains with their IP address |
@@ -37,7 +37,8 @@ Add these to the end of the link, for example `?plain=true`. They are for you, n
 
 ## Rules and limits
 
-- The link is a key. Whoever has it can use the service. If it is shared, replace it: in the bot with «🔗 تعویض لینک اشتراک», or in the panel in the account. The old link then says the account is not found.
+- The link is a key. Whoever has it can use the service. If it is shared, replace it: in the bot with «🔗 تعویض لینک اشتراک», or in the panel in the account. The old link then says the account is not found. All keys of the customer on the servers change too, also the one in an MTProto link.
+- An app shows only the connections of types that it knows. MTProto links are for Telegram. [Inbounds and links](inbounds.md) lists the types.
 - Apps read the link again every 12 hours by default. After a change of servers, ask the customer to update the subscription in the app.
 - An account that is off keeps its link, and the link shows the status, but the servers refuse the connection.
 - The link starts with **Subscription Base URL** from **Settings**. If that address is wrong, no customer can connect a new device.

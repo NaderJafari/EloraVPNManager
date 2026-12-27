@@ -19,7 +19,7 @@ from src.inbounds.links import (
     values_of,
     write_link,
 )
-from src.inbounds.models import PREVIEW_UUID, Inbound, InboundLink
+from src.inbounds.models import PREVIEW_EMAIL, PREVIEW_UUID, Inbound, InboundLink
 from src.inbounds.schemas import MAX_SWITCHED
 from src.inbounds.service import record_link
 
@@ -35,8 +35,11 @@ def switched(link: InboundLink) -> Dict[str, Any]:
     """The columns of the link that follows x-ui and gives customers the same."""
     settings = link.inbound.settings
     blank = writer.defaults(settings, host_address(link.inbound.host))
-    network = NETWORKS.get(link.network, link.network)
-    security = link.security or blank.security
+    own_network, own_security = link.network, link.security
+    if settings["protocol"] in writer.OWN_FORMATS:
+        own_network = own_security = None  # these never count there
+    network = NETWORKS.get(own_network, own_network)
+    security = own_security or blank.security
     transport = settings.get("transport") or {}
     # with its own network or security a link gets none of these from x-ui
     if network and network != blank.network:
@@ -51,13 +54,18 @@ def switched(link: InboundLink) -> Dict[str, Any]:
         "address": link.address,
         "port": link.port,
         "network": network,
-        "security": link.security,
+        "security": own_security,
     }
     # only what the old link delivered
     if writer.uses_path(network or blank.network, transport):
         values.update(path=link.path, host=link.host)
+    # a pinned link is a VLESS link: its path is not one of MASQUE
+    if blank.network == "masque" and not link.pinned:
+        values["path"] = link.path
     if security != "none":
         values.update({name: getattr(link, name) for name in TLS_FIELDS})
+    if blank.network == "tuic":
+        del values["finger_print"]  # its links have no place for it
     if security == "tls":
         values["alpns"] = _alpns(link)
     if security == "reality":
@@ -137,6 +145,7 @@ def preview(link: InboundLink) -> Dict[str, Any]:
                 PREVIEW_UUID,
                 values_of(following).address,
                 name_of(following),
+                PREVIEW_EMAIL,
             )
             kept = {name: value for name, value in columns.items() if value is not None}
         except writer.NoLink as error:

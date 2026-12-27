@@ -9,6 +9,7 @@ import Select from 'components/formik/select';
 import Switch from 'components/formik/switch';
 import TextField from 'components/formik/textfield';
 import useInbounds from 'hooks/useInbound';
+import OWN_FORMATS from '../ownFormats';
 import { alpns, securities } from './AddEdit';
 import useSaveLink from './useSaveLink';
 
@@ -97,12 +98,22 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
     if (!defaults) return 'From x-ui (not read yet)';
     return value ? `From x-ui: ${value}` : 'From x-ui: empty';
   };
-  const used = (name) => (values[name] === FROM_X_UI ? defaults?.[name] : values[name]);
+  const ownFormat = OWN_FORMATS[defaults?.network];
+  const used = (name) =>
+    ownFormat || values[name] === FROM_X_UI ? defaults?.[name] : values[name];
   const security = used('security');
   const network = used('network');
   const usesPath =
     !defaults ||
     (network === defaults.network ? defaults.uses_path : PATH_NETWORKS.includes(network));
+  const fields = ownFormat?.fields ?? [
+    'security',
+    ...(security === 'none' ? [] : ['sni', 'finger_print']),
+    ...(['none', 'reality'].includes(security) ? [] : ['alpns']),
+    ...(usesPath ? ['host', 'path'] : []),
+    ...['network', 'pbk', 'sid', 'spx'].filter((name) => initial?.[name])
+  ];
+  const has = (name) => fields.includes(name);
   // with its own security or network a link gets none of these from x-ui
   const notUsed = [
     ...(security === defaults?.security ? [] : ['sni', 'finger_print', 'alpns']),
@@ -139,7 +150,11 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
           : 'An empty field takes its value from x-ui, also when it changes there later.'}
       </Typography>
       <Grid container spacing={12} rowSpacing={2}>
-        {textField('remark', 'Name')}
+        {textField(
+          'remark',
+          'Name',
+          defaults?.network === 'mtproto' && { helperText: "The customer's link has no name." }
+        )}
         <Grid item xs={12} md={4}>
           <Select
             name="inbound_id"
@@ -153,10 +168,10 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
         </Grid>
         {textField('address', 'Address')}
         {textField('port', 'Port')}
-        {listField('security', 'Security', securities)}
-        {security !== 'none' && textField('sni', 'SNI')}
-        {security !== 'none' && listField('finger_print', 'Finger Print', fingerPrints)}
-        {security !== 'none' && security !== 'reality' && (
+        {has('security') && listField('security', 'Security', securities)}
+        {has('sni') && textField('sni', 'SNI')}
+        {has('finger_print') && listField('finger_print', 'Finger Print', fingerPrints)}
+        {has('alpns') && (
           <Grid item xs={12} md={4}>
             <MultipleSelect name="alpns" label="ALPN" labelName="name" options={alpns} />
             {!values.alpns?.length && (
@@ -166,12 +181,12 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
             )}
           </Grid>
         )}
-        {usesPath && textField('host', 'Request Host')}
-        {usesPath && textField('path', 'Path')}
-        {initial?.network && listField('network', 'Network', networks)}
-        {initial?.pbk && textField('pbk', 'Public key')}
-        {initial?.sid && textField('sid', 'Short ID')}
-        {initial?.spx && textField('spx', 'SpiderX')}
+        {has('host') && textField('host', 'Request Host')}
+        {has('path') && textField('path', 'Path')}
+        {has('network') && listField('network', 'Network', networks)}
+        {has('pbk') && textField('pbk', 'Public key')}
+        {has('sid') && textField('sid', 'Short ID')}
+        {has('spx') && textField('spx', 'SpiderX')}
         {textField('domain', 'Search label', {
           placeholder: '',
           helperText:

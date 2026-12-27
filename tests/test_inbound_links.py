@@ -359,13 +359,13 @@ class LinkTest(unittest.TestCase):
         inbound = SimpleNamespace(flow=None)
         empty = dict.fromkeys(("host", "sni", "sid", "pbk", "spx", "alpns"))
         good = SimpleNamespace(inbound=inbound, pinned=True, **empty, **values)
-        self.assertIn("security=tls", write_link(good, UUID % 1, "a", "b"))
+        self.assertIn("security=tls", write_link(good, UUID % 1, "a", "b", "1_c"))
         for name in ("network", "security", "finger_print"):
             with self.subTest(name), self.assertRaises(ValueError):
                 bad = SimpleNamespace(
                     inbound=inbound, pinned=True, **empty, **{**values, name: None}
                 )
-                write_link(bad, UUID % 1, "a", "b")
+                write_link(bad, UUID % 1, "a", "b", "1_c")
 
     def test_alpns_are_saved_as_json(self):
         link = InboundLink(alpns=["h2", "h3"])

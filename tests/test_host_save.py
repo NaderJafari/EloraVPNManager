@@ -18,6 +18,7 @@ from tests.test_accounts_off_api import ApiCase
 from tests.test_inbound_refresh import OLD, reply
 
 VISION = "xtls-rprx-vision"
+AES_128 = "2022-blake3-aes-128-gcm"
 NEW = dict(
     host_zone_id=1,
     name="New",
@@ -123,8 +124,8 @@ class CreateTest(SaveCase):
 
     def test_all_or_nothing(self):
         self.rows.append(reply(4, settings="{pl4nted"))
-        self.rows.append(reply(5, protocol="tuic"))
-        settings = {"method": "2022-blake3-aes-128-gcm", "password": "pl4nted"}
+        self.rows.append(reply(5, protocol="wireguard"))
+        settings = {"method": "2022-blake3-chacha20-poly1305", "password": "pl4nted"}
         self.rows.append(reply(6, protocol="shadowsocks", settings=settings))
         self.rows.append(reply(7, remark="x" * 70000, listen="1" * 70000))
         for key in (4, 5, 6, 7, 99):
@@ -164,6 +165,42 @@ class CreateTest(SaveCase):
             db_host = self.db.get(Host, host_id)
             self.assertEqual(len(db_host.inbounds), 1)
             self.db.commit()
+            self.assertIsNone(refresh_host(self.db, db_host))
+        self.assertEqual([sql for sql in self.writes if "UPDATE inbound" in sql], [])
+
+    def test_the_types_with_their_own_links(self):
+        tls = {"security": "tls", "tlsSettings": {"serverName": "t.example.com"}}
+        types = {
+            "shadowsocks": ({"method": AES_128, "password": "made-up"}, WS, "ss"),
+            "hysteria": ({"version": 2}, {"network": "hysteria", **tls}, "hysteria2"),
+            "tuic": ({"server": {"sni": "t.example.com"}}, {}, "tuic"),
+            "masque": (
+                {},
+                {"network": "masque", "masqueSettings": {"path": "/m"}, **tls},
+                "masque",
+            ),
+            "mtproto": ({"fakeTlsDomain": "t.example.com"}, {}, "tg"),
+        }
+        self.rows = [
+            reply(key, protocol, settings=settings, streamSettings=stream)
+            for key, (protocol, (settings, stream, _)) in enumerate(types.items(), 1)
+        ]
+        host_id = self.create(*(picked(row["id"]) for row in self.rows))["id"]
+        rows = self.inbounds_of(host_id).values()
+        self.assertEqual([row.protocol for row in rows], list(types))
+        self.assertEqual(
+            [row.type.value for row in rows], ["shadowsocks"] + ["vless"] * 4
+        )
+        with Session(self.engine) as db:
+            links = [db.get(InboundLink, row.links[0].id) for row in rows]
+            self.assertEqual([link.problem for link in links], [None] * 5)
+            self.assertEqual(
+                [link.preview.split("://")[0] for link in links],
+                [scheme for _, _, scheme in types.values()],
+            )
+        self.writes.clear()
+        with patch.object(refresh, "XUI", self.sign_in):
+            db_host = self.db.get(Host, host_id)
             self.assertIsNone(refresh_host(self.db, db_host))
         self.assertEqual([sql for sql in self.writes if "UPDATE inbound" in sql], [])
 
@@ -626,6 +663,15 @@ class RemoteTest(unittest.TestCase):
                 False,
                 None,
             ),
+            (
+                {"protocol": "shadowsocks", "settings": {"method": AES_128}},
+                True,
+                None,
+            ),
+            ({"protocol": "hysteria"}, True, None),
+            ({"protocol": "tuic"}, True, None),
+            ({"protocol": "masque"}, True, None),
+            ({"protocol": "mtproto"}, True, None),
         ):
             with self.subTest(changes):
                 params = read_inbound(reply(**changes)).params

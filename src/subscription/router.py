@@ -18,6 +18,7 @@ from src.inbounds.links import (
     write_link,
 )
 from src.logger import logger
+from src.middleware.x_ui import MHSANAEI
 from src.subscription.service import (
     build_legacy_status_link,
     build_subscription_headers,
@@ -36,9 +37,11 @@ router = APIRouter()
 def _build_inbound_links(
     links,
     uuid: str,
+    email: str,
     develop: bool = False,
     address: Optional[str] = None,
     resolve: bool = False,
+    shadowrocket: bool = False,
 ):
     rows = []
     for link in links:
@@ -52,7 +55,10 @@ def _build_inbound_links(
                 link_address = _get_ip(link_address)
                 remark = remark + " " + (own_address or "")
 
-            rows.append(write_link(link, uuid, link_address, remark))
+            name = MHSANAEI.get_account_email_prefix(link.inbound.key, email)
+            rows.append(
+                write_link(link, uuid, link_address, remark, name, shadowrocket)
+            )
         except Exception as error:  # the other links must still reach the customer
             logger.warning(f"Link {link.id} was left out: {type(error).__name__}")
     return rows
@@ -111,10 +117,12 @@ def sub(
     rows.extend(
         _build_inbound_links(
             links=links,
-            uuid=uuid,
+            uuid=db_account.uuid,
+            email=db_account.email,
             develop=develop,
             address=address,
             resolve=resolve,
+            shadowrocket="shadowrocket" in (user_agent or "").lower(),
         )
     )
 

@@ -26,7 +26,7 @@ from src.inbounds.refresh import (
     settings_of,
 )
 from src.inbounds.remote import is_available
-from src.inbounds.schemas import ACCOUNTS_OFF_PENDING, InboundCreate
+from src.inbounds.schemas import ACCOUNTS_OFF_PENDING, InboundCreate, InboundType
 from src.inbounds.switch import copied, is_of_host
 from src.inbounds.writer import defaults, has_flow
 from src.logger import logger
@@ -196,7 +196,12 @@ def _save(
                 remark=one.remark,
                 host_id=db_host.id,
                 key=key,
-                type=settings["protocol"],
+                # the column has only the old types; jobs and links read the settings
+                type=(
+                    settings["protocol"]
+                    if settings["protocol"] in list(InboundType)
+                    else InboundType.VLESS
+                ),
                 flow=one.flow if allowed else None,
                 enable=bool(source.enable) if source else True,
             ),

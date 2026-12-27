@@ -47,7 +47,6 @@ class XUI:
     """An x-ui server that keeps its clients. It is also its own `api`."""
 
     clients_in = staticmethod(MHSANAEI.clients_in)
-    extract_client_uuid = staticmethod(MHSANAEI.extract_client_uuid)
     get_account_real_email = staticmethod(MHSANAEI.get_account_real_email)
     get_account_email_prefix = staticmethod(MHSANAEI.get_account_email_prefix)
     build_client_entry = staticmethod(MHSANAEI.build_client_entry)
@@ -57,6 +56,8 @@ class XUI:
         self.api = self
         self.inbounds = {}  # by x-ui id: the clients by email
         self.protocols = {}
+        self.settings = {}  # by x-ui id: more settings of the inbound
+        self.changes = {}  # by x-ui id: other fields of the reply
         self.calls = []
         self.hooks = {}  # by call: run once, before it
         self.after = {}  # by call: run each time, after it
@@ -66,10 +67,11 @@ class XUI:
         self.gone = {}  # traffic rows whose client no longer exists, by email
         self.broken = set()  # ids that cannot be read, but are listed
 
-    def add(self, key, *emails, enable=True, up=0, down=0, uuid="u", flow=""):
+    def add(self, key, *emails, enable=True, up=0, down=0, uuid="u", flow="", **keys):
         for email in emails:
             self.inbounds.setdefault(key, {})[email] = {
                 "id": uuid,
+                **keys,
                 "enable": enable,
                 "up": up,
                 "down": down,
@@ -115,18 +117,22 @@ class XUI:
         if self.down or key in self.broken or key not in self.inbounds:
             return None
         clients = self.inbounds[key]
-        return reply(
+        obj = reply(
             key,
             protocol=self.protocols.get(key, "vless"),
             clients=[
-                {"email": email, **{k: c[k] for k in ("id", "enable", "flow")}}
+                {"email": email, **{k: c[k] for k in c if k not in ("up", "down")}}
                 for email, c in clients.items()
             ],
             clientStats=[
                 {"email": email, "up": c["up"], "down": c["down"]}
                 for email, c in {**clients, **self.gone}.items()
             ],
+            **self.changes.get(key, {}),
         )
+        if isinstance(obj["settings"], dict):
+            obj["settings"].update(self.settings.get(key, {}))
+        return obj
 
     def get_inbound_client_stats(self, key):
         obj = self.get_inbound(key)
@@ -170,6 +176,10 @@ class XUI:
         value = MHSANAEI._normalize_flow(flow) or ""
         return self._change("flow", emails, lambda e: self.client(e).update(flow=value))
 
+    def update_client(self, inbound_id, email, uuid, enable, ip_limit, flow, key):
+        new = {"id": uuid, **key, "enable": enable}
+        return self._change("update", [email], lambda e: self.client(e).update(new))
+
     def bulk_delete_clients(self, emails, keep_traffic=False):
         self.test.assertFalse(keep_traffic)
 
@@ -190,6 +200,7 @@ class XUI:
                 client["email"],
                 uuid=client["id"],
                 flow=client.get("flow", ""),
+                **{k: client[k] for k in ("password", "auth", "secret") if k in client},
             )
         return True
 
@@ -213,6 +224,7 @@ class AccountsCase(RefreshCase):
         self.sign_ins = 0
         accounts._failed.clear()
         accounts._locks.clear()
+        account_jobs._last_tried.clear()
         for patcher in (
             patch.object(config, "GLOBAL_TRAFFIC_RATIO", 1),
             patch.object(accounts, "GetDB", FreshDb(self.db)),
@@ -1156,7 +1168,7 @@ class FlowTest(AccountsCase):
         # after still_on, before the flag is cleared
         with patch.object(
             accounts,
-            "_elora_clients",
+            "elora_clients",
             side_effect=lambda *args: self.elsewhere(Inbound, 1000, flow=None) or [],
         ):
             self.clean_up()
@@ -1166,7 +1178,7 @@ class FlowTest(AccountsCase):
         self.xui.add(1, "1_bob", uuid=self.bob.uuid, flow=VISION)
         with patch.object(
             accounts,
-            "_elora_clients",
+            "elora_clients",
             side_effect=lambda *args: self.elsewhere(Host, 1, modified_at=EDITED) or [],
         ):
             self.clean_up()
@@ -1216,8 +1228,8 @@ class LogTest(unittest.TestCase):
         ("bulk_add_clients", [{}]),
         ("reset_client_traffic", 1, "1_bob"),
         ("update_client", 1, "1_bob"),
-        ("delete_client", 1, None, "1_bob"),
-        ("add_client", 1, "1_bob", "pl4nted"),
+        ("delete_client", "1_bob"),
+        ("add_client", 1, "1_bob", "pl4nted", {"id": "pl4nted"}),
         ("get_client_stat", "1_bob"),
     )
 

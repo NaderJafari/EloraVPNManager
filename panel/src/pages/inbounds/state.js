@@ -4,6 +4,7 @@ import Tooltip from 'components/tooltip';
 import dayjs from 'dayjs';
 import { parseServerTime } from 'utils';
 import { showMoment } from 'utils/moments';
+import OWN_FORMATS from './ownFormats';
 
 const state = (text, color, note = '') => ({ text, color, note });
 
@@ -52,7 +53,8 @@ export const inboundState = (row) => {
   return state(
     'OK',
     'success',
-    type === protocol ? '' : `Entered as ${type}, x-ui says ${protocol}.`
+    // the server saves these types as vless
+    type === protocol || OWN_FORMATS[protocol] ? '' : `Entered as ${type}, x-ui says ${protocol}.`
   );
 };
 

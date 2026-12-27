@@ -359,7 +359,7 @@ def _read(
     return clients, obj.get("clientStats")
 
 
-def _elora_clients(xui: XUI, clients: List[Any]) -> List[Dict[str, Any]]:
+def elora_clients(xui: XUI, clients: List[Any]) -> List[Dict[str, Any]]:
     return [
         client
         for client in clients
@@ -382,7 +382,7 @@ def apply_flow(
         wanted = flow.value
     wrong = [
         client["email"]
-        for client in _elora_clients(xui, clients)
+        for client in elora_clients(xui, clients)
         if (client.get("flow") or "") != wanted
     ]
     if wrong:
@@ -430,7 +430,7 @@ def _turn_off(
             # not before the read: that would leave a reset without its proof
             _in_time(until)
 
-            ours = _elora_clients(xui, clients)
+            ours = elora_clients(xui, clients)
             enabled = [c["email"] for c in ours if c.get("enable", True)]
             if enabled:
                 xui.api.bulk_disable_clients(enabled)
@@ -488,7 +488,7 @@ def delete_accounts(
         deleted.add(inbound.id)  # before: a request without an answer may have worked
     xui.api.bulk_delete_clients(emails, keep_traffic=False)
     found = _read(db, xui, key, protocol)
-    return found is None or not _elora_clients(xui, found[0])
+    return found is None or not elora_clients(xui, found[0])
 
 
 def _load(

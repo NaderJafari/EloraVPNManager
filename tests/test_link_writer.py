@@ -65,8 +65,24 @@ def params(kind="vless", network="tcp", security="none", **changes):
     return values
 
 
-def link(values, own=Own(), flow=None, name="My link", host="h.example.com", uuid=UUID):
-    return write(values, own, host_address=host, uuid=uuid, flow=flow, name=name)
+def link(
+    values,
+    own=Own(),
+    flow=None,
+    name="My link",
+    host="h.example.com",
+    uuid=UUID,
+    email="7_bob",
+):
+    return write(
+        values,
+        own,
+        host_address=host,
+        uuid=uuid,
+        email=email,
+        flow=flow,
+        name=name,
+    )
 
 
 def query(text):
@@ -281,6 +297,259 @@ class FormatTest(unittest.TestCase):
         self.assertNotIn("flow", found)
 
 
+AES_256 = "2022-blake3-aes-256-gcm"
+CHACHA = "2022-blake3-chacha20-poly1305"
+SERVER_KEY = "invented+server/key+for/tests+0000000000000="
+# from `hashlib` by hand, never from the code
+UUID_2022 = "11111111-2222-4333-8444-000000000005"
+KEY_16 = "qCqtfa/kRRfBp8P8tB+P8g=="
+KEY_32 = "qCqtfa/kRRfBp8P8tB+P8vR6DSggZ4bnLV7p067OEY0="
+SECRET = "eeabcaa565c0d40ba92ef3c9bff8afae60742e6578616d706c652e636f6d"  # t.example.com
+PIN = "00112233445566778899aabbccddeeff" * 2
+PIN_64 = "ABEiM0RVZneImaq7zN3u/wARIjNEVWZ3iJmqu8zd7v8="
+
+
+def ss_2022(method=AES_256, **changes):
+    settings = {"method": method, "password": SERVER_KEY}
+    return params("shadowsocks", settings=settings, **changes)
+
+
+def hysteria(version=2, tls=TLS, **settings):
+    settings = {"version": version, **settings}
+    return params("hysteria", "hysteria", "tls", settings=settings, tls=tls)
+
+
+def tuic(**settings):
+    settings = {
+        "congestion_control": "bbr",
+        "udp_relay_mode": "native",
+        "sni": "q.example.com",
+        "alpn": ["h3", "spdy/3.1"],
+        **settings,
+    }
+    return params("tuic", None, settings=settings)
+
+
+def masque(**changes):
+    return params(
+        "masque", "masque", "tls", **{"settings": {"path": "/m/*"}, **changes}
+    )
+
+
+def mtproto(**changes):
+    return params("mtproto", None, settings={"domain": "t.example.com"}, **changes)
+
+
+NEW_TYPES = {
+    "shadowsocks 2022": ss_2022(),
+    "hysteria": hysteria(),
+    "tuic": tuic(),
+    "masque": masque(),
+    "mtproto": mtproto(),
+}
+# what a link of another type may have; these types have no place for it
+FOREIGN = Own(
+    security="reality",
+    network="ws",
+    host="own.example.com",
+    path="/own",
+    pbk="own-key",
+    sid="ab",
+    spx="/own",
+)
+
+
+class OwnFormatTest(unittest.TestCase):
+    """Shadowsocks 2022, and the types that need no transport."""
+
+    maxDiff = None
+
+    def test_shadowsocks_2022(self):
+        server = "invented%2Bserver%2Fkey%2Bfor%2Ftests%2B0000000000000%3D"
+        for method, key in (
+            ("2022-blake3-aes-128-gcm", "qCqtfa%2FkRRfBp8P8tB%2BP8g%3D%3D"),
+            (AES_256, "qCqtfa%2FkRRfBp8P8tB%2BP8vR6DSggZ4bnLV7p067OEY0%3D"),
+        ):
+            self.assertEqual(unquote(key), KEY_16 if "128" in method else KEY_32)
+            self.assertEqual(
+                link(ss_2022(method), uuid=UUID_2022),
+                f"ss://{method}:{server}:{key}@h.example.com:443?type=tcp#My%20link",
+            )
+        # everything after the user as for the other methods
+        for network in NETWORKS:
+            for security in ("none", "tls"):
+                older = link(params("shadowsocks", network, security))
+                newer = link(ss_2022(network=network, security=security))
+                self.assertEqual(newer.split("@")[1], older.split("@")[1])
+
+    def test_hysteria(self):
+        tls = {**TLS, "alpn": ["h3"], "cipher_suites": "A:B", "pins": [PIN_64, "odd"]}
+        gecko = dict(obfs="gecko", obfs_password="o&p", packet_size="512-1200")
+        self.assertEqual(
+            link(hysteria(tls=tls, hop_ports="20000-30000", **gecko)),
+            f"hysteria2://{UUID}@h.example.com:443?alpn=h3&ech=a%2Bb%3D&fp=chrome"
+            "&maxPacketSize=1200&minPacketSize=512&mport=20000-30000&obfs=gecko"
+            f"&obfs-password=o%26p&pinSHA256={PIN}%2Codd&security=tls"
+            "&sni=s.example.com&vcn=v.example.com#My%20link",
+        )
+        plain = dict(obfs="salamander", obfs_password="p")
+        self.assertEqual(
+            link(hysteria(1, tls={}, **plain)),
+            f"hysteria://{UUID}@h.example.com:443?obfs=salamander&obfs-password=p"
+            "&security=tls#My%20link",
+        )
+
+    def test_pins_of_hysteria(self):
+        colons = ":".join(PIN[i : i + 2] for i in range(0, 64, 2)).upper()
+        url = PIN_64.replace("+", "-").replace("/", "_")
+        for pin, expected in (
+            (PIN, PIN),
+            (PIN.upper(), PIN),
+            (colons, PIN),
+            (PIN_64, PIN),
+            (url, PIN),
+            (url.rstrip("="), PIN),
+            (PIN[:-1], PIN[:-1]),
+            (PIN_64[:-3], PIN_64[:-3]),
+            ("not a pin!", "not a pin!"),
+        ):
+            with self.subTest(pin):
+                found = query(link(hysteria(tls={"pins": [pin]})))
+                self.assertEqual(found["pinSHA256"], expected)
+
+    def test_tuic(self):
+        self.assertEqual(
+            link(tuic(), uuid=UUID.upper()),
+            f"tuic://{UUID}:{UUID}@h.example.com:443?allow_insecure=0"
+            "&alpn=h3%2Cspdy%2F3.1&congestion_control=bbr&sni=q.example.com"
+            "&udp_relay_mode=native#My%20link",
+        )
+
+    def test_masque(self):
+        user = base64.b64encode(f"7_bob~:{UUID}".encode()).decode()
+        user = user.replace("=", "%3D").replace("+", "%2B").replace("/", "%2F")
+        masks = {"udp": [{"type": "noise", "settings": {"a": "b c"}}]}
+        self.assertEqual(
+            link(masque(finalmask=masks), email="7_bob~"),
+            "masque://h.example.com:443?alpn=h2&ech=a%2Bb%3D"
+            "&fm=%7B%22udp%22%3A%5B%7B%22settings%22%3A%7B%22a%22%3A%22b%20c%22%7D"
+            "%2C%22type%22%3A%22noise%22%7D%5D%7D&fp=chrome"
+            f"&headers=%7B%22Authorization%22%3A%22Basic%20{user}%22%7D"
+            "&path=%2Fm%2F%2A&pcs=aa%2Cbb&security=tls&sni=s.example.com&type=masque"
+            "&vcn=v.example.com#My%20link",
+        )
+        for alpn, expected in (
+            (["h3", "h2"], "h3"),
+            (["h2", "http/1.1"], "h2"),
+            (["http/1.1"], "h3"),
+            ([], "h3"),
+        ):
+            found = query(link(masque(tls={"alpn": alpn})))
+            self.assertEqual(found["alpn"], expected)
+            self.assertEqual(
+                query(link(masque(), Own(alpns=alpn or ["h3"])))["alpn"], expected
+            )
+
+    def test_mtproto(self):
+        self.assertEqual(
+            link(mtproto()),
+            f"tg://proxy?port=443&secret={SECRET}&server=h.example.com",
+        )
+        for address in ("2001:db8::1", "[2001:db8::1]"):
+            found = query(link(mtproto(), Own(address=address)))
+            self.assertEqual(found["server"], "2001:db8::1")
+
+    def test_ipv6_and_an_odd_name(self):
+        name = "تهران ۱ + #2"
+        for kind, values in NEW_TYPES.items():
+            if kind == "mtproto":
+                continue
+            with self.subTest(kind):
+                text = link(values, Own(address="2001:db8::1", port=8443), name=name)
+                self.assertIn("[2001:db8::1]:8443?", text)
+                self.assertTrue(text.isascii())
+                self.assertNotIn(" ", text)
+                self.assertIn("%20", text.split("#")[1])
+                self.assertEqual(unquote(text.split("#")[1]), name)
+
+    def test_own_values_that_count(self):
+        own = Own(sni="own.example.com", fingerprint="safari", alpns=["h2"])
+        for kind, fingerprint in (
+            ("hysteria", "safari"),
+            ("masque", "safari"),
+            ("tuic", None),
+        ):
+            with self.subTest(kind):
+                found = query(link(NEW_TYPES[kind], own))
+                self.assertEqual(
+                    (found["sni"], found["alpn"], found.get("fp")),
+                    ("own.example.com", "h2", fingerprint),
+                )
+                no_fp = link(NEW_TYPES[kind], Own(fingerprint="none"))
+                self.assertNotIn("fp", query(no_fp))
+        self.assertEqual(link(mtproto(), own), link(mtproto()))
+
+    def test_own_values_that_do_not_count(self):
+        for kind in ("hysteria", "tuic", "mtproto"):
+            with self.subTest(kind):
+                values = NEW_TYPES[kind]
+                self.assertEqual(link(values, FOREIGN), link(values))
+        found = link(masque(), FOREIGN)
+        self.assertEqual(found, link(masque(), Own(path="/own")))
+        self.assertEqual(query(found)["path"], "/own")
+
+    def test_what_a_blank_field_means(self):
+        address = ("h.example.com", 443)
+        for values, expected in (
+            (
+                hysteria(),
+                Own(
+                    *address,
+                    "tls",
+                    "hysteria",
+                    sni="s.example.com",
+                    fingerprint="chrome",
+                    alpns=["h2", "http/1.1"],
+                ),
+            ),
+            (
+                # what is left in the stream settings says nothing
+                {**tuic(), "network": "ws", "security": "reality"},
+                Own(
+                    *address,
+                    "tls",
+                    "tuic",
+                    sni="q.example.com",
+                    alpns=["h3", "spdy/3.1"],
+                ),
+            ),
+            (
+                masque(),
+                Own(
+                    *address,
+                    "tls",
+                    "masque",
+                    sni="s.example.com",
+                    path="/m/*",
+                    fingerprint="chrome",
+                    alpns=["h2", "http/1.1"],
+                ),
+            ),
+            (mtproto(), Own(*address, "none", "mtproto")),
+        ):
+            with self.subTest(values["protocol"]):
+                self.assertEqual(defaults(values, "h.example.com"), expected)
+
+    def test_the_fingerprint_for_cipher_suites(self):
+        suites = {"cipher_suites": "A:B"}
+        # x-ui names no cipher suites in a Hysteria link, so it needs none
+        self.assertNotIn("fp", query(link(hysteria(tls=suites))))
+        self.assertIsNone(defaults(hysteria(tls=suites), "h").fingerprint)
+        found = query(link(masque(tls=suites)))
+        self.assertEqual((found["fp"], found["cs"]), ("unsafe", "A:B"))
+        self.assertEqual(defaults(masque(tls=suites), "h").fingerprint, "unsafe")
+
+
 class OwnValuesTest(unittest.TestCase):
     def test_they_win_over_x_ui(self):
         own = Own(
@@ -383,10 +652,12 @@ class RefusedTest(unittest.TestCase):
     def test_no_link_without_a_working_format(self):
         for values in (
             params("wireguard", network=None),
-            params("hysteria", network="hysteria"),
             params(network="xdrive"),
             params(network=None),
-            params("shadowsocks", settings={"method": "2022-blake3-aes-256-gcm"}),
+            params("shadowsocks", settings={"method": AES_256}),
+            params("shadowsocks", settings={"method": CHACHA, "password": "a"}),
+            params("mtproto", network=None, settings={}),
+            params("masque", network="masque", port=0),
             params("shadowsocks", settings={}),
             params("shadowsocks", security="reality"),
             params(security="reality", reality={"sni": "r.example.com"}),
@@ -403,6 +674,33 @@ class RefusedTest(unittest.TestCase):
             self.assertIn("only on its own server", self.refused(values, own))
         own = Own(address="a.example.com", port=8443)
         self.assertEqual(urlsplit(link(values, own)).port, 8443)
+
+    def test_what_the_admin_reads(self):
+        self.assertEqual(
+            self.refused(params("shadowsocks", settings={"method": AES_256})),
+            "The Shadowsocks server password is missing.",
+        )
+        nobody = "This customer cannot use this type."
+        self.assertEqual(self.refused(masque(), email="7_a:b"), nobody)
+        self.assertEqual(self.refused(tuic(), uuid="old-key"), nobody)
+        self.assertEqual(
+            self.refused(ss_2022(CHACHA)),
+            "Elora does not support this Shadowsocks method.",
+        )
+
+    def test_an_odd_email_costs_only_the_link_that_holds_it(self):
+        for email in ("7_a:b", "7_a\nb", "7_\ud800"):
+            self.assertEqual(link(params(), email=email), link(params()))
+            with self.assertRaises(ValueError):
+                link(masque(), email=email)
+
+    def test_control_characters_in_the_new_types(self):
+        for kind, values in NEW_TYPES.items():
+            with self.subTest(kind):
+                self.refused(values, Own(address="a\nb"))
+        self.refused(hysteria(obfs="salamander", obfs_password="a\nb"))
+        self.refused(tuic(), Own(sni="a\nb"))
+        self.refused(masque(), Own(path="a\nb"))
 
     def test_control_characters(self):
         for bad in ("a\nb", "a\x00", "a\x7f", "\ud800"):

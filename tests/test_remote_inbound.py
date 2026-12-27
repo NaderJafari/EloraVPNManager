@@ -640,42 +640,60 @@ EXAMPLES = {
             },
         ),
     ),
-    "tuic from the options row": (
-        _inbound("tuic", {"server": {**SECRETS, "sni": "SECRET-OLD"}}),
+    "tuic: x-ui's options change nothing": (
+        _inbound("tuic", {"server": {**SECRETS, "sni": "tuic.example.com"}}),
         {
             **SECRETS,
             "tuicServer": {
                 **SECRETS,
                 "certificate": "SECRET-CERT",
                 "congestion_control": "cubic",
-                "udp_relay_mode": "native",
-                "sni": "tuic.example.com",
+                "udp_relay_mode": "quic",
+                "sni": "other.example.com",
                 "alpn": ["h3"],
             },
         },
         _params(
             "tuic",
             settings={
-                "congestion_control": "cubic",
+                "congestion_control": "bbr",
                 "udp_relay_mode": "native",
                 "sni": "tuic.example.com",
+                "alpn": ["h3", "spdy/3.1"],
+            },
+        ),
+    ),
+    "tuic: each blank field of the server block from the flat settings": (
+        _inbound(
+            "tuic",
+            {
+                "server": {**SECRETS, "congestion_control": "", "sni": "a.example.com"},
+                "congestion_control": "Cubic",
+                "sni": "b.example.com",
+                "alpn": ["h3"],
+            },
+        ),
+        None,
+        _params(
+            "tuic",
+            settings={
+                "congestion_control": "cubic",
+                "udp_relay_mode": "native",
+                "sni": "a.example.com",
                 "alpn": ["h3"],
             },
         ),
     ),
-    "tuic from the server block": (
-        _inbound(
-            "tuic",
-            {"server": {**SECRETS, "congestion_control": "", "sni": "a.example.com"}},
-        ),
-        None,
-        _params("tuic", settings={"congestion_control": "bbr", "sni": "a.example.com"}),
-    ),
     "tuic from flat settings": (
-        _inbound("tuic", {"udp_relay_mode": "quic"}),
+        _inbound("tuic", {"udp_relay_mode": "quic", "congestion_control": "reno"}),
         None,
         _params(
-            "tuic", settings={"congestion_control": "bbr", "udp_relay_mode": "quic"}
+            "tuic",
+            settings={
+                "congestion_control": "new_reno",
+                "udp_relay_mode": "quic",
+                "alpn": ["h3", "spdy/3.1"],
+            },
         ),
     ),
     "masque": (
@@ -828,6 +846,13 @@ class ReadInboundTests(unittest.TestCase):
         for obj, option in ALL_EXAMPLES:
             with self.subTest(obj["protocol"]):
                 self.assertNotIn("SECRET", json.dumps(read_inbound(obj, option).params))
+
+    def test_a_masked_shadowsocks_password_reads_as_empty(self):
+        for password, kept in (("*", None), ("******", None), ("*a**b*", "*a**b*")):
+            with self.subTest(password):
+                settings = {"method": "2022-blake3-aes-256-gcm", "password": password}
+                params = read_inbound(_inbound("shadowsocks", settings, {})).params
+                self.assertEqual(params["settings"].get("password"), kept)
 
     def test_a_pasted_certificate_is_dropped_wherever_it_is(self):
         pasted = {

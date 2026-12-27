@@ -18,7 +18,7 @@ OLD = "11111111-1111-4111-8111-111111111111"
 NEW = "22222222-2222-4222-8222-222222222222"
 
 
-def run_cleanup(clients, accounts_by_email, zone=1, uuid_match=(), update_ok=True):
+def run_cleanup(clients, accounts_by_email, zone=1, update_ok=True, protocol="trojan"):
     """Run the cleanup over one inbound; returns the fake x-ui api."""
     inbound = SimpleNamespace(
         id=10,
@@ -29,13 +29,13 @@ def run_cleanup(clients, accounts_by_email, zone=1, uuid_match=(), update_ok=Tru
         flow=None,
         flow_pending=None,
         settings=None,
-        protocol="trojan",
+        protocol=protocol,
         host=SimpleNamespace(id=1, name="DE", enable=True, host_zone_id=zone),
     )
     api = MagicMock()
     api.clients_in.return_value = clients
-    api.extract_client_uuid.side_effect = MHSANAEI.extract_client_uuid
     api.get_account_real_email.side_effect = MHSANAEI.get_account_real_email
+    api.get_account_email_prefix.side_effect = MHSANAEI.get_account_email_prefix
     api.update_client.return_value = update_ok
     api.bulk_delete_clients.return_value = True
     api.bulk_disable_clients.return_value = True
@@ -43,20 +43,19 @@ def run_cleanup(clients, accounts_by_email, zone=1, uuid_match=(), update_ok=Tru
     ctx = MagicMock()
     ctx.__enter__.return_value = MagicMock()
     ctx.__exit__.return_value = False
-    exact = {(u, e): a for (u, e), a in uuid_match}
+
+    def apply_reply(db, inbound, obj):
+        inbound.settings = {"protocol": protocol}
+        return True
+
     with (
         patch.object(account_jobs, "GetDB", return_value=ctx),
         patch.object(account_jobs, "get_inbounds", return_value=([inbound], 1)),
-        patch.object(account_jobs, "apply_reply", return_value=True),
+        patch.object(account_jobs, "apply_reply", apply_reply),
         patch.object(
             account_jobs,
             "_get_xui_for_host",
             return_value=SimpleNamespace(api=api, close=MagicMock()),
-        ),
-        patch.object(
-            account_jobs,
-            "get_account_by_uuid_and_email",
-            side_effect=lambda db, uuid, email: exact.get((uuid, email)),
         ),
         patch.object(
             account_jobs,
@@ -70,7 +69,12 @@ def run_cleanup(clients, accounts_by_email, zone=1, uuid_match=(), update_ok=Tru
 
 def acc(uuid_=NEW, enable=True, zone=1, ip_limit=2):
     return SimpleNamespace(
-        id=5, uuid=uuid_, enable=enable, host_zone_id=zone, ip_limit=ip_limit
+        email="bob",
+        id=5,
+        uuid=uuid_,
+        enable=enable,
+        host_zone_id=zone,
+        ip_limit=ip_limit,
     )
 
 
@@ -86,7 +90,7 @@ class CleanupReplacedLinkTest(unittest.TestCase):
             enable=True,
             ip_limit=2,
             flow=None,
-            protocol="trojan",
+            key={"password": NEW},
         )
         api.bulk_delete_clients.assert_not_called()
 
@@ -122,32 +126,38 @@ class CleanupReplacedLinkTest(unittest.TestCase):
         api.update_client.assert_not_called()
         api.bulk_delete_clients.assert_called_once_with(["3_bob"], keep_traffic=False)
 
-    def test_no_readable_credential_behaves_as_today(self):
+    def test_no_readable_key_changes_nothing(self):
         for client in (
             {"email": "3_bob", "enable": True},
             {"email": "3_bob", "password": "", "enable": True},
             {"email": "3_bob", "password": "****", "enable": True},
-            {"email": "3_bob", "password": "not-a-uuid", "enable": True},
+            {"email": "3_bob", "password": ["x"], "enable": True},
         ):
             with self.subTest(client=client):
                 api = run_cleanup([client], {"bob": acc()})
                 api.update_client.assert_not_called()
-                api.bulk_delete_clients.assert_called_once()
+                api.bulk_delete_clients.assert_not_called()
+
+    def test_a_key_that_is_no_uuid_is_updated_and_never_deleted(self):
+        api = run_cleanup([{"email": "3_bob", "password": "other"}], {"bob": acc()})
+        api.update_client.assert_called_once()
+        api.bulk_delete_clients.assert_not_called()
 
     def test_a_matching_client_is_not_touched(self):
         a = acc(uuid_=OLD)
         api = run_cleanup(
             [{"email": "3_bob", "password": OLD, "enable": True}],
             {"bob": a},
-            uuid_match=[((OLD, "bob"), a)],
         )
         api.update_client.assert_not_called()
         api.bulk_delete_clients.assert_not_called()
 
     def test_each_protocol_credential_key_is_read(self):
-        for key in ("id", "password"):
+        for protocol, key in (("vless", "id"), ("trojan", "password")):
             with self.subTest(key=key):
-                api = run_cleanup([{"email": "3_bob", key: OLD}], {"bob": acc()})
+                api = run_cleanup(
+                    [{"email": "3_bob", key: OLD}], {"bob": acc()}, protocol=protocol
+                )
                 api.update_client.assert_called_once()
 
 

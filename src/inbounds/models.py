@@ -26,6 +26,7 @@ from src.inbounds.schemas import (
 from src.inbounds.writer import defaults, uses_path
 
 PREVIEW_UUID = "00000000-0000-4000-8000-000000000000"
+PREVIEW_EMAIL = "customer"
 
 
 class Inbound(Base):
@@ -116,9 +117,8 @@ class Inbound(Base):
             "finger_print": values["fingerprint"],
             "remark": self.remark,
             "internal_only": self.settings["internal_only"],
-            "uses_path": uses_path(
-                self.settings.get("network"), self.settings.get("transport") or {}
-            ),
+            "uses_path": values["network"] == "masque"
+            or uses_path(values["network"], self.settings.get("transport") or {}),
         }
 
 
@@ -194,7 +194,11 @@ class InboundLink(Base):
 
         try:
             return write_link(
-                self, PREVIEW_UUID, values_of(self).address, name_of(self)
+                self,
+                PREVIEW_UUID,
+                values_of(self).address,
+                name_of(self),
+                PREVIEW_EMAIL,
             )
         except Exception:  # one bad link must not break the list
             return None
@@ -203,7 +207,7 @@ class InboundLink(Base):
     def problem(self) -> Optional[str]:
         from src.inbounds.links import problem_of
 
-        return problem_of(self, PREVIEW_UUID)
+        return problem_of(self, PREVIEW_UUID, PREVIEW_EMAIL)
 
 
 class InboundConfig(Base):

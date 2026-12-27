@@ -14,11 +14,12 @@ import {
 } from '@mui/material';
 import Chip from 'components/chip';
 import { flows, types } from 'pages/inbounds/add_edit/AddEdit';
+import OWN_FORMATS from 'pages/inbounds/ownFormats';
 
 // One row per x-ui inbound. `id` is Elora's, only a saved one has it. `saved` holds the
 // name and flow it was loaded with. `touched`: the admin ticked or typed in it.
 
-const typeName = (type) => types.find(({ id }) => id === type)?.name ?? type;
+const typeName = (type) => (OWN_FORMATS[type] ?? types.find(({ id }) => id === type))?.name ?? type;
 const titleOf = (type, port) => [typeName(type), port].filter(Boolean).join(' ');
 const labelOf = (name, title) => (name ? `${name} (${title})` : title);
 
@@ -109,6 +110,7 @@ const noteOf = ({ id, missing, available, internal_only }) => {
 // memo: each key typed in the form would draw up to 500 of them
 const Row = memo(({ row, disabled, showErrors, onChange }) => {
   const { key, id, type, network, security, port, remark, flow, saved, ticked, label } = row;
+  const ownFormat = OWN_FORMATS[type];
   const note = noteOf(row);
   const nameless = showErrors && (isAdded(row) || isEdited(row)) && !remark.trim();
   return (
@@ -122,8 +124,10 @@ const Row = memo(({ row, disabled, showErrors, onChange }) => {
         />
       </TableCell>
       <TableCell>{typeName(type)}</TableCell>
-      <TableCell>{network}</TableCell>
-      <TableCell>{security && security !== 'none' ? security.toUpperCase() : ''}</TableCell>
+      <TableCell>{ownFormat ? '' : network}</TableCell>
+      <TableCell>
+        {!ownFormat && security && security !== 'none' ? security.toUpperCase() : ''}
+      </TableCell>
       <TableCell>{port}</TableCell>
       <TableCell className="wide" data-label="Name">
         {id || row.available ? (
@@ -155,6 +159,11 @@ const Row = memo(({ row, disabled, showErrors, onChange }) => {
               '& .MuiChip-label': { whiteSpace: 'normal' }
             }}
           />
+        )}
+        {type === 'mtproto' && (
+          <Typography variant="body2" color="text.secondary">
+            Opens in Telegram, not in VPN apps.
+          </Typography>
         )}
       </TableCell>
       <TableCell className="wide" data-label="Flow">

@@ -160,7 +160,6 @@ class RefreshCase(unittest.TestCase):
         api.list_options.return_value = None
         for name in (
             "clients_in",
-            "extract_client_uuid",
             "get_account_real_email",
             "get_account_email_prefix",
             "build_client_entry",
@@ -716,7 +715,7 @@ class OtherJobsTest(RefreshCase):
         return [
             {"email": "1_off", "id": off.uuid, "enable": True},
             {"email": "1_on", "id": on.uuid, "enable": False},
-            {"email": "1_moved", "id": str(uuid.uuid4()), "enable": True},
+            {"email": "1_moved", "password": str(uuid.uuid4()), "enable": True},
             {"email": "1_gone", "id": str(uuid.uuid4()), "enable": True},
         ]
 
@@ -735,7 +734,10 @@ class OtherJobsTest(RefreshCase):
         self.api.bulk_delete_clients.assert_called_once_with(
             ["1_gone"], keep_traffic=False
         )
-        self.assertEqual(self.api.update_client.call_args.kwargs["protocol"], "trojan")
+        moved = self.db.query(Account).filter(Account.email == "moved").one()
+        self.assertEqual(
+            self.api.update_client.call_args.kwargs["key"], {"password": moved.uuid}
+        )
 
     def test_the_cleanup_goes_on_after_a_failed_save(self):
         self.add_inbound(1)
@@ -769,10 +771,12 @@ class OtherJobsTest(RefreshCase):
         self.run_job(
             lambda: account_jobs.delete_client_in_all_inbounds(self.db, account)
         )
-        for name in ("update_client", "delete_client"):
-            call = getattr(self.api, name).call_args_list
-            self.assertEqual([c.kwargs["inbound_id"] for c in call], [3])
-        self.assertEqual(self.api.update_client.call_args.kwargs["protocol"], "trojan")
+        self.api.delete_client.assert_called_once_with(email="3_bob")
+        self.api.update_client.assert_called_once()
+        update = self.api.update_client.call_args.kwargs
+        self.assertEqual(
+            (update["inbound_id"], update["key"]), (3, {"password": account.uuid})
+        )
 
     def test_traffic_is_still_counted_on_a_paused_inbound(self):
         self.add_inbound(protocol="vless", missing_since=OLD)

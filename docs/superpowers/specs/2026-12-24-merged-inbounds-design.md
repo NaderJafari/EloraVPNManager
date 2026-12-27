@@ -175,11 +175,11 @@ Each key comes from the account's UUID, so replacing a subscription link replace
 |---|---|---|
 | VLESS, VMess | UUID | `vless://`, `vmess://` |
 | Trojan, Shadowsocks | Password = UUID, as today | `trojan://`, `ss://` |
-| Shadowsocks 2022 | SHA-256 of the UUID text, cut to the key length (16 or 32 bytes), in base64 | `ss://` |
+| Shadowsocks 2022 | SHA-256 of `elora-shadowsocks:` and the UUID text, cut to the key length (16 or 32 bytes), in base64. Not with ChaCha: see "Not checked" | `ss://` |
 | Hysteria 1 and 2 | Auth = UUID | `hysteria://`, `hysteria2://` |
 | TUIC | ID and password = UUID. An old account whose ID is not a real UUID is skipped, with a warning on the inbound | `tuic://` |
 | MASQUE | Password = UUID; the user is the account's name on the server | `masque://` |
-| MTProto | FakeTLS secret from the SHA-256 of the UUID text and the inbound's domain | `tg://proxy`, which has no place for a name |
+| MTProto | FakeTLS secret from the first 16 bytes of the SHA-256 of `elora-mtproto:` and the UUID text, and the inbound's domain. Customers share this link, so it must not hold their Shadowsocks key | `tg://proxy`, which has no place for a name |
 | WireGuard, AmneziaWG | Private key from the SHA-256 of the UUID text with a fixed label; x-ui works out the public key and assigns the address | `wireguard://`, `vpn://` |
 | HTTP, Mixed | The inbound's own shared account | `http://`, `socks5://` |
 | Tunnel, TUN | None | None |
@@ -309,5 +309,5 @@ File layout, names in code, the exact oldest x-ui version (from the calls used),
 
 - Production data: how many configs per inbound, which types are used, and whether accounts exist whose ID is not a real UUID.
 - The x-ui versions on the owner's servers. Elora already needs v3's client API; a newer type appears only if the server offers it.
-- Whether Xray allows several customers on Shadowsocks 2022 ChaCha. Phase 5 verifies it; if not, that method is treated like HTTP and Mixed, with one shared key.
+- Answered in phase 5: Shadowsocks 2022 with ChaCha has one key for everybody. x-ui refuses customers on it, and its newer versions turn such inbounds into AES. It cannot be added in phase 5. Phase 6 may treat it like HTTP and Mixed, with one shared key.
 - Which customer apps read `masque://`, `vpn://` and `tuic://` from a subscription; the live check covers the types the owner uses.

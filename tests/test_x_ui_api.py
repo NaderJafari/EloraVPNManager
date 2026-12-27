@@ -450,7 +450,7 @@ class TestMHSANAEIEndpoints(unittest.TestCase):
             uuid="uuid-1234",
             ip_limit=2,
             flow=InboundFlow.xtls_rprx_vision,
-            protocol=InboundType.Trojan,
+            key={"password": "uuid-1234"},
         )
 
         self.assertTrue(ok)
@@ -516,7 +516,7 @@ class TestMHSANAEIEndpoints(unittest.TestCase):
         self.assertTrue(upd_kwargs["url"].endswith("/panel/api/clients/update"))
         self.assertEqual(upd_kwargs["params"], {"email": "."})
 
-        self.assertTrue(self.client.delete_client(inbound_id=1, email=".."))
+        self.assertTrue(self.client.delete_client(email=".."))
         del_kwargs = self.session.request.call_args.kwargs
         self.assertTrue(del_kwargs["url"].endswith("/panel/api/clients/del"))
         self.assertEqual(del_kwargs["params"], {"email": ".."})
@@ -587,51 +587,16 @@ class TestMHSANAEIEndpoints(unittest.TestCase):
         missing_inbound = self.client.get_inbound_clients(999)
         self.assertIsNone(missing_inbound)
 
-    def test_delete_client_supports_direct_email_and_trojan_password_lookup(self):
-        # Direct email delete skips GET /inbounds/get/{id}
+    def test_delete_client_needs_one_request(self):
         self.session.request.return_value = _json_response(
             200, {"success": True, "msg": "Client deleted"}
         )
-        self.assertTrue(
-            self.client.delete_client(inbound_id=2, uuid="u-1", email="2_bob")
-        )
+        self.assertTrue(self.client.delete_client(email="2_bob"))
         self.assertEqual(self.session.request.call_count, 1)
         self.assertTrue(
             self.session.request.call_args.kwargs["url"].endswith(
                 "/panel/api/clients/del/2_bob"
             )
-        )
-
-        # Fallback lookup matches Trojan password when email is omitted
-        self.session.request.reset_mock()
-        self.session.request.side_effect = [
-            _json_response(
-                200,
-                {
-                    "success": True,
-                    "obj": {
-                        "id": 2,
-                        "settings": {
-                            "clients": [
-                                {
-                                    "email": "2_trojan_user",
-                                    "password": "trojan-secret-uuid",
-                                }
-                            ]
-                        },
-                    },
-                },
-            ),
-            _json_response(200, {"success": True, "msg": "Client deleted"}),
-        ]
-        self.assertTrue(
-            self.client.delete_client(inbound_id=2, uuid="trojan-secret-uuid")
-        )
-        self.assertEqual(self.session.request.call_count, 2)
-        self.assertTrue(
-            self.session.request.call_args_list[1]
-            .kwargs["url"]
-            .endswith("/panel/api/clients/del/2_trojan_user")
         )
 
     def test_remove_inbound_clients_uses_bulk_del_and_skips_unmanaged(self):
@@ -678,7 +643,9 @@ class TestMHSANAEIEndpoints(unittest.TestCase):
             _json_response(200, {"success": True, "msg": "Client added"}),
         ]
 
-        ok = self.client.add_client(inbound_id=1, email="1_cyhkoq", uuid="u-cyhkoq")
+        ok = self.client.add_client(
+            inbound_id=1, email="1_cyhkoq", uuid="u-cyhkoq", key={"id": "u-cyhkoq"}
+        )
         self.assertTrue(ok)
         self.assertEqual(self.client._csrf_token, "rotated-csrf-999")
         self.assertEqual(self.session.request.call_count, 2)
@@ -706,6 +673,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             host_id=1,
             enable=True,
             flow=InboundFlow.xtls_rprx_vision,
+            settings=None,
             protocol="vless",
             host=_make_db_host(),
         )
@@ -716,6 +684,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             host_id=1,
             enable=True,
             flow=None,
+            settings=None,
             protocol="trojan",
             host=_make_db_host(),
         )
@@ -745,6 +714,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             [{"email": "1_acc1", "id": "u-1"}],  # inbound 1 already has acc1
             [],  # inbound 2 is brand-new empty inbound
         ]
+        fake_api.get_inbound.return_value = {}
         fake_api.get_account_email_prefix.side_effect = (
             MHSANAEI.get_account_email_prefix
         )
@@ -802,21 +772,28 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             {"email": "3_deleted_acc", "password": "u-4", "enable": True},
             {"email": "unmanaged", "password": "u-5", "enable": True},
         ]
-        fake_api.extract_client_uuid.side_effect = MHSANAEI.extract_client_uuid
+        fake_api.get_inbound.return_value = {}
         fake_api.get_account_real_email.side_effect = MHSANAEI.get_account_real_email
+        fake_api.get_account_email_prefix.side_effect = (
+            MHSANAEI.get_account_email_prefix
+        )
         fake_api.bulk_disable_clients.return_value = True
         fake_api.bulk_enable_clients.return_value = True
         fake_api.bulk_delete_clients.return_value = True
         fake_xui = SimpleNamespace(api=fake_api, close=MagicMock())
 
         db_accounts = {
-            ("u-1", "to_disable"): SimpleNamespace(id=1, enable=False, host_zone_id=1),
-            ("u-2", "to_enable"): SimpleNamespace(id=2, enable=True, host_zone_id=1),
-            ("u-3", "wrong_zone"): SimpleNamespace(enable=False, host_zone_id=2),
+            "to_disable": SimpleNamespace(
+                id=1, email="to_disable", uuid="u-1", enable=False, host_zone_id=1
+            ),
+            "to_enable": SimpleNamespace(
+                id=2, email="to_enable", uuid="u-2", enable=True, host_zone_id=1
+            ),
+            "wrong_zone": SimpleNamespace(enable=False, host_zone_id=2),
         }
 
-        def _lookup_acc(db, uuid, email):
-            return db_accounts.get((uuid, email))
+        def _lookup_acc(db, email):
+            return db_accounts.get(email)
 
         fake_db_ctx = MagicMock()
         fake_db_ctx.__enter__.return_value = MagicMock()
@@ -828,9 +805,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             patch.object(account_jobs, "apply_reply", return_value=True),
             patch.object(account_jobs, "get_host", return_value=host_obj),
             patch.object(accounts, "XUI", return_value=fake_xui),
-            patch.object(
-                account_jobs, "get_account_by_uuid_and_email", side_effect=_lookup_acc
-            ),
+            patch.object(account_jobs, "get_account_by_email", side_effect=_lookup_acc),
         ):
             account_jobs.clean_up_inbounds()
 
