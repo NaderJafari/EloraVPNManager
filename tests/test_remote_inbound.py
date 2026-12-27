@@ -847,6 +847,13 @@ class ReadInboundTests(unittest.TestCase):
             with self.subTest(obj["protocol"]):
                 self.assertNotIn("SECRET", json.dumps(read_inbound(obj, option).params))
 
+    def test_a_masked_shadowsocks_password_reads_as_empty(self):
+        for password, kept in (("*", None), ("******", None), ("*a**b*", "*a**b*")):
+            with self.subTest(password):
+                settings = {"method": "2022-blake3-aes-256-gcm", "password": password}
+                params = read_inbound(_inbound("shadowsocks", settings, {})).params
+                self.assertEqual(params["settings"].get("password"), kept)
+
     def test_a_pasted_certificate_is_dropped_wherever_it_is(self):
         pasted = {
             "certificate": ["SECRET-CERT"],

@@ -32,18 +32,24 @@ def is_derived(params: Dict[str, Any]) -> bool:
     return params["protocol"] == "mtproto" or _is_shadowsocks_2022(params)
 
 
+def _digest(label: str, uuid: str) -> bytes:
+    # a label per type: customers share MTProto links, and their secret must not hold
+    # the Shadowsocks key
+    return hashlib.sha256(f"elora-{label}:{uuid}".encode()).digest()
+
+
 def client_key(
     params: Dict[str, Any], uuid: str, email: str
 ) -> Optional[Dict[str, str]]:
     """The fields that hold this customer's key in x-ui, or None when the inbound has no
     customers of its own or cannot take this one. `email` is the name on the server."""
     protocol, settings = params["protocol"], _settings(params)
-    digest = hashlib.sha256(uuid.encode()).digest()
     if protocol in ("vless", "vmess"):
         return {"id": uuid}
     if _is_shadowsocks_2022(params):
         size = SHADOWSOCKS_2022_BYTES.get(settings["method"])
-        return {"password": base64.b64encode(digest[:size]).decode()} if size else None
+        key = _digest("shadowsocks", uuid)[:size]
+        return {"password": base64.b64encode(key).decode()} if size else None
     if protocol in ("trojan", "shadowsocks"):
         return {"password": uuid}
     if protocol == "hysteria":
@@ -59,7 +65,8 @@ def client_key(
         return None if ":" in email else {"password": uuid}
     if protocol == "mtproto":
         domain = (settings.get("domain") or "").encode("utf-8").hex()
-        return {"secret": f"ee{digest[:16].hex()}{domain}"} if domain else None
+        secret = _digest("mtproto", uuid)[:16].hex()
+        return {"secret": f"ee{secret}{domain}"} if domain else None
     return None
 
 

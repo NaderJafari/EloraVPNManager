@@ -714,6 +714,7 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             [{"email": "1_acc1", "id": "u-1"}],  # inbound 1 already has acc1
             [],  # inbound 2 is brand-new empty inbound
         ]
+        fake_api.get_inbound.return_value = {}
         fake_api.get_account_email_prefix.side_effect = (
             MHSANAEI.get_account_email_prefix
         )
@@ -771,15 +772,23 @@ class TestMiddlewareRouterAndAccountJobs(unittest.TestCase):
             {"email": "3_deleted_acc", "password": "u-4", "enable": True},
             {"email": "unmanaged", "password": "u-5", "enable": True},
         ]
+        fake_api.get_inbound.return_value = {}
         fake_api.get_account_real_email.side_effect = MHSANAEI.get_account_real_email
+        fake_api.get_account_email_prefix.side_effect = (
+            MHSANAEI.get_account_email_prefix
+        )
         fake_api.bulk_disable_clients.return_value = True
         fake_api.bulk_enable_clients.return_value = True
         fake_api.bulk_delete_clients.return_value = True
         fake_xui = SimpleNamespace(api=fake_api, close=MagicMock())
 
         db_accounts = {
-            "to_disable": SimpleNamespace(id=1, enable=False, host_zone_id=1),
-            "to_enable": SimpleNamespace(id=2, enable=True, host_zone_id=1),
+            "to_disable": SimpleNamespace(
+                id=1, email="to_disable", uuid="u-1", enable=False, host_zone_id=1
+            ),
+            "to_enable": SimpleNamespace(
+                id=2, email="to_enable", uuid="u-2", enable=True, host_zone_id=1
+            ),
             "wrong_zone": SimpleNamespace(enable=False, host_zone_id=2),
         }
 

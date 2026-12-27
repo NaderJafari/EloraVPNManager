@@ -303,8 +303,10 @@ def _vless(settings, stream, option):
 
 def _shadowsocks(settings, stream, option):
     method = _text(settings.get("method"))
-    password = settings.get("password") if method.startswith("2022") else None
-    return _filled({"method": method, "password": _text(password)})
+    password = _text(settings.get("password")) if method.startswith("2022") else ""
+    if not password.strip("*"):
+        password = ""  # masked: the link must say that it is missing
+    return _filled({"method": method, "password": password})
 
 
 def _hysteria(settings, stream, option):

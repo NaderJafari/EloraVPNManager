@@ -224,6 +224,7 @@ class AccountsCase(RefreshCase):
         self.sign_ins = 0
         accounts._failed.clear()
         accounts._locks.clear()
+        account_jobs._last_tried.clear()
         for patcher in (
             patch.object(config, "GLOBAL_TRAFFIC_RATIO", 1),
             patch.object(accounts, "GetDB", FreshDb(self.db)),
@@ -1167,7 +1168,7 @@ class FlowTest(AccountsCase):
         # after still_on, before the flag is cleared
         with patch.object(
             accounts,
-            "_elora_clients",
+            "elora_clients",
             side_effect=lambda *args: self.elsewhere(Inbound, 1000, flow=None) or [],
         ):
             self.clean_up()
@@ -1177,7 +1178,7 @@ class FlowTest(AccountsCase):
         self.xui.add(1, "1_bob", uuid=self.bob.uuid, flow=VISION)
         with patch.object(
             accounts,
-            "_elora_clients",
+            "elora_clients",
             side_effect=lambda *args: self.elsewhere(Host, 1, modified_at=EDITED) or [],
         ):
             self.clean_up()
