@@ -15,6 +15,11 @@
   --round: 10px;
   --round-l: 16px;
   --ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.8, 0.4);
+}
+
+[dir='rtl'] {
+  --way: -1;
 }
 
 /* `:where` keeps these below every class. */
@@ -115,23 +120,10 @@ body,
 .shell {
   height: 100%;
   display: grid;
-  grid-template-columns: 216px minmax(0, 1fr);
+  grid-template-columns: 232px minmax(0, 1fr);
 }
-.shell.menu-off {
-  grid-template-columns: minmax(0, 1fr);
-}
-.menu-off .menu {
-  display: none;
-}
-.menu {
-  background: var(--ink);
-  color: #fff;
-  overflow: auto;
-  padding: 16px 0 20px;
-}
-.menu :focus-visible {
-  outline-color: var(--yellow);
-  outline-offset: -3px;
+.shell.menu-small {
+  grid-template-columns: 64px minmax(0, 1fr);
 }
 .brand {
   display: flex;
@@ -141,15 +133,96 @@ body,
   font-size: 19px;
   padding: 0 20px 16px;
 }
-.menu input {
-  width: calc(100% - 24px);
-  margin: 0 12px 12px;
-  height: 44px;
-  border: 1px solid #8b8b86;
-  background: #2b2b29;
+.icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+[dir='rtl'] :is(.icon-side, .icon-logout, .icon-search) {
+  transform: scaleX(-1);
+}
+
+/* The icons stand in one column that does not move when the menu gets small */
+.menu {
+  background: var(--ink);
   color: #fff;
-  padding: 0 12px;
+  overflow: hidden auto;
+  padding: 10px 0 20px;
+  scrollbar-width: none;
+}
+.menu :focus-visible {
+  outline-color: var(--yellow);
+  outline-offset: -3px;
+}
+.menu :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 16px);
+  margin: 0 8px;
+  padding: 0 14px;
+  min-height: 40px;
   border-radius: var(--round);
+  font-weight: 500;
+  text-decoration: none;
+  position: relative;
+}
+.menu :is(a, button):hover {
+  background: #333330;
+}
+.menu .label {
+  flex: 1;
+  white-space: nowrap;
+}
+.menu .head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.menu .head button {
+  width: 48px;
+  flex: none;
+  margin-inline-end: 4px;
+}
+.menu .head .label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 19px;
+}
+.menu form {
+  display: flex;
+  margin: 0 8px 12px;
+  border-radius: var(--round);
+  background: #2b2b29;
+  box-shadow: inset 0 0 0 1px #8b8b86;
+}
+.menu form button {
+  width: 48px;
+  min-height: 44px;
+  flex: none;
+  margin: 0;
+}
+.menu input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: #fff;
+  padding: 0 12px 0 0;
+}
+[dir='rtl'] .menu input {
+  padding: 0 0 0 12px;
+}
+.menu form:has(input:focus-visible) {
+  box-shadow: inset 0 0 0 3px var(--yellow);
 }
 .menu input::placeholder {
   color: #bdbdb7;
@@ -162,6 +235,7 @@ body,
   content: '';
   width: 7px;
   height: 7px;
+  flex: none;
   margin-inline-end: 4px;
   border: solid #b5b5ae;
   border-width: 0 2px 2px 0;
@@ -174,33 +248,29 @@ body,
 .menu .home[aria-expanded='false'] {
   color: var(--yellow);
 }
-.menu h2 + .group {
-  margin-bottom: 8px;
+.menu .group {
+  display: grid;
+  grid-template-rows: 1fr;
 }
-.menu h2 + .group a {
-  padding-inline-start: 28px;
+.menu .group > div {
+  overflow: hidden;
+  min-height: 0;
+}
+.menu .group[aria-hidden] {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.menu .group a {
+  min-height: 36px;
+  padding-inline-start: 46px;
+}
+.menu .group a:last-child {
+  margin-bottom: 8px;
 }
 .menu hr {
   border: 0;
   border-top: 1px solid #3d3d39;
   margin: 12px 20px;
-}
-.menu a,
-.menu button {
-  display: flex;
-  justify-content: space-between;
-  width: calc(100% - 16px);
-  margin: 0 8px;
-  padding: 4px 12px;
-  border-radius: var(--round);
-  min-height: 32px;
-  align-items: center;
-  font-weight: 500;
-  text-decoration: none;
-}
-.menu a:hover,
-.menu button:hover {
-  background: #333330;
 }
 .menu b {
   background: var(--yellow);
@@ -217,6 +287,63 @@ body,
   background: var(--yellow);
   color: var(--ink);
   font-weight: 600;
+}
+
+/* Only the icons; the pages of a heading open beside them */
+.menu-small .menu .label {
+  opacity: 0;
+}
+.menu-small .menu h2 button::after {
+  opacity: 0;
+}
+.menu-small .menu form {
+  background: none;
+  box-shadow: none;
+}
+.menu-small .menu input {
+  visibility: hidden;
+}
+.menu-small .menu b {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 4px;
+  padding: 0 5px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.menu-small .menu .home {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.menu-small .menu .home[aria-expanded='false'] {
+  color: var(--ink);
+}
+.menu-small .menu .group:not([aria-hidden]) {
+  display: block;
+  grid-template-rows: 0fr;
+  position: fixed;
+  z-index: 7;
+  top: var(--top);
+  inset-inline-start: 72px;
+  width: 208px;
+  padding: 8px 0;
+  background: #2b2b29;
+  border-radius: var(--round-l);
+  box-shadow: 0 8px 32px #0006;
+}
+.menu-small .menu .group:not([aria-hidden])::before {
+  content: attr(data-title);
+  display: block;
+  padding: 4px 22px 8px;
+  font-size: 14px;
+  color: #bdbdb7;
+}
+.menu-small .menu .group a {
+  padding-inline-start: 14px;
+  margin-bottom: 0;
+}
+.menu-small .menu .group .label {
+  opacity: 1;
 }
 .desk {
   display: flex;
@@ -254,28 +381,9 @@ body,
 .path [aria-current] {
   font-weight: 600;
 }
-.path .menu-button {
-  border: 1px solid #a5a59e;
-  background: #fff;
-  margin-inline-end: 12px;
-}
-.path .menu-button:hover {
-  background: var(--yellow-soft);
-}
-.path .menu-button::before {
-  content: '';
-  display: inline-block;
-  vertical-align: middle;
-  width: 14px;
-  height: 2px;
-  margin-inline-end: 8px;
-  background: currentColor;
-  box-shadow:
-    0 -5px,
-    0 5px;
-}
 .cols {
   display: flex;
+  overflow: clip;
   flex: 1;
   min-height: 0;
   position: relative;
@@ -286,8 +394,9 @@ body,
   padding: 4px 8px 16px;
   padding-inline-start: 16px;
 }
-.cols:has(.panel) .side {
-  display: none;
+.cols:has(.panel:not(.leaving)) .side {
+  margin-inline-start: -310px;
+  visibility: hidden;
 }
 .page {
   display: block;
@@ -573,6 +682,7 @@ td .bar {
   overflow-x: auto;
 }
 .tabs a {
+  position: relative;
   display: flex;
   align-items: center;
   white-space: nowrap;
@@ -581,7 +691,17 @@ td .bar {
 }
 .tabs [aria-current] {
   font-weight: 600;
-  box-shadow: inset 0 -4px var(--yellow);
+}
+.tabs a::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--yellow);
+  transform: scaleX(0);
+}
+.tabs [aria-current]::after {
+  transform: none;
 }
 .applied {
   display: flex;
@@ -1414,26 +1534,25 @@ a.figure:hover {
   .pager .actions:not(.always) {
     display: none;
   }
-  .shell,
-  .shell.menu-off {
+  .shell {
     grid-template-columns: minmax(0, 1fr);
   }
   .menu {
-    display: none;
-  }
-  .menu-open .menu {
-    display: block;
     position: fixed;
     inset: 52px 0 0;
     z-index: 4;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-16px);
   }
-  .menu .brand {
-    display: none;
+  .menu-open .menu {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
   }
-  .menu a,
-  .menu button {
+  .menu :is(a, button),
+  .menu .group a {
     min-height: 48px;
-    font-size: 16px;
   }
   .path {
     background: var(--ink);
@@ -1476,6 +1595,26 @@ a.figure:hover {
     background: var(--yellow);
     color: var(--ink);
   }
+  .path .menu-button {
+    padding: 0 16px;
+  }
+  .menu-button .icon {
+    vertical-align: middle;
+    width: 22px;
+    height: 22px;
+  }
+  .menu-button path {
+    transform-origin: 12px 12px;
+  }
+  .menu-open .menu-button path:first-child {
+    transform: rotate(45deg) translateY(5px);
+  }
+  .menu-open .menu-button path:nth-child(2) {
+    opacity: 0;
+  }
+  .menu-open .menu-button path:last-child {
+    transform: rotate(-45deg) translateY(-5px);
+  }
   .page {
     padding: 16px 16px 40px;
   }
@@ -1511,60 +1650,325 @@ a.figure:hover {
     flex: 1 1 auto;
   }
 }
-/* Small answers to the hand, and a short entrance */
+/* What a side form or a dialog leaves behind while it goes, see leave.js */
+.leaving {
+  pointer-events: none;
+}
+.dialog.leaving {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  z-index: 9;
+  box-shadow: 0 0 0 100vmax #0009;
+}
+
+/* Motion. All of it is in this block, so that it is off for who asked their computer for less. */
 @media (prefers-reduced-motion: no-preference) {
+  .ui {
+    --step: calc(min(sibling-index(), 12) * 26ms);
+  }
+
+  /* the frame */
+  .shell {
+    transition: grid-template-columns 280ms var(--ease);
+  }
+  .menu .label,
+  .menu h2 button::after {
+    transition:
+      opacity 180ms var(--ease),
+      transform 240ms var(--ease);
+  }
+  .menu form {
+    transition:
+      background-color 240ms var(--ease),
+      box-shadow 240ms var(--ease);
+  }
+  .menu .group {
+    transition: grid-template-rows 260ms var(--ease);
+  }
+  .menu .group[aria-hidden] {
+    transition:
+      grid-template-rows 260ms var(--ease),
+      visibility 0s 260ms;
+  }
+  .menu .group:not([aria-hidden]) a {
+    animation: enter-side 240ms var(--ease) backwards;
+    animation-delay: var(--step);
+  }
+  .menu-small .menu .group:not([aria-hidden]) {
+    animation: enter-side 200ms var(--ease);
+  }
+  .menu .icon {
+    transition: transform 200ms var(--ease);
+  }
+  .menu :is(a, button):hover .icon:not(.icon-side, .icon-logout, .icon-search) {
+    transform: scale(1.12);
+  }
+  .menu b {
+    animation: pop 320ms var(--ease);
+  }
+  .side {
+    animation: from-start 280ms var(--ease);
+    transition: margin 280ms var(--ease);
+  }
+  .cols:has(.panel:not(.leaving)) .side {
+    transition:
+      margin 280ms var(--ease),
+      visibility 0s 280ms;
+  }
+  .path :is(a, span) {
+    animation: enter-side 220ms var(--ease);
+  }
+
+  /* pages come in from top to bottom */
+  .page > *,
+  .box {
+    animation: enter 280ms var(--ease);
+  }
+  .page > * > *,
+  .figure,
+  .record section,
+  .half section,
+  .side .row,
+  .pick .row,
+  .table tbody tr {
+    animation: enter 320ms var(--ease) backwards;
+    animation-delay: var(--step);
+  }
+  .note,
+  .call,
+  .applied button,
+  .bubble,
+  .hint,
+  .error,
+  .state {
+    animation: enter 220ms var(--ease);
+  }
+  .calendar {
+    animation: unfold 200ms var(--ease);
+    transform-origin: top;
+  }
+  .calendar .days button {
+    animation: fade 220ms var(--ease);
+  }
+
+  /* what opens beside or over the page, and how it goes */
+  .panel {
+    animation: from-end 300ms var(--ease);
+  }
+  .panel.leaving {
+    animation: to-end 220ms var(--ease-in) forwards;
+  }
+  .panel > *,
+  .panel form > * {
+    animation: enter 300ms var(--ease) backwards;
+    animation-delay: var(--step);
+  }
+  .panel.leaving *,
+  .dialog.leaving * {
+    animation: none;
+  }
+  .dialog {
+    animation: pop 260ms var(--ease);
+  }
+  .dialog::backdrop {
+    animation: fade 260ms var(--ease);
+  }
+  .dialog.leaving {
+    animation: shrink 180ms var(--ease-in) forwards;
+  }
+
+  /* answers to the hand */
   .btn,
   .row,
   .segs button,
   .option,
-  .menu a,
-  .menu button,
+  .menu :is(a, button),
   .path a,
+  .link,
+  .close,
+  .applied button,
+  .calendar button,
+  .help nav a,
   .table tr.opens td,
   .field :is(input, select, textarea) {
     transition:
-      background-color 140ms var(--ease),
-      border-color 140ms var(--ease),
-      transform 140ms var(--ease);
+      background-color 160ms var(--ease),
+      border-color 160ms var(--ease),
+      color 160ms var(--ease),
+      text-decoration-color 160ms var(--ease),
+      transform 160ms var(--ease);
   }
-  :is(.btn, .segs button, .option):active:not(:disabled, div) {
-    transform: scale(0.97);
+  :is(.btn, .segs button, .option, .applied button, .calendar button, .close):active:not(
+      :disabled,
+      div
+    ) {
+    transform: scale(0.95);
+  }
+  .close:hover {
+    transform: rotate(90deg);
+  }
+  .row::after {
+    transition: inset-inline-end 160ms var(--ease);
+  }
+  .row:hover::after {
+    inset-inline-end: 4px;
   }
   a.figure {
     transition:
-      background-color 180ms var(--ease),
-      transform 180ms var(--ease);
+      box-shadow 200ms var(--ease),
+      background-color 200ms var(--ease),
+      transform 200ms var(--ease);
   }
   a.figure:hover {
-    transform: translateY(-3px);
+    transform: translateY(-4px);
+    box-shadow: 0 8px 20px #0000001a;
   }
-  .page > * {
-    animation: enter 260ms var(--ease);
+  .check input {
+    transition: transform 160ms var(--ease);
   }
-  .panel,
-  .dialog {
-    animation: enter 220ms var(--ease);
+  .check input:active {
+    transform: scale(0.8);
   }
+  .tabs a::after {
+    transition: transform 260ms var(--ease);
+  }
+  .tabs a:hover:not([aria-current])::after {
+    transform: scaleX(0.4);
+  }
+
+  /* figures grow */
   .bar i {
     transform-origin: left;
-    animation: grow 600ms var(--ease);
+    animation: grow 700ms var(--ease) backwards 160ms;
+    transition: width 400ms var(--ease);
   }
   [dir='rtl'] .bar i {
     transform-origin: right;
+  }
+  .chart .hit {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: rise 500ms var(--ease) backwards;
+  }
+  .chart .hit rect {
+    transition:
+      y 300ms var(--ease),
+      height 300ms var(--ease);
+  }
+  .chart polyline {
+    animation: draw 1100ms var(--ease);
   }
   .waiting-line {
     animation: wait 1.2s ease-in-out infinite alternate;
   }
 }
+@media (prefers-reduced-motion: no-preference) and (max-width: 820px) {
+  .menu {
+    transition:
+      opacity 180ms var(--ease),
+      transform 220ms var(--ease),
+      visibility 0s 220ms;
+  }
+  .menu-open .menu {
+    transition:
+      opacity 180ms var(--ease),
+      transform 220ms var(--ease);
+  }
+  .menu-button path {
+    transition:
+      transform 220ms var(--ease),
+      opacity 120ms var(--ease);
+  }
+  .panel {
+    animation-name: from-below;
+  }
+  .panel.leaving {
+    animation-name: to-below;
+  }
+}
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(12px);
+  }
+}
+@keyframes enter-side {
+  from {
+    opacity: 0;
+    transform: translateX(calc(-10px * var(--way, 1)));
+  }
+}
+@keyframes from-start {
+  from {
+    margin-inline-start: -310px;
+    opacity: 0;
+  }
+}
+@keyframes from-end {
+  from {
+    margin-inline-end: -456px;
+    opacity: 0.4;
+  }
+}
+@keyframes to-end {
+  to {
+    margin-inline-end: -456px;
+    opacity: 0.4;
+  }
+}
+@keyframes from-below {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes to-below {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: scaleY(0.9);
+  }
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+@keyframes shrink {
+  to {
+    opacity: 0;
+    transform: scale(0.95);
   }
 }
 @keyframes grow {
   from {
     transform: scaleX(0);
+  }
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
   }
 }
 @keyframes wait {

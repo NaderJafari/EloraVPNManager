@@ -3,12 +3,13 @@ import { m } from 'ui/i18n';
 const groups = [
   {
     items: [
-      { title: m('Waiting'), page: 'waiting' },
-      { title: m('Dashboard'), page: 'dashboard' }
+      { title: m('Waiting'), icon: 'waiting', page: 'waiting' },
+      { title: m('Dashboard'), icon: 'dashboard', page: 'dashboard' }
     ]
   },
   {
     title: m('Customers'),
+    icon: 'customers',
     items: [
       { title: m('Users'), page: 'users' },
       { title: m('Accounts'), page: 'accounts' },
@@ -17,6 +18,7 @@ const groups = [
   },
   {
     title: m('Money'),
+    icon: 'money',
     items: [
       { title: m('Orders'), page: 'orders' },
       { title: m('Payments'), page: 'payments' },
@@ -26,6 +28,7 @@ const groups = [
   },
   {
     title: m('Selling'),
+    icon: 'selling',
     items: [
       { title: m('Services'), page: 'services' },
       { title: m('Discount Codes'), page: 'discounts' },
@@ -35,6 +38,7 @@ const groups = [
   },
   {
     title: m('Servers'),
+    icon: 'servers',
     items: [
       { title: m('Zones'), page: 'zones', owner: true },
       { title: m('Hosts'), page: 'hosts', owner: true },
@@ -44,6 +48,7 @@ const groups = [
   },
   {
     title: m('Panel'),
+    icon: 'panel',
     items: [
       { title: m('Activity Log'), page: 'activity', owner: true },
       { title: m('Admins'), page: 'admins', owner: true },

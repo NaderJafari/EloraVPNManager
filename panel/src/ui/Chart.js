@@ -75,6 +75,7 @@ const Chart = ({ label, series, rows, line }) => {
         ))}
         {line && (
           <polyline
+            pathLength="1"
             fill="none"
             stroke={series[0].color}
             strokeWidth="2"
@@ -84,7 +85,7 @@ const Chart = ({ label, series, rows, line }) => {
         {rows.map((row, i) => {
           let from = 0;
           return (
-            <g key={i} className="hit">
+            <g key={i} className="hit" style={{ animationDelay: `${i * 12}ms` }}>
               <title>{row.title}</title>
               <rect x={middle(i) - slot / 2} y={0} width={slot} height={BASE} fill="transparent" />
               {!line &&

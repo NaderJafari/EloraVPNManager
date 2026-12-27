@@ -6,6 +6,7 @@ import { refreshAll } from './data';
 import { errorText, fieldErrors } from './errors';
 import { t } from './i18n';
 import { Button, Note, notify } from './kit';
+import { useLeave } from './leave';
 
 /** The place beside the page where a form opens. Without a frame the form is drawn where it is. */
 export const PanelSlot = createContext(null);
@@ -13,6 +14,7 @@ export const PanelSlot = createContext(null);
 export const Panel = ({ title, note, busy, onClose, children }) => {
   const slot = useContext(PanelSlot);
   const box = useRef();
+  useLeave(box);
   const id = useId();
 
   useEffect(() => {

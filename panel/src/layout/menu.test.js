@@ -29,3 +29,20 @@ test('the heading of the open page is open', () => {
   expect(link('Orders')).toHaveAttribute('aria-current', 'page');
   expect(link('Users')).toBeNull();
 });
+
+test('small, it shows icons, and the pages of a heading open beside them', async () => {
+  const onToggle = jest.fn();
+  const onOpen = jest.fn();
+  renderWithStore(<Menu current="orders" small onToggle={onToggle} onOpen={onOpen} />, {
+    me: ADMIN
+  });
+  expect(link('Orders')).toBeNull();
+  await userEvent.click(heading('Money'));
+  expect(link('Orders')).toBeInTheDocument();
+  await userEvent.keyboard('{Escape}');
+  expect(link('Orders')).toBeNull();
+  await userEvent.click(heading('Search'));
+  expect(onOpen).toHaveBeenCalled();
+  await userEvent.click(heading('Menu'));
+  expect(onToggle).toHaveBeenCalled();
+});

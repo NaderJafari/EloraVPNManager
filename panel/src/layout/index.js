@@ -22,6 +22,7 @@ import useWork from 'pages/waiting/useWork';
 import { saveMe } from 'store/action/me';
 import { num } from 'ui/format';
 import { clearSession, language, t } from 'ui/i18n';
+import Icon from 'ui/Icon';
 import { notifyError } from 'ui/kit';
 import { SideList, useIsPhone } from 'ui/List';
 import Mark from 'ui/Mark';
@@ -49,22 +50,31 @@ const SIDE_LISTS = Object.fromEntries(
   ].map((list) => [list.path, list])
 );
 
-const HIDDEN = 'elora_menu_hidden';
+const SMALL = 'elora_menu_hidden';
 
-const SearchBox = () => {
+const SearchBox = ({ small, onOpen }) => {
   const navigate = useNavigate();
   const [text, setText] = useState('');
+  const box = useRef();
   return (
     <form
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!text.trim()) return;
+        if (small) onOpen();
+        if (small || !text.trim()) {
+          box.current.focus();
+          return;
+        }
         navigate(`/search?q=${encodeURIComponent(text.trim())}`);
         setText('');
       }}
     >
+      <button type="submit" aria-label={t('Search')} title={small ? t('Search') : undefined}>
+        <Icon name="search" />
+      </button>
       <input
+        ref={box}
         type="search"
         dir="auto"
         data-search
@@ -78,7 +88,8 @@ const SearchBox = () => {
   );
 };
 
-export const Menu = ({ current }) => {
+/** `small` shows only the icons; the pages of a heading then open beside it. */
+export const Menu = ({ current, small, onToggle, onOpen }) => {
   const waiting = useWork(60000).data?.total;
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -88,7 +99,34 @@ export const Menu = ({ current }) => {
   // one group is open at a time: that of the page, until the admin opens another
   const home = groups.find(({ items }) => items.some(({ page }) => page === current))?.title;
   const [open, setOpen] = useState({ home, title: home });
-  if (open.home !== home) setOpen({ home, title: home });
+  const [beside, setBeside] = useState(null);
+  if (open.home !== home) {
+    setOpen({ home, title: home });
+    setBeside(null);
+  }
+  const shown = small ? beside : open.title;
+
+  const press = (title, count, { currentTarget }) => {
+    const next = title === shown ? null : title;
+    if (!small) {
+      setOpen({ home, title: next });
+      return;
+    }
+    const top = Math.min(
+      currentTarget.getBoundingClientRect().top,
+      window.innerHeight - count * 36 - 64
+    );
+    currentTarget.closest('h2').nextSibling.style.setProperty('--top', `${Math.max(8, top)}px`);
+    setBeside(next);
+  };
+
+  const box = useRef();
+  useEffect(() => {
+    if (!beside) return undefined;
+    const close = ({ target }) => box.current.contains(target) || setBeside(null);
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [beside]);
 
   const other = language() === 'fa' ? 'en' : 'fa';
   // the answer sets the language of the panel
@@ -98,48 +136,92 @@ export const Menu = ({ current }) => {
     clearSession();
     navigate('/login');
   };
+  const name = (text) => (small ? text : undefined);
 
   return (
-    <nav className="menu ui" aria-label={t('Main')}>
-      <div className="brand">
-        <Mark />
-        {t('Elora')}
-      </div>
-      <SearchBox />
-      {groups.map(({ title, items }) => (
+    <nav
+      ref={box}
+      className="menu ui"
+      aria-label={t('Main')}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !beside) return;
+        event.preventDefault();
+        setBeside(null);
+      }}
+    >
+      {onToggle && (
+        <div className="head">
+          <button
+            type="button"
+            aria-label={t('Menu')}
+            aria-expanded={!small}
+            title={small ? t('Open the side bar') : t('Make the side bar small')}
+            onClick={() => {
+              setBeside(null);
+              onToggle();
+            }}
+          >
+            <Icon name="side" />
+          </button>
+          <span className="label">
+            <Mark />
+            {t('Elora')}
+          </span>
+        </div>
+      )}
+      <SearchBox small={small} onOpen={onOpen} />
+      {groups.map(({ title, icon, items }) => (
         <div key={items[0].page}>
           {title && (
             <h2>
               <button
                 type="button"
                 className={title === home ? 'home' : undefined}
-                aria-expanded={title === open.title}
-                onClick={() => setOpen({ home, title: title === open.title ? null : title })}
+                aria-expanded={title === shown}
+                title={title === shown ? undefined : name(t(title))}
+                onClick={(event) => press(title, items.length, event)}
               >
-                {t(title)}
+                <Icon name={icon} />
+                <span className="label">{t(title)}</span>
               </button>
             </h2>
           )}
-          <div className="group" hidden={Boolean(title) && title !== open.title}>
-            {items.map((item) => (
-              <Link
-                key={item.page}
-                to={`/${item.page}`}
-                aria-current={item.page === current ? 'page' : undefined}
-              >
-                {t(item.title)}
-                {item.page === 'waiting' && waiting > 0 && <b>{num(waiting)}</b>}
-              </Link>
-            ))}
+          <div
+            className={title ? 'group' : undefined}
+            data-title={title && t(title)}
+            aria-hidden={(title && title !== shown) || undefined}
+          >
+            <div>
+              {items.map((item) => (
+                <Link
+                  key={item.page}
+                  to={`/${item.page}`}
+                  title={item.icon && name(t(item.title))}
+                  aria-current={item.page === current ? 'page' : undefined}
+                  onClick={() => setBeside(null)}
+                >
+                  {item.icon && <Icon name={item.icon} />}
+                  <span className="label">{t(item.title)}</span>
+                  {item.page === 'waiting' && waiting > 0 && <b>{num(waiting)}</b>}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       ))}
       <hr />
-      <button type="button" onClick={switchLanguage} lang={other}>
-        {other === 'fa' ? 'فارسی' : 'English'}
+      <button
+        type="button"
+        onClick={switchLanguage}
+        lang={other}
+        title={name(other === 'fa' ? 'فارسی' : 'English')}
+      >
+        <Icon name="language" />
+        <span className="label">{other === 'fa' ? 'فارسی' : 'English'}</span>
       </button>
-      <button type="button" onClick={logout}>
-        {t('Log out')}
+      <button type="button" onClick={logout} title={name(t('Log out'))}>
+        <Icon name="logout" />
+        <span className="label">{t('Log out')}</span>
       </button>
     </nav>
   );
@@ -163,7 +245,7 @@ const useShortcuts = (trail, openMenu) => {
   useEffect(() => {
     const press = (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-      if (isTyping(event) || document.querySelector('.panel, dialog[open], [role=dialog]')) return;
+      if (isTyping(event) || document.querySelector('dialog[open], [role=dialog]')) return;
       if (event.key === 'Escape') {
         if (up) navigate(up);
       }
@@ -183,7 +265,7 @@ const useShortcuts = (trail, openMenu) => {
 const Main = () => {
   const location = useLocation();
   const [titles, setTitles] = useState({});
-  const [hidden, setHidden] = useState(() => localStorage.getItem(HIDDEN) === 'yes');
+  const [small, setSmall] = useState(() => localStorage.getItem(SMALL) === 'yes');
   const [open, setOpen] = useState(false);
   const isPhone = useIsPhone();
   const [slot, setSlot] = useState(null);
@@ -210,20 +292,16 @@ const Main = () => {
     page.current.scrollTop = 0;
   }, [location.pathname]);
 
-  const hide = (value) => {
-    setHidden(value);
-    if (value) localStorage.setItem(HIDDEN, 'yes');
-    else localStorage.removeItem(HIDDEN);
-  };
-  const toggleMenu = () => {
-    if (isPhone) setOpen(!open);
-    else hide(!hidden);
+  const toggleSmall = () => {
+    if (small) localStorage.removeItem(SMALL);
+    else localStorage.setItem(SMALL, 'yes');
+    setSmall(!small);
   };
 
   const showMenu = useCallback(() => {
     // drawn at once, so that the search box can take the focus
     flushSync(() => {
-      setHidden(false);
+      setSmall(false);
       if (isPhone) setOpen(true);
     });
   }, [isPhone]);
@@ -237,18 +315,32 @@ const Main = () => {
   return (
     <TitleContext.Provider value={setTitle}>
       <PanelSlot.Provider value={slot}>
-        <div className={`shell ${hidden ? 'menu-off' : ''} ${open ? 'menu-open' : ''}`}>
-          <Menu current={activePage(root.pathname)} />
+        <div
+          className={`shell ${small && !isPhone ? 'menu-small' : ''} ${open ? 'menu-open' : ''}`}
+        >
+          <Menu
+            current={activePage(root.pathname)}
+            small={small && !isPhone}
+            onToggle={isPhone ? undefined : toggleSmall}
+            onOpen={showMenu}
+          />
           <div className="desk">
             <nav className="path ui" aria-label={t('Path')}>
-              <button
-                type="button"
-                className="menu-button"
-                aria-expanded={isPhone ? open : !hidden}
-                onClick={toggleMenu}
-              >
-                {t('Menu')}
-              </button>
+              {isPhone && (
+                <button
+                  type="button"
+                  className="menu-button"
+                  aria-label={t('Menu')}
+                  aria-expanded={open}
+                  onClick={() => setOpen(!open)}
+                >
+                  <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M4 7h16" />
+                    <path d="M4 12h16" />
+                    <path d="M4 17h16" />
+                  </svg>
+                </button>
+              )}
               {trail.map(({ pathname, search }, i) =>
                 i === trail.length - 1 ? (
                   <span key={pathname} aria-current="page">

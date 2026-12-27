@@ -4,10 +4,12 @@ import HttpService from 'components/httpService';
 import { refreshAll } from './data';
 import { t } from './i18n';
 import { Button, notify, notifyError } from './kit';
+import { useLeave } from './leave';
 
 /** Without `onClose` only a button inside it closes it. */
 export const Dialog = ({ title, onClose, children }) => {
   const box = useRef();
+  useLeave(box, document.body);
   const id = useId();
   useEffect(() => {
     const { current } = box;

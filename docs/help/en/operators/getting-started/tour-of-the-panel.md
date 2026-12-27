@@ -5,7 +5,7 @@ Ten minutes to learn where everything is and how the lists work.
 ## Steps
 
 1. Open the address of the panel and sign in with your own user name and password. By default you are signed out after 24 hours. To leave earlier, press **Log out** at the bottom of the menu.
-2. Look at the menu beside the page. Press a heading, such as **Customers** or **Money**, to see its pages. One heading is open at a time, and the one of the page you are on opens by itself. The **Menu** button at the top closes and opens it, so the page gets more room.
+2. Look at the menu beside the page. Press a heading, such as **Customers** or **Money**, to see its pages. One heading is open at a time, and the one of the page you are on opens by itself. On a computer, the icon at the top of the menu makes it small, so the page gets more room: only the icons stay, and pressing one opens its pages beside it. On a phone, the button with three lines opens and closes the menu.
 
 | Group | Pages | What they are for |
 |---|---|---|
