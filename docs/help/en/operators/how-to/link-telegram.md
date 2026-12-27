@@ -10,7 +10,7 @@ Connect your Telegram account to your admin login. Then the bot sends you alerts
 
 ## Link your account
 
-1. Open **My profile** in the menu, then the **Telegram** tab.
+1. Open **Panel** in the menu, then **My profile**, then the **Telegram** tab.
 2. Press **Link Telegram**, enter your password and press **Create link**.
 3. Press **Open in Telegram**. If Telegram is on another device, copy the link and open it there. The link works once, for 10 minutes.
 4. Press Start in the bot. It answers «✅ این حساب تلگرام به مدیر … وصل شد.» (this Telegram account was linked to the admin).

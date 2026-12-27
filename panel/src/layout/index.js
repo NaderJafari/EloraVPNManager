@@ -79,11 +79,17 @@ const SearchBox = () => {
   );
 };
 
-const Menu = ({ current, onHide }) => {
+export const Menu = ({ current, onHide }) => {
   const waiting = useWork(60000).data?.total;
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { role } = useMe();
+  const groups = visibleGroups(role);
+
+  // one group is open at a time: that of the page, until the admin opens another
+  const home = groups.find(({ items }) => items.some(({ page }) => page === current))?.title;
+  const [open, setOpen] = useState({ home, title: home });
+  if (open.home !== home) setOpen({ home, title: home });
 
   const other = language() === 'fa' ? 'en' : 'fa';
   // the answer sets the language of the panel
@@ -101,21 +107,35 @@ const Menu = ({ current, onHide }) => {
         {t('Elora')}
       </div>
       <SearchBox />
-      {visibleGroups(role).map(({ title, items }) => (
+      {groups.map(({ title, items }) => (
         <div key={items[0].page}>
-          {title && <h2>{t(title)}</h2>}
-          {items.map((item) => (
-            <Link
-              key={item.page}
-              to={`/${item.page}`}
-              aria-current={item.page === current ? 'page' : undefined}
-            >
-              {t(item.title)}
-              {item.page === 'waiting' && waiting > 0 && <b>{num(waiting)}</b>}
-            </Link>
-          ))}
+          {title && (
+            <h2>
+              <button
+                type="button"
+                className={title === home ? 'home' : undefined}
+                aria-expanded={title === open.title}
+                onClick={() => setOpen({ home, title: title === open.title ? null : title })}
+              >
+                {t(title)}
+              </button>
+            </h2>
+          )}
+          <div className="group" hidden={Boolean(title) && title !== open.title}>
+            {items.map((item) => (
+              <Link
+                key={item.page}
+                to={`/${item.page}`}
+                aria-current={item.page === current ? 'page' : undefined}
+              >
+                {t(item.title)}
+                {item.page === 'waiting' && waiting > 0 && <b>{num(waiting)}</b>}
+              </Link>
+            ))}
+          </div>
         </div>
       ))}
+      <hr />
       <button type="button" onClick={switchLanguage} lang={other}>
         {other === 'fa' ? 'فارسی' : 'English'}
       </button>

@@ -8,7 +8,7 @@ From a fresh install to your first sale. Do the steps in this order, because eac
 2. In the panel open **Settings** and choose the **Telegram Bot** tab. Enter the two tokens, your user name, which customers see as support, and the user name of the customer bot. If you have a channel, make the customer bot an admin of it and enter the channel too. Press **Save**.
 3. Choose the **Basic** tab and look at **Subscription address**. The installation has already filled it with your domain. It must be an address customers can reach, and must end with `/api/sub`. Press **Save** only if you changed it.
 4. Press **Restart server** and wait a minute.
-5. Link your own Telegram, or nobody gets the receipts. Open **My profile** in the menu, choose the **Telegram** tab and press **Link Telegram**. Then open the payment bot too and press Start.
+5. Link your own Telegram, or nobody gets the receipts. Open **Panel** in the menu, then **My profile**, choose the **Telegram** tab and press **Link Telegram**. Then open the payment bot too and press Start.
 6. Send `/start` to the customer bot once more. This makes your own customer record, which you need in step 9.
 7. Create a zone, add your first server to it, and add its inbounds and inbound configs. The page on adding a server shows each step.
 8. Open **Services** and create a plan with its price, days, data and zones. Customers see only enabled plans.

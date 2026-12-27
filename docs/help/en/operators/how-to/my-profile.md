@@ -4,7 +4,7 @@ Change your own details, password and preferences. Every admin has a profile, an
 
 ## Before you start
 
-- Open **My profile** in the menu.
+- Open **Panel** in the menu, then **My profile**.
 - You cannot change your username. Only another owner can change your role.
 
 ## Change your details

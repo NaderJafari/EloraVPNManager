@@ -155,10 +155,35 @@ body,
   color: #bdbdb7;
 }
 .menu h2 {
-  font-size: 14px;
-  font-weight: 500;
-  color: #b5b5ae;
-  margin: 12px 20px 2px;
+  font-size: 16px;
+  margin: 0;
+}
+.menu h2 button::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 4px;
+  border: solid #b5b5ae;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.menu h2 [aria-expanded='true']::after {
+  transform: translateY(2px) rotate(225deg);
+}
+/* the closed group that holds the open page */
+.menu .home[aria-expanded='false'] {
+  color: var(--yellow);
+}
+.menu h2 + .group {
+  margin-bottom: 8px;
+}
+.menu h2 + .group a {
+  padding-inline-start: 28px;
+}
+.menu hr {
+  border: 0;
+  border-top: 1px solid #3d3d39;
+  margin: 12px 20px;
 }
 .menu a,
 .menu button {

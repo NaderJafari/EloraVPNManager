@@ -1,6 +1,6 @@
 # Activity Log
 
-See what customers, admins and Elora itself did: purchases, top-ups, changes in the panel, automatic work and every use of the customer bot. Open **Activity Log** in the menu of the panel. Only owners see it.
+See what customers, admins and Elora itself did: purchases, top-ups, changes in the panel, automatic work and every use of the customer bot. Open **Panel** in the menu, then **Activity Log**. Only owners see it.
 
 The log starts empty. It holds what happened after the version that added it was installed, and nothing older.
 

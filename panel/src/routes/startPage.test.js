@@ -97,7 +97,8 @@ test('the login form says how long to wait after too many tries', async () => {
 test('the menu opens the profile', async () => {
   signIn();
   open('/dashboard');
-  await userEvent.click(await screen.findByRole('link', { name: 'My profile' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Panel' }));
+  await userEvent.click(screen.getByRole('link', { name: 'My profile' }));
   expect(address()).toBe('/profile');
 }, 20000);
 
