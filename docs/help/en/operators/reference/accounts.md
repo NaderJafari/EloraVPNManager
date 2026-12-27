@@ -16,7 +16,7 @@ Above the list are the numbers of active, disabled and all accounts. Test accoun
 
 ## Actions
 
-At the top of the list, **New account** makes an account by hand and **Extend all active accounts** gives days or data to everyone at once. Press a row to open the page of an account. The other actions are there.
+At the top of the list, **New account** makes an account by hand. Press a row to open the page of an account. The other actions are there.
 
 - **Renew** or **Sell a reserve** opens a new order for this account.
 - **Add time** adds days at once, without an order. An account that ended counts from now, and turns on again if it has data left.
@@ -49,7 +49,6 @@ At the top of the list, **New account** makes an account by hand and **Extend al
 - When you change the zone, the link stays the same, but the customer must update the subscription in their app.
 - Changing the UUID stops the current link and changes all keys of the customer on the servers. Send the customer the new one.
 - An account with a paid reserve cannot be deleted. Cancel the reserve order first.
-- **Extend all active accounts** changes every active account except test accounts, and sends each customer a message. It cannot be undone. If no answer comes, look at a few accounts before you try again: they may be extended already.
 
 ## Related pages
 

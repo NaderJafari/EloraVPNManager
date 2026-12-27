@@ -5,7 +5,6 @@ import { t } from 'ui/i18n';
 import { Button } from 'ui/kit';
 import { List } from 'ui/List';
 import AccountForm from './AccountForm';
-import ExtendAll from './ExtendAll';
 import { accountList } from './list';
 
 const Counts = () => {
@@ -30,24 +29,19 @@ const Counts = () => {
 };
 
 const Accounts = () => {
-  const [open, setOpen] = useState(null);
-  const close = () => setOpen(null);
+  const [adding, setAdding] = useState(false);
   return (
     <div className="ui">
       <List
         list={accountList}
         head={<Counts />}
         actions={
-          <>
-            <Button onClick={() => setOpen('extend')}>{t('Extend all active accounts')}</Button>
-            <Button kind="pri" onClick={() => setOpen('new')}>
-              {t('New account')}
-            </Button>
-          </>
+          <Button kind="pri" onClick={() => setAdding(true)}>
+            {t('New account')}
+          </Button>
         }
       />
-      {open === 'new' && <AccountForm onClose={close} />}
-      {open === 'extend' && <ExtendAll onClose={close} />}
+      {adding && <AccountForm onClose={() => setAdding(false)} />}
     </div>
   );
 };
