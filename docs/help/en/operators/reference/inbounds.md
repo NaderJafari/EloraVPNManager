@@ -86,7 +86,7 @@ Some types have fewer fields. Besides the name, the inbound, the address, the po
 - Not every app reads every type. Try a new type in the apps that your customers use, with **Develop (test only)** on, before you show it to them.
 - Shadowsocks 2022 with ChaCha is not supported, because it has one key for everybody. Choose an AES method in x-ui.
 - An older 3x-ui may not have all of these types. Update it if a type is missing there.
-- If an inbound of a type that is new here (Shadowsocks 2022, Hysteria, TUIC, MASQUE or MTProto) was already in Elora before this version, Elora gives its customers new keys at the first cleanup, some minutes after the update. Links that you copied straight from x-ui then stop working. Send customers their subscription link.
+- If an inbound of a type that is new here (Shadowsocks 2022, Hysteria, TUIC, MASQUE or MTProto) was already in Elora before this version, Elora gives its customers new keys at the first cleanup, some minutes after the update. Links that you copied straight from x-ui then stop working. Send customers their subscription link; for MTProto, send the new `tg://` link (see "Rules and limits").
 - For any other type, for example WireGuard, the link shows the reason, and customers do not get it.
 
 ### A link with fixed values
