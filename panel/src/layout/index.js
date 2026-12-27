@@ -235,20 +235,16 @@ const GO_TO = {
 
 const isTyping = ({ target }) => /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName);
 
-/** `/` searches, `g` then a letter opens a page, Escape goes one step up the path. */
-const useShortcuts = (trail, openMenu) => {
+/** `/` searches, `g` then a letter opens a page. */
+const useShortcuts = (openMenu) => {
   const navigate = useNavigate();
   const last = useRef(0);
-  const up = trail[trail.length - 2];
   useEffect(() => {
     const press = (event) => {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isTyping(event) || document.querySelector('dialog[open], [role=dialog]')) return;
-      if (event.key === 'Escape') {
-        if (up) navigate(up);
-      }
       // the place of the key: a Persian keyboard sends other letters
-      else if (event.code === 'Slash' && !event.shiftKey) {
+      if (event.code === 'Slash' && !event.shiftKey) {
         event.preventDefault();
         openMenu();
         document.querySelector('[data-search]')?.focus();
@@ -257,7 +253,7 @@ const useShortcuts = (trail, openMenu) => {
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
-  }, [navigate, openMenu, up]);
+  }, [navigate, openMenu]);
 };
 
 const Main = () => {
@@ -303,7 +299,7 @@ const Main = () => {
       if (isPhone) setOpen(true);
     });
   }, [isPhone]);
-  useShortcuts(trail, showMenu);
+  useShortcuts(showMenu);
 
   const root = trail[0];
   // beside a record and its pages, not beside a form that needs the width
