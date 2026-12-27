@@ -15,7 +15,7 @@ const TOPUP = {
   user: { id: 7, first_name: 'Ali', balance: 1000 },
   order_id: null,
   payment_account_id: 2,
-  payment_account: { id: 2, bank_name: 'Mellat' },
+  payment_account: { id: 2, bank_name: 'Mellat', card_number: '1111222233334444' },
   paid_at: '2026-05-01T10:00:00',
   created_at: '2026-05-01T10:00:00',
   modified_at: '2026-05-01T10:00:00',
@@ -140,4 +140,10 @@ test.each([
   expect(patch).not.toHaveBeenCalled();
   await press(action, true);
   await waitFor(() => expect(patch).toHaveBeenCalledWith('payments/5/verify', { verify }));
+});
+
+test('a payment shows the card that was paid', async () => {
+  server(TOPUP);
+  open('/payments/5');
+  expect(await screen.findByText(/1111222233334444/)).toBeInTheDocument();
 });

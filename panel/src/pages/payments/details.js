@@ -9,7 +9,7 @@ import { refreshAll, useGet } from 'ui/data';
 import { errorText } from 'ui/errors';
 import { NumberField } from 'ui/fields';
 import { id as numberOf, listed, num, when } from 'ui/format';
-import { m, t } from 'ui/i18n';
+import { ltr, m, t } from 'ui/i18n';
 import { Amount, Button, Facts, Name, Note, notify, Row, Status, statusText } from 'ui/kit';
 import { Loaded, Record } from 'ui/Record';
 import { useTitle } from 'ui/title';
@@ -140,6 +140,7 @@ const Details = ({ payment }) => {
             <p>
               {listed(
                 payment.payment_account?.bank_name || t('No payment account'),
+                payment.payment_account?.card_number && ltr(payment.payment_account.card_number),
                 when(payment.paid_at)
               )}
             </p>

@@ -9,7 +9,7 @@ A payment is money a customer sent you. A paid payment adds its amount to the ba
 | **User** | The customer |
 | **Amount** | The amount in Toman. A bot request that is still waiting shows the customer's own amount with **submitted** under it |
 | **Order** | The order the payment is linked to, if any |
-| **Bank account** | The account that received the money |
+| **Bank account** | The account that received the money, and its card number |
 | **Status** | The status, and under it the method |
 | **Verified by** | Who approved or rejected the payment, for example **Approved by sara**. If that is not known, who marked it as verified, and when |
 | **Paid** | The payment date, and under it when the row last changed |

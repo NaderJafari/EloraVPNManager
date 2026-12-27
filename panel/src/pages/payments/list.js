@@ -1,5 +1,5 @@
 import { id, num, when } from 'ui/format';
-import { m, t } from 'ui/i18n';
+import { ltr, m, t } from 'ui/i18n';
 import { Amount, Name, Status, Two } from 'ui/kit';
 import BankField, { BankName } from './BankField';
 import { METHODS, methodName, PAYMENT_STATUSES, verifyState, waitsForApproval } from './rules';
@@ -69,7 +69,15 @@ export const paymentList = {
         )
     },
     { head: m('Order'), cell: ({ order_id: order }) => (order ? id(order) : '') },
-    { head: m('Bank account'), cell: ({ payment_account: account }) => account?.bank_name || '' },
+    {
+      head: m('Bank account'),
+      cell: ({ payment_account: account }) =>
+        account && (
+          <Two sub={account.card_number && ltr(account.card_number)}>
+            <bdi>{account.bank_name}</bdi>
+          </Two>
+        )
+    },
     {
       head: m('Status'),
       cell: ({ status, method }) => (
