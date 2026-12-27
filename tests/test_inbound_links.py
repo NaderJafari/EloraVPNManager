@@ -151,7 +151,8 @@ def _build_inbound_links(
 
         inbound_address = address if address else inbound_config.address
         if resolve:
-            inbound_address = _get_ip(inbound_address)
+            if not address:  # changed since: a caller's name is not looked up
+                inbound_address = _get_ip(inbound_address)
             remark = inbound_config.remark + " " + inbound_config.address
         else:
             remark = inbound_config.remark
@@ -351,6 +352,26 @@ class SameAnswersTest(unittest.TestCase):
                 options = dict(develop=develop, address=address, resolve=resolve)
                 with self.subTest(zone=zone, plain=plain, info=info, **options):
                     self.check(zone, plain=plain, info=info, **options)
+
+    def test_only_names_from_the_admin_are_looked_up(self):
+        def answer(**options):
+            with patch("socket.gethostbyname", side_effect=fake_lookup) as lookup:
+                body = sub(
+                    UUID % 1,
+                    request=None,
+                    plain=True,
+                    info=False,
+                    db=self.db,
+                    **options,
+                ).body.decode()
+            return body, {call.args[0] for call in lookup.call_args_list}
+
+        body, names = answer(resolve=True, address="over.example.com")
+        self.assertIn("@over.example.com:", body)
+        self.assertEqual(names, set())
+        own = {link.address for link in get_links_of_zone(self.db, 1) if is_shown(link)}
+        self.assertEqual(answer(resolve=True)[1], own)
+        self.assertEqual(answer(address="over.example.com")[1], set())
 
     def test_the_number_of_links(self):
         shown = self.check(1, plain=True, info=False)

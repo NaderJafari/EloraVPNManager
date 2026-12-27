@@ -33,7 +33,7 @@ Add these to the end of the link, for example `?plain=true`. They are for you, n
 | `plain=true` | Gives the connections as readable text. The browser saves a file: open it in a text editor |
 | `develop=true` | Adds the connections marked **Develop (test only)** |
 | `address=` | Puts one address in all connections, to test it |
-| `resolve=true` | Replaces domains with their IP address |
+| `resolve=true` | Replaces domains with their IP address. An address from `address=` stays as you wrote it |
 | `q=` | Keeps only the connections that match the text, also in values that come from x-ui |
 | `info=true` or `info=false` | Adds or removes the text line at the start |
 
