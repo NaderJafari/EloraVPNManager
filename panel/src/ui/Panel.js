@@ -132,7 +132,8 @@ export const PageForm = ({ initial, schema, save, submit, clear, children }) => 
 
 /**
  * A form beside the page. `save(values)` returns a promise; when the server refuses, its reason
- * stays in the form, and what was typed too.
+ * stays in the form, and what was typed too. `submit` is the text of the button, or gives it from
+ * the values.
  */
 export const FormPanel = ({
   title,
@@ -171,7 +172,7 @@ export const FormPanel = ({
               busy={form.isSubmitting}
               disabled={!canSubmit(form.values)}
             >
-              {submit || t('Save')}
+              {(typeof submit === 'function' ? submit(form.values) : submit) || t('Save')}
             </Button>
             <Button disabled={form.isSubmitting} onClick={onClose}>
               {t('Cancel')}

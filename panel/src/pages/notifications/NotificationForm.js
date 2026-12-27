@@ -84,10 +84,13 @@ const NotificationForm = ({ notification, customer, onClose }) => {
   return (
     <FormPanel
       title={notification ? t('Edit notification') : t('New notification')}
-      initial={notification || { ...EMPTY, user_id: customer?.id || null }}
+      initial={
+        // from the page of a customer it waits, until the admin ticks the box
+        notification || { ...EMPTY, user_id: customer?.id || null, approve: !customer }
+      }
       schema={schema}
       save={save}
-      submit={notification ? t('Save') : t('Send')}
+      submit={({ approve }) => (notification || !approve ? t('Save') : t('Send'))}
       onClose={onClose}
     >
       {({ errors, setFieldValue }) => (

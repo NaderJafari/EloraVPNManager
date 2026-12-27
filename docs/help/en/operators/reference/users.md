@@ -39,7 +39,7 @@ At the top of the list, **New user** adds a customer and **Message several users
 - **New order** sells a plan to this customer.
 - **New account** makes an account without an order. No money is taken.
 - **Add or take money** corrects the balance or gives a bonus, with a reason.
-- **Send notification** sends one message to this customer in the bot.
+- **Send notification** writes one message to this customer in the bot. Tick **Approve and send** to send it. Without that it waits on the **Notifications** page.
 - **Delete** removes a customer who never had an order, a payment or a transaction.
 
 ## Fields
