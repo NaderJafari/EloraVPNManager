@@ -461,6 +461,7 @@ class ApiTest(FollowingCase):
 
     def test_a_name_is_never_missing(self):
         self.inbound.remark = None
+        self.db.commit()
         link = self.add()
         self.assertEqual(name_of(link), "")
         self.assertEqual(self.names(), [""])

@@ -1,6 +1,7 @@
 import base64
 import secrets
 import socket
+from datetime import datetime, timezone
 from typing import Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -14,6 +15,7 @@ from src.inbounds.accounts import address_of
 from src.inbounds.keys import TUNNELS
 from src.inbounds.links import (
     get_links_of_zone,
+    is_shared,
     is_shown,
     name_of,
     values_of,
@@ -28,6 +30,7 @@ from src.subscription.service import (
     page_headers,
     supports_subscription_headers,
     wants_page,
+    why_ended,
 )
 
 router = APIRouter()
@@ -117,6 +120,10 @@ def sub(
         )
 
     links = get_links_of_zone(db=db, host_zone_id=db_account.host_zone_id, q=q)
+
+    if why_ended(db_account, datetime.now(timezone.utc)):
+        # x-ui cannot turn this customer off on an account that everybody uses
+        links = [link for link in links if not is_shared(link)]
 
     rows = []
     show_legacy_info = (

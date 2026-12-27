@@ -2,7 +2,12 @@ import copy
 import json
 import unittest
 
-from src.inbounds.remote import RemoteInbound, UnreadableInbound, read_inbound
+from src.inbounds.remote import (
+    RemoteInbound,
+    UnreadableInbound,
+    is_available,
+    read_inbound,
+)
 from tests.test_x25519 import PRIVATE, PUBLIC
 
 SECRETS = {
@@ -850,6 +855,21 @@ class ReadInboundTests(unittest.TestCase):
                 self.assertEqual(
                     read_inbound(obj, option), RemoteInbound(7, "Office", expected)
                 )
+
+    def test_every_type_of_x_ui_has_an_example_and_can_be_added(self):
+        types = {expected["protocol"] for _, _, expected in EXAMPLES.values()}
+        self.assertEqual(
+            types,
+            set(
+                "vless vmess trojan shadowsocks hysteria tuic masque mtproto "
+                "wireguard amneziawg http mixed tunnel tun".split()
+            ),
+        )
+        for protocol in types:
+            self.assertTrue(is_available({"protocol": protocol}), protocol)
+        self.assertFalse(is_available({"protocol": "new"}))
+        chacha = {"method": "2022-blake3-chacha20-poly1305"}
+        self.assertFalse(is_available({"protocol": "shadowsocks", "settings": chacha}))
 
     def test_no_server_secret_survives_for_any_type(self):
         for obj, option in ALL_EXAMPLES:

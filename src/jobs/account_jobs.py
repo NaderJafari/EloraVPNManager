@@ -31,6 +31,7 @@ from src.inbounds.accounts import (
 from src.inbounds.keys import (
     TUNNELS,
     client_key,
+    has_accounts,
     is_derived,
     is_wrong,
     params_of,
@@ -149,6 +150,10 @@ def delete_client_in_all_inbounds(db, db_account: Account) -> None:
                 logger.info("Skip this inbound: missing or another type in x-ui.")
                 continue
 
+            if not has_accounts(params_of(inbound)):
+                logger.info("Skip this inbound: its type has no accounts.")
+                continue
+
             xui = _get_xui_for_host(db, inbound.host_id, xui_cache, inbound.host)
             if xui is None:
                 continue
@@ -193,6 +198,10 @@ def update_client_in_all_inbounds(
 
             if inbound.paused:
                 logger.info("Skip this inbound: missing or another type in x-ui.")
+                continue
+
+            if not has_accounts(params_of(inbound)):
+                logger.info("Skip this inbound: its type has no accounts.")
                 continue
 
             xui = _get_xui_for_host(db, inbound.host_id, xui_cache, inbound.host)
@@ -273,6 +282,8 @@ def clean_up_inbounds() -> None:
             # a rollback would expire them: a deleted or edited row in mid-run
             db.expunge_all()
             db.commit()  # no transaction stays open while x-ui is asked
+            # the sync job keeps the settings of the others fresh
+            inbounds = [i for i in inbounds if has_accounts(params_of(i))]
             for inbound in one_at_a_time(_to_ask(inbounds, xui_cache)):
                 try:
                     logger.info(
@@ -303,6 +314,9 @@ def clean_up_inbounds() -> None:
                             f"Inbound {inbound.id} is paused, off or edited meanwhile: no cleanup"
                         )
                         continue
+
+                    if not has_accounts(params_of(inbound)):
+                        continue  # known since this reply
 
                     knows_keys = _knows_keys(inbound, saved, remote_inbound)
                     params = params_of(inbound)
@@ -484,6 +498,9 @@ def sync_new_accounts() -> None:
                         )
                         continue
 
+                    if not has_accounts(params_of(inbound)):
+                        continue
+
                     clients = elora_clients(xui, xui.api.clients_in(remote_inbound))
                     # else the same object: this reply could not be read
                     if inbound.settings is not saved:
@@ -568,6 +585,8 @@ def sync_accounts_traffic() -> None:
             # a rollback would expire them: a deleted or edited row in mid-run
             db.expunge_all()
             db.commit()  # no transaction stays open while x-ui is asked
+            # the sync job keeps the settings of the others fresh
+            inbounds = [i for i in inbounds if has_accounts(params_of(i))]
             for inbound in one_at_a_time(_to_ask(inbounds, xui_cache)):
                 host_name = inbound.host.name if inbound.host else str(inbound.host_id)
                 try:

@@ -9,6 +9,8 @@ from uuid import UUID
 from src.inbounds.x25519 import public_key_text
 
 TUNNELS = ("wireguard", "amneziawg")
+SHARED_TYPES = ("http", "mixed")  # everybody uses the same account
+NO_LINK_TYPES = ("tunnel", "tun")
 SHADOWSOCKS_2022_BYTES = {
     "2022-blake3-aes-128-gcm": 16,
     "2022-blake3-aes-256-gcm": 32,
@@ -18,6 +20,11 @@ SHADOWSOCKS_2022_BYTES = {
 def params_of(inbound) -> Dict[str, Any]:
     """Its saved settings, or only the type before the first read."""
     return inbound.settings or {"protocol": inbound.protocol}
+
+
+def has_accounts(params: Dict[str, Any]) -> bool:
+    """Each customer has an account of their own there, so the jobs have work."""
+    return params["protocol"] not in (*SHARED_TYPES, *NO_LINK_TYPES)
 
 
 def _settings(params: Dict[str, Any]) -> Dict[str, Any]:

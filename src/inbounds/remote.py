@@ -12,7 +12,7 @@ import re
 from typing import Any, Dict, List, NamedTuple, Optional
 
 from src.inbounds import writer
-from src.inbounds.keys import SHADOWSOCKS_2022_BYTES
+from src.inbounds.keys import NO_LINK_TYPES, SHADOWSOCKS_2022_BYTES
 from src.inbounds.x25519 import public_key_text
 
 STREAM_PROTOCOLS = ("vmess", "vless", "trojan", "shadowsocks")
@@ -169,7 +169,7 @@ def read_inbound(
 def is_available(params: Dict[str, Any]) -> bool:
     """Elora can add an inbound of this type."""
     method = (params.get("settings") or {}).get("method") or ""
-    return params["protocol"] in writer.TYPES and not (
+    return params["protocol"] in (*writer.TYPES, *NO_LINK_TYPES) and not (
         params["protocol"] == "shadowsocks"
         and method.startswith("2022")
         and method not in SHADOWSOCKS_2022_BYTES

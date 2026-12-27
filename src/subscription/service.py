@@ -174,6 +174,19 @@ def format_traffic_compact(used_bytes: int, limit_bytes: Optional[int]) -> str:
     return f"{used_num}{used_unit}/{limit_num}{limit_unit}"
 
 
+def why_ended(account, now: datetime) -> Optional[str]:
+    """Why the service does not work now, "off", "expired" or "used_up", or None."""
+    if not getattr(account, "enable", True):
+        return "off"
+    expired_at = getattr(account, "expired_at", None)
+    if expired_at is not None and _to_utc(expired_at) <= _to_utc(now):
+        return "expired"
+    limit = int(getattr(account, "data_limit", None) or 0)
+    if 0 < limit <= int(getattr(account, "used_traffic", 0) or 0):
+        return "used_up"
+    return None
+
+
 def build_legacy_status_remark(account, now: Optional[datetime] = None) -> str:
     """Build a short Persian status remark suitable for narrow mobile screens."""
     now_utc = _to_utc(now) if now else datetime.now(timezone.utc)
@@ -183,19 +196,12 @@ def build_legacy_status_remark(account, now: Optional[datetime] = None) -> str:
     limit = int(raw_limit) if raw_limit and int(raw_limit) > 0 else 0
     traffic_str = format_traffic_compact(used, limit)
 
-    enabled = bool(getattr(account, "enable", True))
-    if not enabled:
-        return f"⛔ غیرفعال{_LRM} | {traffic_str}"
+    ended = why_ended(account, now_utc)
+    if ended:
+        text = {"off": "غیرفعال", "expired": "منقضی", "used_up": "اتمام حجم"}[ended]
+        return f"⛔ {text}{_LRM} | {traffic_str}"
 
     expired_at = getattr(account, "expired_at", None)
-    if expired_at is not None:
-        exp_utc = _to_utc(expired_at)
-        if exp_utc <= now_utc:
-            return f"⛔ منقضی{_LRM} | {traffic_str}"
-
-    if limit > 0 and used >= limit:
-        return f"⛔ اتمام حجم{_LRM} | {traffic_str}"
-
     if expired_at is None:
         return f"📊 {traffic_str} | ⏳ نامحدود"
 
@@ -298,14 +304,14 @@ def build_subscription_page(
     limit = int(raw_limit) if raw_limit and int(raw_limit) > 0 else 0
     expired_at = getattr(account, "expired_at", None)
 
-    if not getattr(account, "enable", True):
-        state, ok = "غیرفعال", False
-    elif expired_at is not None and _to_utc(expired_at) <= now_utc:
-        state, ok = "منقضی‌شده", False
-    elif limit and used >= limit:
-        state, ok = "حجم تمام شده", False
-    else:
-        state, ok = "فعال", True
+    ended = why_ended(account, now_utc)
+    ok = ended is None
+    state = {
+        None: "فعال",
+        "off": "غیرفعال",
+        "expired": "منقضی‌شده",
+        "used_up": "حجم تمام شده",
+    }[ended]
 
     if expired_at is None:
         left = "نامحدود"

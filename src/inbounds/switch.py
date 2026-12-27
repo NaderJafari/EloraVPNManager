@@ -15,6 +15,7 @@ from src.inbounds.links import (
     CANNOT_WRITE,
     NOT_READ,
     host_address,
+    is_shared,
     name_of,
     values_of,
     write_link,
@@ -212,6 +213,8 @@ def switch(db: Session, shown: Dict[int, str]) -> bool:
         for name, value in switched(link).items():
             setattr(link, name, value)
         link.pinned = False
+        if is_shared(link):
+            link.enable = False  # it shows the shared account now: that is confirmed
         record_link(db, "inbound_link.switched", link)
     db.commit()
     return True

@@ -33,6 +33,7 @@ from src.database import GetDB
 from src.hosts.check import STEP_SECONDS
 from src.hosts.models import Host
 from src.hosts.schemas import HostConnection, HostType
+from src.inbounds.keys import has_accounts, params_of
 from src.inbounds.models import Inbound, InboundAddress
 from src.inbounds.refresh import contact_error, find_row
 from src.inbounds.schemas import ACCOUNTS_OFF_DONE, ACCOUNTS_OFF_PENDING
@@ -426,7 +427,8 @@ def _read(
     if obj.get("id") != key:
         raise NotReached("x-ui answered with another inbound")
     another = bool(protocol and obj.get("protocol") not in (None, "", protocol))
-    if not (obj.get("settings") or another):
+    no_accounts = not has_accounts({"protocol": obj.get("protocol")})
+    if not (obj.get("settings") or another or no_accounts):
         raise NotReached("x-ui answered without the clients")
     try:
         clients = xui.api.clients_in(obj)
@@ -596,6 +598,7 @@ def delete_on_server(
     locked: remove the rows and commit before the host's lock is given back.
     Raises the 409 for the admin when an account may be left."""
     host, inbounds, before = _load(db, host_id, inbound_ids)
+    inbounds = [i for i in inbounds if has_accounts(params_of(i))]
     # a rollback would expire them
     db.expunge_all()
     db.commit()
@@ -692,6 +695,13 @@ def _finish(db: Session, inbound: Inbound, accounts: Optional[int]) -> None:
 def _turn_off_host(db: Session, inbounds: List[Inbound], wait: Optional[float]) -> bool:
     """False when the host did not answer."""
     host, reached = inbounds[0].host, True
+    # nothing to do in x-ui, also when it does not answer
+    for inbound in inbounds:
+        if not has_accounts(params_of(inbound)):
+            _finish(db, inbound, 0)
+    inbounds = [i for i in inbounds if has_accounts(params_of(i))]
+    if not inbounds:
+        return True
     # without a password Elora never made an account there
     if not host.password or host.type is not HostType.x_ui_sanaei:
         for inbound in one_at_a_time(inbounds, wait):

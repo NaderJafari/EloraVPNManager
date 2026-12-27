@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from src.hosts.models import Host, HostZone
 from src.inbounds import writer
+from src.inbounds.keys import SHARED_TYPES
 from src.inbounds.models import PREVIEW_TUNNEL_ADDRESS, Inbound, InboundLink
 from src.inbounds.schemas import InboundFingerPrint, InboundNetwork, InboundSecurity
 from src.inbounds.writer import NoLink, Own
@@ -129,6 +130,11 @@ def is_shown(link: InboundLink, develop: bool = False) -> bool:
         and (link.develop is not True or develop is True)
         and (link.pinned or (link.inbound.settings or {}).get("enable") is not False)
     )
+
+
+def is_shared(link: InboundLink) -> bool:
+    """It holds the account that everybody uses. A pinned link never does."""
+    return not link.pinned and link.inbound.protocol in SHARED_TYPES
 
 
 def link_search(q: str):

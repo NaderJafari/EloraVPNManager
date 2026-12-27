@@ -12,7 +12,13 @@ import re
 from typing import Any, Dict, List, NamedTuple, Optional
 from urllib.parse import quote, quote_plus
 
-from src.inbounds.keys import SHADOWSOCKS_2022_BYTES, TUNNELS, client_key
+from src.inbounds.keys import (
+    NO_LINK_TYPES,
+    SHADOWSOCKS_2022_BYTES,
+    SHARED_TYPES,
+    TUNNELS,
+    client_key,
+)
 
 # control characters, and halves of a pair, which cannot be written as UTF-8
 UNSAFE_TEXT = re.compile("[\x00-\x1f\x7f\ud800-\udfff]")
@@ -20,8 +26,9 @@ UNSAFE_TEXT = re.compile("[\x00-\x1f\x7f\ud800-\udfff]")
 UNSAFE_LINE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]")
 
 # They have one transport and one security: a link has no values of its own for these
-OWN_FORMATS = ("hysteria", "tuic", "masque", "mtproto", *TUNNELS)
+OWN_FORMATS = ("hysteria", "tuic", "masque", "mtproto", *TUNNELS, *SHARED_TYPES)
 TYPES = ("vless", "vmess", "trojan", "shadowsocks", *OWN_FORMATS)
+NO_LINKS = "This type has no links."
 SECURITIES = ("none", "tls", "reality")
 NETWORKS = ("tcp", "ws", "grpc", "kcp", "httpupgrade", "xhttp")
 PATH_NETWORKS = ("ws", "httpupgrade", "xhttp")
@@ -75,7 +82,8 @@ def defaults(params: Dict[str, Any], host_address: str) -> Own:
     network, security = params.get("network"), params["security"]
     if kind in OWN_FORMATS:
         network = kind
-        security = "none" if kind in ("mtproto", *TUNNELS) else "tls"
+        plain = kind in ("mtproto", *TUNNELS, *SHARED_TYPES)
+        security = "none" if plain else "tls"
     transport = params.get("transport") or {}
     if kind == "masque":
         transport = settings
@@ -134,6 +142,8 @@ def write(
             if params["internal_only"]
             else "The address or port is missing."
         )
+    if kind in SHARED_TYPES:
+        return _shared_account(params, address, port, name)
     keys = client_key(params, uuid, email)
     if keys is None:
         raise NoLink("This customer cannot use this type.")
@@ -208,6 +218,21 @@ def write(
         f"{scheme}://{user}@{_url_host(address)}:{port}?{_query(values)}"
         f"#{quote(name, safe='')}"
     )
+
+
+def _shared_account(params: Dict[str, Any], address: str, port: int, name: str) -> str:
+    if params["security"] != "none":
+        raise NoLink("Elora cannot write a link for this security.")
+    settings, server = params.get("settings") or {}, f"{_url_host(address)}:{port}"
+    if settings.get("sign_in", True):
+        account = [settings.get("user"), settings.get("password")]
+        if not all(account):
+            raise NoLink("The inbound has no account to sign in with.")
+        _refuse_unsafe(account)
+        server = f"{_user(*account)}@{server}"
+    _refuse_unsafe([address, name])
+    scheme = "http" if params["protocol"] == "http" else "socks5"
+    return f"{scheme}://{server}#{quote(name, safe='')}"
 
 
 def _own_format(
@@ -360,6 +385,8 @@ def _pin_as_hex(pin: str) -> str:
 def _check(
     kind: str, settings: Dict[str, Any], network: Optional[str], security: str
 ) -> None:
+    if kind in NO_LINK_TYPES:
+        raise NoLink(NO_LINKS)
     if kind not in TYPES:
         raise NoLink("Elora does not write links for this type yet.")
     if kind in OWN_FORMATS:

@@ -382,12 +382,27 @@ class KeyJobsTest(AccountsCase):
         )
 
     def test_types_without_customers_get_none(self):
-        for key, protocol in enumerate(("tun", "tunnel", "http"), 1):
-            self.inbound(key, protocol)
-            self.xui.add(key, f"{key}_gone", publicKey="k")
-        self.assertEqual(self.run_jobs(), ["delete"] * 3)
-        self.assertEqual(self.logs.count("no key for 1 account(s)"), 3)
-        self.assertEqual(self.run_jobs(), [])
+        for key, protocol in enumerate(("tun", "tunnel", "http", "mixed"), 1):
+            inbound = self.inbound(key, protocol)
+            inbound.settings = None  # its type is not known before the first read
+            self.xui.add(key, f"{key}_gone", publicKey="k", up=5)
+        self.db.commit()
+        clean, sync = account_jobs.clean_up_inbounds, account_jobs.sync_new_accounts
+        self.assertEqual(self.run_jobs(clean, sync), [])
+        for _ in range(2):
+            self.assertEqual(self.run_jobs(), [])
+            self.assertEqual(self.logs.count("WARNING"), 1)  # the line of this test
+            self.assertNotIn("has no key", self.logs)
+        # only the sync job asks x-ui: it keeps the settings fresh
+        for job in (clean, account_jobs.sync_accounts_traffic):
+            self.assertEqual((self.run_jobs(job), self.xui.calls), ([], []))
+        self.xui.changes[3] = {"port": 9999}
+        self.run_jobs(sync)
+        self.assertEqual(self.db.get(Inbound, 3000).settings["port"], 9999)
+        signed_in = self.sign_ins
+        account_jobs.update_client_in_all_inbounds(self.db, self.bob, True)
+        account_jobs.delete_client_in_all_inbounds(self.db, self.bob)
+        self.assertEqual(self.sign_ins, signed_in)
 
     def test_an_old_account_without_a_uuid_is_left_out_of_tuic_only(self):
         for name in ("x", "y"):
