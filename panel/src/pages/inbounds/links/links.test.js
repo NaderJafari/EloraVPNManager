@@ -69,6 +69,38 @@ test('a type with its own link format ignores the network and security of a link
   expect(within(dialog).getByText('x-ui.example.com:8443 · tuic · tls')).toBeInTheDocument();
 });
 
+test('a hidden link with the shared account says why, and what the links hold', async () => {
+  const defaults = { ...linkDefaults, network: 'http', security: 'none' };
+  await openPage([
+    {
+      ...inbound,
+      protocol: 'http',
+      link_defaults: defaults,
+      links: [
+        following,
+        { ...following, id: 22, enable: false },
+        { ...following, id: 23, develop: true },
+        { ...link, id: 24, enable: false }
+      ]
+    }
+  ]);
+  const dialog = await openLinks();
+  const reasons = within(dialog)
+    .getAllByRole('listitem')
+    .map((item) => within(item).queryAllByText(/hidden until you agree to show it/).length);
+  expect(reasons).toEqual([0, 1, 0, 0]);
+  expect(within(dialog).getByText(/hold the real account that everybody uses/)).toBeInTheDocument();
+  expect(within(dialog).queryByText(/are samples/)).not.toBeInTheDocument();
+});
+
+test.each(['tunnel', 'tun'])('%s has no links, and none can be added', async (protocol) => {
+  await openPage([{ ...inbound, protocol, network: null, security: 'none', links: [] }]);
+  expect(screen.getByText(protocol)).toBeInTheDocument();
+  const dialog = await openLinks();
+  expect(within(dialog).getByText('This type has no customers and no links.')).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'New link' })).not.toBeInTheDocument();
+});
+
 test('a link that follows x-ui shows what customers get now', async () => {
   await openPage([
     {

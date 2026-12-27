@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { DialogActions, FormHelperText, Grid, Typography } from '@mui/material';
+import { Alert, DialogActions, FormHelperText, Grid, Typography } from '@mui/material';
 import { Form, Formik } from 'formik';
 import { mapValues, pick } from 'lodash';
 import * as yup from 'yup';
@@ -9,6 +9,7 @@ import Select from 'components/formik/select';
 import Switch from 'components/formik/switch';
 import TextField from 'components/formik/textfield';
 import useInbounds from 'hooks/useInbound';
+import { Danger } from 'pages/components/alert';
 import OWN_FORMATS from '../ownFormats';
 import { alpns, securities } from './AddEdit';
 import useSaveLink from './useSaveLink';
@@ -98,7 +99,7 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
     if (!defaults) return 'From x-ui (not read yet)';
     return value ? `From x-ui: ${value}` : 'From x-ui: empty';
   };
-  const ownFormat = OWN_FORMATS[defaults?.network];
+  const ownFormat = OWN_FORMATS[target?.protocol];
   const used = (name) =>
     ownFormat || values[name] === FROM_X_UI ? defaults?.[name] : values[name];
   const security = used('security');
@@ -149,6 +150,11 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
           ? 'This inbound listens only on its own server. Enter the address and port that customers use.'
           : 'An empty field takes its value from x-ui, also when it changes there later.'}
       </Typography>
+      {ownFormat?.note && (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          {ownFormat.note}
+        </Alert>
+      )}
       <Grid container spacing={12} rowSpacing={2}>
         {textField(
           'remark',
@@ -204,7 +210,7 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
 /** A link that follows x-ui. Fields the inbound does not use are hidden, but kept. */
 const FollowForm = ({ initial, inbound, onCancel, onSaved }) => {
   const { getInbounds, inbounds, isLoading } = useInbounds();
-  const { save, isSaving } = useSaveLink(initial?.id, onSaved);
+  const { save, isSaving, asked, confirmRef } = useSaveLink(initial?.id, onSaved);
 
   useEffect(() => {
     getInbounds();
@@ -227,6 +233,13 @@ const FollowForm = ({ initial, inbound, onCancel, onSaved }) => {
               Save
             </Button>
           </DialogActions>
+          <Danger
+            refrence={confirmRef}
+            onDelete={() => save(asked.values, true)}
+            onDeleteLoading={isSaving}
+            onDeleteLabel="Show the link"
+            title={asked.message}
+          />
         </Form>
       )}
     </Formik>

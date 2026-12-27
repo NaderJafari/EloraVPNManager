@@ -20,7 +20,9 @@ A connection appears when all of these are true:
 - its host is in the zone of the account;
 - its inbound is on in x-ui, or the link has **Fixed values**;
 - the link has no problem. The list of links says what is wrong;
-- **Develop (test only)** is off.
+- **Develop (test only)** is off;
+- for WireGuard and AmneziaWG: x-ui has given the customer an address, about a minute after the customer is on the server;
+- for HTTP and Mixed: the service of the customer is on, has not ended and has data left.
 
 ## Options for testing
 
@@ -37,10 +39,10 @@ Add these to the end of the link, for example `?plain=true`. They are for you, n
 
 ## Rules and limits
 
-- The link is a key. Whoever has it can use the service. If it is shared, replace it: in the bot with «🔗 تعویض لینک اشتراک», or in the panel in the account. The old link then says the account is not found. All keys of the customer on the servers change too, also the one in an MTProto link.
-- An app shows only the connections of types that it knows. MTProto links are for Telegram. [Inbounds and links](inbounds.md) lists the types.
+- The link is a key. Whoever has it can use the service. If it is shared, replace it: in the bot with «🔗 تعویض لینک اشتراک», or in the panel in the account. The old link then says the account is not found. All keys of the customer on the servers change too, also the one in an MTProto link. The shared account of HTTP and Mixed does not change: whoever saved such a link can go on using it.
+- An app shows only the connections of types that it knows. MTProto links are for Telegram. Links of WireGuard and AmneziaWG need the app of that type, or an app that supports it. [Inbounds and links](inbounds.md) lists the types.
 - Apps read the link again every 12 hours by default. After a change of servers, ask the customer to update the subscription in the app.
-- An account that is off keeps its link, and the link shows the status, but the servers refuse the connection.
+- An account that is off keeps its link, and the link shows the status, but the servers refuse the connection. Links of HTTP and Mixed are not in it then, but one that was saved before still works.
 - The link starts with **Subscription Base URL** from **Settings**. If that address is wrong, no customer can connect a new device.
 - The name in the app is the customer's own name for the service, or else the name of the plan.
 - The support button opens the address `SUBSCRIPTION_SUPPORT_URL` from the `/opt/elora/.env` file, or the customer bot if that is empty.

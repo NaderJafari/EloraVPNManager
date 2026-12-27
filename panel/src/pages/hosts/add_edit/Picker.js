@@ -99,12 +99,14 @@ export const changesOf = (rows) => ({
 const canTick = (row, ready) =>
   Boolean(row.id || (row.available && !row.missing && (ready || row.ticked)));
 
-const noteOf = ({ id, missing, available, internal_only }) => {
+const noteOf = ({ id, type, missing, available, internal_only }) => {
   if (missing)
     return id ? 'Missing in x-ui, or cannot be read' : 'Missing in x-ui, will not be added';
   if (id) return '';
   if (!available) return 'Coming later';
-  return internal_only ? 'Only on the server itself, its link starts hidden' : '';
+  return internal_only && !OWN_FORMATS[type]?.noLinks
+    ? 'Only on the server itself, its link starts hidden'
+    : '';
 };
 
 // memo: each key typed in the form would draw up to 500 of them
@@ -160,9 +162,9 @@ const Row = memo(({ row, disabled, showErrors, onChange }) => {
             }}
           />
         )}
-        {type === 'mtproto' && (
+        {ownFormat?.note && (
           <Typography variant="body2" color="text.secondary">
-            Opens in Telegram, not in VPN apps.
+            {ownFormat.note}
           </Typography>
         )}
       </TableCell>

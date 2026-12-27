@@ -21,13 +21,14 @@ Links from older versions of Elora have fixed values. Switch them, and they take
 ## Check that it worked
 
 - The mark **Fixed values** is gone.
-- A customer sees the same lines in the app after the next update of the subscription, and can connect.
+- A customer sees the same lines in the app after the next update of the subscription, and can connect. Only a link of HTTP or Mixed is hidden after the switch.
 
 ## If something goes wrong
 
 - **A link says "Stays as it is".** The reason is beside it. This link is not switched, and customers keep it as before.
 - **"Something changed. Check the links again."** Someone edited a link, or Elora read new values from x-ui meanwhile. The new list is on the screen. Compare it again.
 - **A value stays as the link's own, but it is old.** Switch the link, then edit it and empty that field. It then comes from x-ui.
+- **A switched link of HTTP or Mixed is gone for customers.** Everybody uses the same account there, so Elora hides the link until you agree. Edit it, turn **Show to customers** on, save, and press **Show the link**.
 - **A switched link does not connect.** Edit it and fill in the value that is different from before, for example **Address** or **SNI**.
 
 ## Related pages

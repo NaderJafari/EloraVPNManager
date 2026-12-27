@@ -47,7 +47,7 @@ An invite reward is counted in points. One point is 1,000 Toman by default (`CLU
 - The work runs inside the panel. When the panel is stopped, nothing is delivered, ended or sent. After a start it goes on where it was.
 - A restart begins the waiting times again. If you restart every few hours, the slow jobs may never run.
 - A server that does not answer is tried again in the next round. Only for turning off a host or an inbound does Elora wait longer after each try, up to an hour.
-- When Elora puts accounts on the servers, it also reads the inbounds of each server, and the address of the node for an inbound on a 3x-ui node. Links that follow x-ui get the new values then. While an inbound is missing in 3x-ui, or has another type there, Elora leaves its customers alone.
+- When Elora puts accounts on the servers, it also reads the inbounds of each server, and the address of the node for an inbound on a 3x-ui node. Links that follow x-ui get the new values then, and customers on WireGuard and AmneziaWG get the address that x-ui chose for them. On HTTP, Mixed, Tunnel and TUN Elora only reads the inbound: they have no accounts of customers. While an inbound is missing in 3x-ui, or has another type there, Elora leaves its customers alone.
 - A customer with a wrong key on a server gets the right one and is not deleted. With many wrong keys on one inbound, for example after you change its Shadowsocks 2022 method, this can take several rounds.
 - `GLOBAL_TRAFFIC_RATIO` multiplies the traffic that is counted. With 1, the default, customers pay for exactly what they use.
 - Before Elora deletes an account that stays off, it warns the customer. Tests are deleted without a warning.

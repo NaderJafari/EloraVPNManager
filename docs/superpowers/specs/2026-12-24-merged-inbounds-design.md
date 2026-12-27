@@ -88,7 +88,7 @@ A link is shown when the link, its inbound and its host are all on, and it is no
 
 ## Reading x-ui
 
-- `sync_new_accounts` already downloads each enabled inbound every `SYNC_ACCOUNTS_INTERVAL` (60 seconds). The same reply now also refreshes the saved settings, so there are no extra requests, except one small list request when a host has inbounds on x-ui nodes or WireGuard inbounds (it holds the node address and the WireGuard public key). It writes only when something changed.
+- `sync_new_accounts` already downloads each enabled inbound every `SYNC_ACCOUNTS_INTERVAL` (60 seconds). The same reply now also refreshes the saved settings, so there are no extra requests, except one small list request when a host has inbounds on x-ui nodes (it holds the node address). The public key of a WireGuard or AmneziaWG server comes from the inbound's own reply. It writes only when something changed.
 - A **Refresh** button on a host, the connection check and saving the host refresh at once.
 - Failure to reach a host, sign in or read the reply keeps the last good copy.
 - If one inbound cannot be read while the host answers, read the inbound list. Only a successful list without that id marks it missing.
@@ -180,12 +180,12 @@ Each key comes from the account's UUID, so replacing a subscription link replace
 | TUIC | ID and password = UUID. An old account whose ID is not a real UUID is skipped, with a warning on the inbound | `tuic://` |
 | MASQUE | Password = UUID; the user is the account's name on the server | `masque://` |
 | MTProto | FakeTLS secret from the first 16 bytes of the SHA-256 of `elora-mtproto:` and the UUID text, and the inbound's domain. Customers share this link, so it must not hold their Shadowsocks key | `tg://proxy`, which has no place for a name |
-| WireGuard, AmneziaWG | Private key from the SHA-256 of the UUID text with a fixed label; x-ui works out the public key and assigns the address | `wireguard://`, `vpn://` |
+| WireGuard, AmneziaWG | Private key from the SHA-256 of the UUID text with a fixed label. Elora works out the public key, and sends and compares both: x-ui does it only when it adds a customer, and on an update without a public key it keeps the old one. x-ui assigns the address | `wireguard://`, `vpn://` |
 | HTTP, Mixed | The inbound's own shared account | `http://`, `socks5://` |
 | Tunnel, TUN | None | None |
 
-- **WireGuard and AmneziaWG:** x-ui chooses the customer's address, so the sync job reads it back from the reply it already downloads and saves it per account and inbound. The link appears for a new customer on the next run, about a minute later. The server's public key comes from x-ui's inbound options, so this needs an x-ui version that offers it.
-- **HTTP and Mixed:** x-ui has no customers on these types, only accounts shared by everyone. Elora therefore cannot count traffic per customer or cut off an expired one. Their link is created hidden, and showing it asks for confirmation with this warning. The link is left out for a customer whose service is off or has ended, but someone who already saved it can go on using it. The jobs skip these inbounds. **[call]**
+- **WireGuard and AmneziaWG:** x-ui chooses the customer's address, so the sync job reads it back from the reply it already downloads and saves it per account and inbound. The link appears for a new customer on the next run, about a minute later. The server's public key comes from the reply of the inbound itself and is worked out in memory; a private key of the server is never saved. The inbound options count only when that reply has no key, and a saved key stays when a read has none. Customers need x-ui 3.4.2 or newer on WireGuard and 3.8 or newer on AmneziaWG.
+- **HTTP and Mixed:** x-ui has no customers on these types, only accounts shared by everyone. Elora therefore cannot count traffic per customer or cut off an expired one. Their link is created hidden, and showing it asks for confirmation with this warning, also as a test link, because anybody can add `?develop=true` to their address. The link is left out for a customer whose service is off or has ended, but someone who already saved it can go on using it. The jobs skip these inbounds. **[call]**
 - **Tunnel and TUN:** can be added and are listed with their state, but have nothing to put in a subscription. The jobs skip them.
 - **Apps:** not every VPN app reads every link type, and apps normally skip lines they do not know. The form says which types usually need their own app: MTProto (Telegram), WireGuard and AmneziaWG. An admin can hide the link.
 
@@ -309,5 +309,5 @@ File layout, names in code, the exact oldest x-ui version (from the calls used),
 
 - Production data: how many configs per inbound, which types are used, and whether accounts exist whose ID is not a real UUID.
 - The x-ui versions on the owner's servers. Elora already needs v3's client API; a newer type appears only if the server offers it.
-- Answered in phase 5: Shadowsocks 2022 with ChaCha has one key for everybody. x-ui refuses customers on it, and its newer versions turn such inbounds into AES. It cannot be added in phase 5. Phase 6 may treat it like HTTP and Mixed, with one shared key.
+- Answered in phase 5: Shadowsocks 2022 with ChaCha has one key for everybody. x-ui refuses customers on it, and its newer versions turn such inbounds into AES. It cannot be added, in phase 6 either: a link must not silently change from shared to personal, or the other way round.
 - Which customer apps read `masque://`, `vpn://` and `tuic://` from a subscription; the live check covers the types the owner uses.

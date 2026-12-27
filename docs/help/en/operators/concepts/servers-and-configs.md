@@ -14,9 +14,9 @@ Three pages describe your servers: **Zones**, **Hosts** and **Inbounds**. Each o
 ## How they work together
 
 - A plan has one or more zones. When an order is delivered, the account gets one of them.
-- Elora adds the account to every inbound of every host in that zone. The customer's key on each of them comes from the UUID of the account. On many types it is the UUID itself.
+- Elora adds the account to every inbound of every host in that zone. The customer's key on each of them comes from the UUID of the account. On many types it is the UUID itself. Four types are different: on HTTP and Mixed everybody uses one shared account, and Tunnel and TUN have no customers.
 - The subscription link gives the customer all links of that zone. The customer chooses one in the app.
-- The traffic of all servers is added together and counted for the account.
+- The traffic of all servers is added together and counted for the account. Traffic on HTTP and Mixed cannot be counted for a customer.
 
 Elora does not choose the best server for the customer, and does not move customers when a server fails. The customer picks another line in the app.
 

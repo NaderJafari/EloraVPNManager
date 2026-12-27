@@ -4,6 +4,7 @@ import Http from 'components/httpService/Http';
 import Notification from 'components/toast';
 import { following, inbound, link, linkDefaults, second, texts } from '../testing/data';
 import { choose, click, field, fill, openLinks, openPage, reachable } from '../testing/page';
+import { refused } from 'testUtils';
 
 jest.mock('axios', () => ({}));
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
@@ -128,7 +129,7 @@ test('before the first reading every field is shown', async () => {
 const ownFormat = (network) => ({
   ...linkDefaults,
   network,
-  security: network === 'mtproto' ? 'none' : 'tls',
+  security: ['hysteria', 'tuic', 'masque'].includes(network) ? 'tls' : 'none',
   path: null,
   uses_path: network === 'masque'
 });
@@ -143,7 +144,11 @@ test.each([
   ['hysteria', ['sni', 'finger_print', 'alpns']],
   ['tuic', ['sni', 'alpns']],
   ['masque', ['sni', 'finger_print', 'alpns', 'path']],
-  ['mtproto', []]
+  ['mtproto', []],
+  ['wireguard', []],
+  ['amneziawg', []],
+  ['http', []],
+  ['mixed', []]
 ])('%s: only the fields that count for its links', async (network, fields) => {
   // x-ui's own texts say something else; the old values are those of a VLESS link
   const row = { ...inbound, protocol: network, link_defaults: ownFormat(network) };
@@ -164,13 +169,73 @@ test.each([
 });
 
 test('the fields follow the inbound that is chosen', async () => {
-  await openPage([inbound, { ...second, link_defaults: ownFormat('tuic') }]);
+  await openPage([inbound, { ...second, protocol: 'tuic', link_defaults: ownFormat('tuic') }]);
   const dialog = await openLinks();
   await click('New link', within(dialog));
   await waitFor(() => expect(field('inbound_id')).toHaveValue('3'));
   expect(shownFields()).toEqual(['security', 'sni', 'finger_print', 'alpns', 'host', 'path']);
   await choose('inbound_id', 'Germany: Second');
   expect(shownFields()).toEqual(['sni', 'alpns']);
+});
+
+test('a VLESS inbound with the old network "http" is not one of type HTTP', async () => {
+  await openForm({ ...inbound, link_defaults: { ...linkDefaults, network: 'http' } }, {});
+  expect(shownFields()).toContain('security');
+  expect(screen.queryByText(/^Everybody uses the same account/)).not.toBeInTheDocument();
+});
+
+test.each([
+  ['wireguard', /^Most VPN apps do not read this link\. Customers need the WireGuard or AmneziaWG/],
+  ['amneziawg', /^Most VPN apps do not read this link\. Customers need the WireGuard or AmneziaWG/],
+  ['mixed', /^Everybody uses the same account\. The link stays hidden until you agree/]
+])('%s: the form says what is special', async (protocol, text) => {
+  await openForm({ ...inbound, protocol, link_defaults: ownFormat(protocol) }, {});
+  expect(within(screen.getByRole('alert')).getByText(text)).toBeInTheDocument();
+});
+
+const QUESTION = 'Everybody uses the same account on this inbound.';
+const shared = { ...inbound, protocol: 'http', link_defaults: ownFormat('http') };
+const question = refused(409, { code: 'shared_account', message: QUESTION });
+
+test('a shared account is shown only after a second yes', async () => {
+  const { put } = await openForm(shared, { enable: false });
+  put.mockRejectedValueOnce(question);
+  fill('remark', 'Typed');
+  await userEvent.click(field('enable'));
+  await click('Save');
+  expect(await screen.findByText(QUESTION)).toBeInTheDocument();
+  expect(Http.error).not.toHaveBeenCalled();
+  await click('Cancel');
+  await waitFor(() => expect(screen.queryByText(QUESTION)).not.toBeInTheDocument());
+  expect(field('remark')).toHaveValue('Typed');
+  expect(put).toHaveBeenCalledTimes(1);
+
+  put.mockRejectedValueOnce(question);
+  await click('Save');
+  await screen.findByText(QUESTION);
+  await click('Show the link');
+  await waitFor(() => expect(Http.success).toHaveBeenCalled());
+  const [first, second_, confirmed] = put.mock.calls;
+  expect(first).toHaveLength(2);
+  expect(second_).toEqual(first);
+  expect(first[1]).toMatchObject({ remark: 'Typed', enable: true });
+  expect(confirmed).toEqual([...first, { params: { confirm_shared: true } }]);
+  await waitFor(() => expect(screen.queryByText(QUESTION)).not.toBeInTheDocument());
+});
+
+test('a new link asks too, and an error after the yes is shown over the form', async () => {
+  const { post } = await openPage([{ ...shared, links: [] }]);
+  const error = refused(400, 'No.');
+  post.mockRejectedValueOnce(question).mockRejectedValueOnce(error);
+  await click('New link', within(await openLinks()));
+  await waitFor(() => expect(field('inbound_id')).toHaveValue('3'));
+  await click('Save');
+  await screen.findByText(QUESTION);
+  await click('Show the link');
+  await waitFor(() => expect(Http.error).toHaveBeenCalledWith(error));
+  expect(post.mock.calls[1]).toEqual([...post.mock.calls[0], { params: { confirm_shared: true } }]);
+  await waitFor(() => expect(screen.queryByText(QUESTION)).not.toBeInTheDocument());
+  expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
 });
 
 const linkFields = {

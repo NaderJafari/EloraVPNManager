@@ -1,12 +1,31 @@
-/** Types with a link format of their own, by x-ui's name; OWN_FORMATS in the server.
+const TUNNEL =
+  'Most VPN apps do not read this link. Customers need the WireGuard or AmneziaWG app, or an app that supports it.';
+const SHARED =
+  'Everybody uses the same account. The link stays hidden until you agree to show it to customers.';
+const NO_LINKS = 'This type has no customers and no links.';
+
+/** Types without the network and security of the others, by x-ui's name.
  *
- * Network and security are fixed there: `link_defaults` has them, and x-ui's own texts say
- * little. `fields`: what a link may have of its own, besides name, address and port. */
+ * Where they have links, both are fixed: `link_defaults` has them, and x-ui's own texts say
+ * little. `fields`: what a link may have of its own, besides name, address and port.
+ * `shared`: everybody uses the same account. Find them by `protocol`: "http" is a network too. */
 const OWN_FORMATS = {
   hysteria: { name: 'Hysteria', fields: ['sni', 'finger_print', 'alpns'] },
   tuic: { name: 'TUIC', fields: ['sni', 'alpns'] },
   masque: { name: 'MASQUE', fields: ['sni', 'finger_print', 'alpns', 'path'] },
-  mtproto: { name: 'MTProto', fields: [] }
+  mtproto: { name: 'MTProto', fields: [], note: 'Opens in Telegram, not in VPN apps.' },
+  wireguard: { name: 'WireGuard', fields: [], note: TUNNEL },
+  amneziawg: { name: 'AmneziaWG', fields: [], note: TUNNEL },
+  http: { name: 'HTTP', fields: [], note: SHARED, shared: true },
+  mixed: { name: 'Mixed', fields: [], note: SHARED, shared: true },
+  tunnel: { name: 'Tunnel', fields: [], note: NO_LINKS, noLinks: true },
+  tun: { name: 'TUN', fields: [], note: NO_LINKS, noLinks: true }
+};
+
+/** Whether each customer has an account of their own there. */
+export const hasAccounts = (protocol) => {
+  const { shared, noLinks } = OWN_FORMATS[protocol] ?? {};
+  return !shared && !noLinks;
 };
 
 export default OWN_FORMATS;

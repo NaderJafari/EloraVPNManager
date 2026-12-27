@@ -152,7 +152,7 @@ test('a new host is saved with its ticked inbounds in one request', async () => 
         found(1, 'Fast'),
         found(2, ' ', { flow: null, can_flow: false }),
         found(3, 'Third'),
-        found(4, 'WG', { protocol: 'wireguard', available: false })
+        found(4, 'Next', { protocol: 'invented', available: false })
       )
     ]
   });
@@ -171,7 +171,7 @@ test('a new host is saved with its ticked inbounds in one request', async () => 
   ]);
   expect(screen.getByText('0 of 3 selected')).toBeInTheDocument();
   expect(screen.getByText('Coming later')).toBeInTheDocument();
-  expect(tick('WG (wireguard 8004)')).toBeDisabled();
+  expect(tick('Next (invented 8004)')).toBeDisabled();
   expect(screen.queryByRole('combobox', { name: 'Flow of VLESS 8002' })).not.toBeInTheDocument();
   await userEvent.click(tick('Fast (VLESS 8001)'));
   await userEvent.click(tick('VLESS 8002'));
@@ -241,6 +241,41 @@ test('the names of the newer types, and what opens an MTProto link', async () =>
   expect(noteIn('Hidden (MTProto 8005)')).toBeInTheDocument();
   expect(screen.getByText(/^Only on the server itself/)).toBeInTheDocument();
   expect(screen.getByText('Missing in x-ui, or cannot be read')).toBeInTheDocument();
+});
+
+test('tunnels and shared types: names, notes, and only real accounts are counted', async () => {
+  const plain = { flow: null, can_flow: false };
+  const types = ['wireguard', 'amneziawg', 'http', 'mixed', 'tunnel', 'tun'];
+  openForm(row, {
+    check: [
+      listed(
+        ...types.map((protocol, idx) =>
+          found(idx + 1, '', { ...plain, protocol, internal_only: protocol === 'tun' })
+        )
+      )
+    ]
+  });
+  await connect();
+  const app = /^Most VPN apps do not read this link/;
+  const hidden = /^Everybody uses the same account\. The link stays hidden/;
+  const none = 'This type has no customers and no links.';
+  for (const [name, note] of [
+    ['WireGuard 8001', app],
+    ['AmneziaWG 8002', app],
+    ['HTTP 8003', hidden],
+    ['Mixed 8004', hidden],
+    ['Tunnel 8005', none],
+    ['TUN 8006', none]
+  ])
+    expect(within(tick(name).closest('tr')).getByText(note)).toBeInTheDocument();
+  // it has no link that could be hidden
+  expect(screen.queryByText(/its link starts hidden/)).not.toBeInTheDocument();
+
+  for (const name of ['HTTP 8003', 'Mixed 8004', 'Tunnel 8005', 'TUN 8006'])
+    await userEvent.click(tick(name));
+  expect(screen.queryByText(/will be created on/)).not.toBeInTheDocument();
+  await userEvent.click(tick('WireGuard 8001'));
+  expect(screen.getByText(/will be created on 1 inbound within/)).toBeInTheDocument();
 });
 
 test('select all covers only what can be ticked', async () => {
