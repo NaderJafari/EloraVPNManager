@@ -23,7 +23,7 @@ import { saveMe } from 'store/action/me';
 import { num } from 'ui/format';
 import { clearSession, language, t } from 'ui/i18n';
 import { notifyError } from 'ui/kit';
-import { SideList } from 'ui/List';
+import { SideList, useIsPhone } from 'ui/List';
 import Mark from 'ui/Mark';
 import { PanelSlot } from 'ui/Panel';
 import { TitleContext } from 'ui/title';
@@ -50,7 +50,6 @@ const SIDE_LISTS = Object.fromEntries(
 );
 
 const HIDDEN = 'elora_menu_hidden';
-const isPhone = () => Boolean(window.matchMedia?.('(max-width: 820px)').matches);
 
 const SearchBox = () => {
   const navigate = useNavigate();
@@ -79,7 +78,7 @@ const SearchBox = () => {
   );
 };
 
-export const Menu = ({ current, onHide }) => {
+export const Menu = ({ current }) => {
   const waiting = useWork(60000).data?.total;
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -142,9 +141,6 @@ export const Menu = ({ current, onHide }) => {
       <button type="button" onClick={logout}>
         {t('Log out')}
       </button>
-      <button type="button" onClick={onHide}>
-        {t('Hide menu')}
-      </button>
     </nav>
   );
 };
@@ -189,6 +185,7 @@ const Main = () => {
   const [titles, setTitles] = useState({});
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDDEN) === 'yes');
   const [open, setOpen] = useState(false);
+  const isPhone = useIsPhone();
   const [slot, setSlot] = useState(null);
   const page = useRef();
 
@@ -219,17 +216,17 @@ const Main = () => {
     else localStorage.removeItem(HIDDEN);
   };
   const toggleMenu = () => {
-    if (isPhone()) setOpen(!open);
-    else hide(false);
+    if (isPhone) setOpen(!open);
+    else hide(!hidden);
   };
 
   const showMenu = useCallback(() => {
     // drawn at once, so that the search box can take the focus
     flushSync(() => {
       setHidden(false);
-      if (isPhone()) setOpen(true);
+      if (isPhone) setOpen(true);
     });
-  }, []);
+  }, [isPhone]);
   useShortcuts(trail, showMenu);
 
   const root = trail[0];
@@ -241,13 +238,13 @@ const Main = () => {
     <TitleContext.Provider value={setTitle}>
       <PanelSlot.Provider value={slot}>
         <div className={`shell ${hidden ? 'menu-off' : ''} ${open ? 'menu-open' : ''}`}>
-          <Menu current={activePage(root.pathname)} onHide={() => hide(true)} />
+          <Menu current={activePage(root.pathname)} />
           <div className="desk">
             <nav className="path ui" aria-label={t('Path')}>
               <button
                 type="button"
                 className="menu-button"
-                aria-expanded={open}
+                aria-expanded={isPhone ? open : !hidden}
                 onClick={toggleMenu}
               >
                 {t('Menu')}

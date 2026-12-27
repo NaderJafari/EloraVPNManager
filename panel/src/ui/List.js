@@ -53,7 +53,7 @@ export const queryOf = (list, params, size, isPhone) => {
 };
 
 const PHONE = '(max-width: 820px)';
-const useIsPhone = () => {
+export const useIsPhone = () => {
   const [is, setIs] = useState(() => Boolean(window.matchMedia?.(PHONE).matches));
   useEffect(() => {
     const media = window.matchMedia?.(PHONE);

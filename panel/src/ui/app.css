@@ -255,11 +255,24 @@ body,
   font-weight: 600;
 }
 .path .menu-button {
-  border: 1px solid var(--ink);
+  border: 1px solid #a5a59e;
+  background: #fff;
   margin-inline-end: 12px;
 }
-.shell:not(.menu-off) .menu-button {
-  display: none;
+.path .menu-button:hover {
+  background: var(--yellow-soft);
+}
+.path .menu-button::before {
+  content: '';
+  display: inline-block;
+  vertical-align: middle;
+  width: 14px;
+  height: 2px;
+  margin-inline-end: 8px;
+  background: currentColor;
+  box-shadow:
+    0 -5px,
+    0 5px;
 }
 .cols {
   display: flex;
@@ -1435,7 +1448,6 @@ a.figure:hover {
   }
   .path a,
   .path span,
-  .shell:not(.menu-off) .menu-button,
   .path .menu-button {
     display: block;
     height: 52px;
@@ -1444,6 +1456,7 @@ a.figure:hover {
     margin: 0;
     border: 0;
     border-radius: 0;
+    background: none;
     border-inline-end: 1px solid #55554f;
     flex: none;
     max-width: 48vw;
@@ -1454,7 +1467,8 @@ a.figure:hover {
   .path .slash {
     display: none;
   }
-  .path a:hover {
+  .path a:hover,
+  .path .menu-button:hover {
     background: #333330;
   }
   .path [aria-current],

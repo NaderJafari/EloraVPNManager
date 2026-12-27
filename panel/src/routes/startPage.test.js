@@ -102,6 +102,20 @@ test('the menu opens the profile', async () => {
   expect(address()).toBe('/profile');
 }, 20000);
 
+test('one button closes and opens the menu, and the browser remembers it', async () => {
+  window.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {} });
+  signIn();
+  open('/dashboard');
+  const button = await screen.findByRole('button', { name: 'Menu' });
+  expect(button).toHaveAttribute('aria-expanded', 'true');
+  await userEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded', 'false');
+  expect(localStorage.getItem('elora_menu_hidden')).toBe('yes');
+  await userEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded', 'true');
+  expect(localStorage.getItem('elora_menu_hidden')).toBeNull();
+}, 20000);
+
 test('logging out forgets the admin', async () => {
   signIn();
   const { store } = open('/dashboard');

@@ -7,8 +7,7 @@ jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn(
 jest.mock('pages/waiting/useWork', () => ({ __esModule: true, default: () => ({}) }));
 jest.mock('hooks/useMe', () => ({ __esModule: true, default: () => ({ role: 'owner' }) }));
 
-const show = (current) =>
-  renderWithStore(<Menu current={current} onHide={() => {}} />, { me: ADMIN });
+const show = (current) => renderWithStore(<Menu current={current} />, { me: ADMIN });
 const link = (name) => screen.queryByRole('link', { name });
 const heading = (name) => screen.getByRole('button', { name });
 
