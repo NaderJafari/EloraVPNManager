@@ -25,9 +25,7 @@ export const shortText = (message, length = 90) => {
   return text.length > length ? `${text.slice(0, length)}…` : text;
 };
 
-// The server reads no single notification: the customer in the address leads to it.
-export const notificationPath = ({ id: number, user_id: user }) =>
-  `/notifications/${number}${user ? `?of=${user}` : ''}`;
+export const notificationPath = ({ id: number }) => `/notifications/${number}`;
 
 export const notificationRow = (row) => ({
   to: notificationPath(row),

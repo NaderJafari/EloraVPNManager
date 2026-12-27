@@ -16,12 +16,10 @@ test('the stored message is shown through the Telegram HTML sanitizer', async ()
     message: 'Hi <b>there</b><script>alert(1)</script>',
     created_at: '2026-05-01T10:00:00'
   };
-  const get = jest.fn((url) =>
-    Promise.resolve({ data: url === 'notifications' ? { notifications: [row], total: 1 } : {} })
-  );
+  const get = jest.fn((url) => Promise.resolve({ data: url === 'notifications/4' ? row : {} }));
   HttpService.mockReturnValue({ get });
   const { container } = render(
-    <MemoryRouter initialEntries={['/notifications/4?of=7']}>
+    <MemoryRouter initialEntries={['/notifications/4']}>
       <Routes>
         <Route path="/notifications/:id" element={<Notification />} />
       </Routes>

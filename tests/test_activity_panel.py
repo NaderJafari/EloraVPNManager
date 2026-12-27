@@ -374,6 +374,7 @@ class NotificationsTest(PanelCase):
         body = dict(user_id=user.id, level=0, message="private", type="general")
         saved = self.call("POST", "/notifications/", body)
         path = f"/notifications/{saved['id']}"
+        self.assertEqual(self.call("GET", path)["message"], "private")
         self.call("PUT", path, dict(body, id=saved["id"]))  # nothing changed
         self.call("PUT", path, dict(body, id=saved["id"], approve=True, message="b"))
         self.call("DELETE", path)

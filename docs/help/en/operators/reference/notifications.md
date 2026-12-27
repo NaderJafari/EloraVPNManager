@@ -28,7 +28,7 @@ The tabs at the top filter by status. **Filters** has **Type**, **Approval**, **
 |---|---|
 | **User**, **Account** | The customer, and the account if the message is about one |
 | **Message** | The text. Telegram formatting tags such as `<b>` work |
-| **Photo address** | The address of a photo to send with the text |
+| **Photo address** | A photo to send with the text: its web address or its Telegram file ID |
 | **Approve and send** | Must be on, or the message waits |
 | **Status**, **Type** | Under **Advanced**. Leave the status on pending to send the message |
 | **Engine** | Under **Advanced**. Messages are always sent in Telegram, whatever you choose |

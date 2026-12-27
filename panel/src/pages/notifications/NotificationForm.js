@@ -30,7 +30,7 @@ const isJson = (text) => {
 
 export const messageFields = {
   message: yup.string().trim().required(m('Write a message.')),
-  photo_url: yup.string().nullable().url(m('Write an address that starts with http.'))
+  photo_url: yup.string().nullable().max(400, m('At most 400 characters.'))
 };
 
 const schema = yup.object({
@@ -118,7 +118,12 @@ const NotificationForm = ({ notification, customer, onClose }) => {
             />
           )}
           <TextField area name="message" label={t('Message')} required />
-          <TextField name="photo_url" label={t('Photo address')} dir="ltr" inputMode="url" />
+          <TextField
+            name="photo_url"
+            label={t('Photo address')}
+            dir="ltr"
+            hint={t('A web address or a Telegram file ID')}
+          />
           <CheckField
             name="approve"
             label={t('Approve and send')}

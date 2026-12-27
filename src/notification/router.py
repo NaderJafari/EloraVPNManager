@@ -71,6 +71,25 @@ def get_notifications(
     return {"notifications": notifications, "total": count}
 
 
+@notification_router.get(
+    "/notifications/{notification_id}",
+    tags=["Notification"],
+    response_model=NotificationResponse,
+)
+def get_notification(
+    notification_id: int,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.get_current),
+):
+    db_notification = notification_service.get_notification(
+        db, notification_id=notification_id
+    )
+    if not db_notification:
+        raise HTTPException(status_code=404, detail="Notification not found")
+
+    return db_notification
+
+
 @notification_router.post("/notifications/bulk_send", tags=["Notification"])
 def bulk_send_notification(
     user_ids: Optional[List[int]],

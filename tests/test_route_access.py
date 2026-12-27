@@ -68,6 +68,7 @@ ANY_ADMIN = {
     "GET /api/host-zones/",
     "POST /api/monitoring-results/",
     "GET /api/notifications/",
+    "GET /api/notifications/{notification_id}",
     "POST /api/notifications/",
     "POST /api/notifications/bulk_send",
     "DELETE /api/notifications/{notification_id}",

@@ -98,7 +98,12 @@ const MessageForm = ({ onClose }) => {
             )}
           </fieldset>
           <TextField area name="message" label={t('Message')} required />
-          <TextField name="photo_url" label={t('Photo address')} dir="ltr" inputMode="url" />
+          <TextField
+            name="photo_url"
+            label={t('Photo address')}
+            dir="ltr"
+            hint={t('A web address or a Telegram file ID')}
+          />
           <p className="muted">
             {t('For a whole group, such as everyone whose service ended, use a campaign.')}{' '}
             <Link className="link" to="/campaigns/new">

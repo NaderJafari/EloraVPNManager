@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import HttpService from 'components/httpService';
 import { accountRow } from 'pages/accounts/rows';
 import { sanitizeTelegramHtml } from 'pages/campaigns/telegramHtml';
@@ -13,8 +13,6 @@ import { Loaded, Record } from 'ui/Record';
 import { useTitle } from 'ui/title';
 import { typeName } from './list';
 import NotificationForm, { ENGINES } from './NotificationForm';
-
-const NEWEST = 200;
 
 const Details = ({ notification }) => {
   const navigate = useNavigate();
@@ -105,24 +103,16 @@ const Details = ({ notification }) => {
 
 const Notification = () => {
   const { id } = useParams();
-  const [params] = useSearchParams();
-  const of = params.get('of');
-  // shortcut: found in the list of its customer, or among the newest 200 when the address names
-  // none; read it by itself once the server can
-  const { data, ...state } = useGet('notifications', {
-    sort: '-created',
-    ...(of ? { user_id: of } : { limit: NEWEST })
-  });
-  const found = data?.notifications.find((row) => String(row.id) === id);
+  const notification = useGet(`notifications/${id}`);
   useTitle(t('Notification {id}', { id: numberOf(id) }));
   return (
     <div className="ui">
       <Loaded
-        state={{ ...state, data: found, missing: Boolean(data) && !found }}
+        state={notification}
         missing={t('This notification does not exist')}
         back="/notifications"
       >
-        {(notification) => <Details key={notification.id} notification={notification} />}
+        {(data) => <Details key={data.id} notification={data} />}
       </Loaded>
     </div>
   );
