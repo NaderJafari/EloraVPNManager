@@ -829,6 +829,47 @@ class OtherJobsTest(RefreshCase):
         with Session(self.engine) as db:
             self.assertEqual(db.query(Account).one().used_traffic, 30)
 
+    def test_a_host_cannot_change_traffic_in_another_zone(self):
+        self.db.add(HostZone(id=2, name="other", description="d", max_account=9))
+        self.add_inbound()
+        self.add_account("bob")
+        self.add_account("eve", host_zone_id=2)
+        self.api.get_inbound_client_stats.return_value = [
+            {"email": "1_eve", "up": 10, "down": 20},
+            {"email": "1_bob", "up": 10, "down": 20},
+        ]
+        with patch.object(account_jobs.config, "GLOBAL_TRAFFIC_RATIO", 1):
+            self.run_job(account_jobs.sync_accounts_traffic)
+        self.api.reset_client_traffic.assert_called_once_with(
+            inbound_id=1, email="1_bob"
+        )
+        with Session(self.engine) as db:
+            used = dict(db.query(Account.email, Account.used_traffic))
+            self.assertEqual(used, {"bob": 30, "eve": 0})
+            self.assertEqual(db.query(AccountUsedTraffic).count(), 1)
+
+    def test_traffic_of_the_next_inbound_is_counted_after_a_database_error(self):
+        self.add_inbound(1)
+        self.add_inbound(2)
+        self.add_account("bob", id=7001)
+        self.add_account("eve", id=7002)
+        self.api.get_inbound_client_stats.side_effect = lambda key: [
+            {"email": f"{key}_{'bob' if key == 1 else 'eve'}", "up": 10, "down": 20}
+        ]
+
+        def fail_once(session, *args):
+            event.remove(self.db, "before_flush", fail_once)
+            # a real failed flush, which leaves the session unusable until a rollback
+            session.add(AccountUsedTraffic(id=1, account_id=None, upload="pl4nted"))
+            session.add(AccountUsedTraffic(id=1, account_id=None, upload="pl4nted"))
+
+        event.listen(self.db, "before_flush", fail_once)
+        with patch.object(account_jobs.config, "GLOBAL_TRAFFIC_RATIO", 1):
+            self.run_job(account_jobs.sync_accounts_traffic)
+        with Session(self.engine) as db:
+            used = dict(db.query(Account.email, Account.used_traffic))
+        self.assertEqual(used, {"bob": 0, "eve": 30})
+
 
 class RefreshHostTest(RefreshCase):
     def refresh(self, items=None, error=None):

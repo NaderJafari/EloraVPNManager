@@ -58,7 +58,8 @@ def _build_inbound_links(
             own_address, remark = values_of(link).address, name_of(link)
             link_address = address if address else own_address
             if resolve:
-                link_address = _get_ip(link_address)
+                if not address:  # never look up a name that the caller gives
+                    link_address = _get_ip(link_address)
                 remark = remark + " " + (own_address or "")
 
             name = MHSANAEI.get_account_email_prefix(link.inbound.key, email)

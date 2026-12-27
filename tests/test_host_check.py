@@ -13,11 +13,14 @@ from unittest.mock import ANY, MagicMock, call, patch
 import requests
 from fastapi import HTTPException
 
+from src import config
 from src.admins.schemas import Admin
 from src.hosts import check
 from src.hosts.check import CustomerAddress, check_host, customer_addresses
 from src.hosts.schemas import HostCheckRequest, HostConnection, HostType
+from src.inbounds import accounts
 from src.inbounds.schemas import InboundNetwork
+from src.jobs import account_jobs
 from src.middleware import bounded, router
 from src.middleware.x_ui import MHSANAEI, XUIAuthenticationError
 
@@ -719,6 +722,7 @@ class FakePanel(BaseHTTPRequestHandler):
     status_code = None  # answers every request
     redirect = None  # (status code, start of the target) for paths below /old
     seen = None  # collects the headers of each request
+    close_each = False  # one connection for each request
 
     def handle_early(self):
         """The answers that do not depend on the path below /p."""
@@ -772,6 +776,8 @@ class FakePanel(BaseHTTPRequestHandler):
         body = json.dumps({"success": success, "msg": "", "obj": obj}).encode()
         self.send_response(404 if obj is None else 200)
         self.send_header("Content-Length", str(len(body)))
+        if self.close_each:
+            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
 
@@ -870,14 +876,58 @@ class RealClientTest(CheckCase):
 
     def test_the_client_of_the_jobs_still_follows_redirects(self):
         port = self.panel(redirect=(307, ""))
-        client = MHSANAEI(host=self.old_path(port))
-        self.addCleanup(client.close)
-        self.assertEqual(client.get_status(), STATUS)
-        self.assertEqual(client._session.max_redirects, 30)
+        self.assertEqual(self.job_client(self.old_path(port)).get_status(), STATUS)
         wrong = self.panel(redirect=(307, "/x"))
-        with self.assertRaises(XUIAuthenticationError) as raised:
-            MHSANAEI(host=self.old_path(wrong))
-        self.assertEqual(raised.exception.kind, "path")
+        contacts = {}
+        self.assertIsNone(self.job_client(self.old_path(wrong), contacts))
+        self.assertEqual(contacts, {1: REDIRECT_MESSAGE})
+
+    def job_client(self, conn, contacts=None):
+        host = SimpleNamespace(**conn.dict(), enable=True)
+        with patch.object(account_jobs, "logger"):
+            xui = account_jobs._get_xui_for_host(None, 1, {}, host, contacts)
+        if xui:
+            self.addCleanup(xui.close)
+        return xui and xui.api
+
+    def test_a_server_cannot_hold_up_the_jobs(self):
+        path = "/p/panel/api/inbounds/list"
+        for chunk, pause, seconds, size in (
+            (b"x", 0.02, 0.5, bounded.MAX_REPLY_BYTES),  # drips
+            (b"x" * 65536, 0, 30, 10**6),  # never stops sending
+        ):
+            port = self.panel(endless=path, chunk=chunk, pause=pause)
+            with (
+                self.subTest(pause=pause),
+                patch.object(config, "X_UI_REQUEST_TIMEOUT", seconds),
+                patch.object(accounts, "JOB_SECONDS", seconds),
+                patch.object(bounded, "MAX_REPLY_BYTES", size),
+            ):
+                client = self.job_client(self.conn(port=port))
+                started = time.monotonic()
+                self.assertIsNone(client.list_inbounds())
+                self.assertLess(time.monotonic() - started, 5)
+
+    def test_a_long_job_does_not_pile_up_connections(self):
+        for close, kept in ((True, 0), (False, 1)):
+            port = self.panel(close_each=close)
+            client = self.job_client(self.conn(port=port))
+            for _ in range(5):
+                self.assertEqual(client.get_status(), STATUS)
+            cutter = client._session.get_adapter("http://")._cutter
+            self.assertEqual(len(cutter._handles), kept)
+
+    def test_a_reply_on_a_closing_connection_is_still_cut_off(self):
+        head = b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n"
+        port = self.listen(head, endless=b"x", pause=0.02)
+        with requests.Session() as session:
+            adapter = bounded.BoundedAdapter()
+            session.mount("http://", adapter)
+            started = time.monotonic()
+            with self.assertRaises(requests.RequestException):
+                session.get(f"http://127.0.0.1:{port}/", timeout=0.5)
+            self.assertLess(time.monotonic() - started, 5)
+            self.assertEqual(adapter._cutter._handles, [])
 
     def test_a_redirect_loop_ends_after_three(self):
         for login in ({}, {"username": "bearer"}):
