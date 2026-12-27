@@ -15,7 +15,7 @@ from src.accounts.models import Account
 from src.admins.schemas import Admin
 from src.database import Base
 from src.hosts.models import Host, HostZone
-from src.inbounds.models import Inbound, InboundAddress, InboundConfig, InboundLink
+from src.inbounds.models import Inbound, InboundAddress, InboundLink
 from src.inbounds.schemas import (
     InboundCreate,
     InboundFlow,
@@ -23,7 +23,6 @@ from src.inbounds.schemas import (
     InboundLinkResponse,
     InboundModify,
     InboundResponse,
-    InboundSecurity,
     InboundsResponse,
     InboundType,
     PinnedLink,
@@ -33,16 +32,6 @@ from src.users.models import User
 
 UUID = "00000000-0000-4000-8000-000000000000"
 VISION = InboundFlow.xtls_rprx_vision
-OLD_COLUMNS = (
-    "port",
-    "domain",
-    "request_host",
-    "sni",
-    "address",
-    "path",
-    "develop",
-    "security",
-)
 SAVED = {
     "protocol": "shadowsocks",
     "enable": True,
@@ -79,7 +68,6 @@ class InboundsApiCase(unittest.TestCase):
             Account,
             Inbound,
             InboundAddress,
-            InboundConfig,
             InboundLink,
         )
         Base.metadata.create_all(self.engine, tables=[m.__table__ for m in models])
@@ -176,11 +164,11 @@ class InboundTest(InboundsApiCase):
             calls = [d.call for d in route.dependant.dependencies]
             self.assertIn(Admin.get_owner, calls, route.path)
 
-    def test_a_new_inbound_fills_the_old_columns(self):
+    def test_a_new_inbound(self):
         inbound = self.create(type="trojan", flow="xtls-rprx-vision")
         self.assertEqual(
-            self.rows(f"SELECT {', '.join(OLD_COLUMNS)}, type, flow FROM inbound"),
-            [(0, "", "", "", "", "", 0, "default", "Trojan", "xtls_rprx_vision")],
+            self.rows("SELECT type, flow FROM inbound"),
+            [("Trojan", "xtls_rprx_vision")],
         )
         body = InboundResponse.from_orm(inbound)
         self.assertEqual((body.port, body.network, body.security), (None, None, None))
@@ -191,21 +179,12 @@ class InboundTest(InboundsApiCase):
         self.assertEqual((link.pinned, link.enable, link.remark), (False, True, None))
         self.assertIn("not read", link.problem)
 
-    def test_editing_leaves_the_old_columns_alone(self):
-        old = dict.fromkeys(("domain", "request_host", "sni", "address", "path"), "x")
-        inbound = self.add_inbound(
-            port=77, develop=True, security=InboundSecurity.reality, **old
-        )
+    def test_editing_changes_name_state_flow_and_type(self):
+        inbound = self.add_inbound()
         self.edit(inbound, remark="Renamed", enable=False, flow=VISION, type="vmess")
         self.assertEqual(
-            self.rows(
-                f"SELECT {', '.join(OLD_COLUMNS)}, remark, enable, flow, type"
-                " FROM inbound"
-            ),
-            [
-                (77, "x", "x", "x", "x", "x", 1, "reality")
-                + ("Renamed", 0, "xtls_rprx_vision", "VMess")
-            ],
+            self.rows("SELECT remark, enable, flow, type FROM inbound"),
+            [("Renamed", 0, "xtls_rprx_vision", "VMess")],
         )
 
     def test_a_new_target_forgets_what_x_ui_said(self):
@@ -308,7 +287,7 @@ class InboundTest(InboundsApiCase):
                 self.assertEqual(inbound.protocol, protocol)
 
     def test_the_response_shows_only_a_summary_of_the_saved_settings(self):
-        inbound = self.add_inbound(settings=SAVED, port=1)
+        inbound = self.add_inbound(settings=SAVED)
         self.add_link(inbound)
         got = router.get_inbound(inbound.id, db=self.db, admin=None)
         for body in (
@@ -421,7 +400,7 @@ class InboundTest(InboundsApiCase):
         self.assertEqual([n for n, _ in counts], [2, 20])
         self.assertEqual(counts[0][1], counts[1][1])
 
-    def test_deleting_removes_the_links_and_the_old_configs(self):
+    def test_deleting_removes_the_links(self):
         for delete in (
             lambda i: router.delete_inbound(
                 i.id, elora_only=True, db=self.db, admin=None
@@ -430,11 +409,10 @@ class InboundTest(InboundsApiCase):
         ):
             inbound = self.add_inbound()
             self.add_link(inbound)
-            self.db.add(InboundConfig(inbound_id=inbound.id, remark="old"))
             self.db.commit()
             self.db.expire_all()
             delete(inbound)
-            for table in ("inbound", "inbound_link", "inbound_config"):
+            for table in ("inbound", "inbound_link"):
                 self.assertEqual(self.rows(f"SELECT id FROM {table}"), [], table)
         self.assertEqual(self.rows("SELECT name FROM host"), [("Paris",)])
 

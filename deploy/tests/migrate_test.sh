@@ -140,7 +140,8 @@ old_users=ali:12000,sara:345
 old_env=$(sha256sum "$old/.env")
 old_runs "before"
 old_pid=$(systemctl show -p MainPID --value "$service")
-for name in $(old_sql "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE'"); do
+# a newer version drops inbound_config: the links replaced it
+for name in $(old_sql "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'inbound_config'"); do
   echo "$name $(old_sql "SELECT count(*) FROM \"$name\"")"
 done | LC_ALL=C sort >"$work/old-counts"
 

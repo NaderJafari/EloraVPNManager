@@ -19,7 +19,6 @@ from src.inbounds.schemas import (
     InboundCreate,
     InboundLinkCreate,
     InboundModify,
-    InboundSecurity,
     PinnedLink,
 )
 
@@ -84,15 +83,6 @@ def create_inbound(
             None if db_host.enable and inbound.enable else ACCOUNTS_OFF_PENDING
         ),
         flow_pending=True,
-        # unused, but the previous version cannot show a row without them
-        port=0,
-        domain="",
-        request_host="",
-        sni="",
-        address="",
-        path="",
-        develop=False,
-        security=InboundSecurity.tls,
         links=[] if protocol in NO_LINK_TYPES else links,
     )
 

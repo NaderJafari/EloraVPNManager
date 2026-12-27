@@ -250,7 +250,7 @@ class SwitchRequest(BaseModel):
 
 
 class SavedSettingsGetter(GetterDict):
-    """Reads these from the saved settings; the columns with such names are unused."""
+    """Reads these from the saved settings: an inbound has no such columns."""
 
     def get(self, key: Any, default: Any = None) -> Any:
         if key in ("port", "network", "security"):
