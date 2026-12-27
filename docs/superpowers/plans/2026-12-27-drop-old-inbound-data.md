@@ -33,4 +33,4 @@ After this, going back to a version before phase 2 needs that backup. A downgrad
 
 ### Task 2: Live check (the owner)
 
-Per type in use: open one customer's subscription in the app the customers use, connect, load a page. Compare the fingerprints of `scripts/` made before and after the update; they must be the same.
+Per type in use: open one customer's subscription in the app the customers use, connect, load a page. Compare the output of `scripts/subscription_fingerprint.py` made before and after the update; they must be the same.
