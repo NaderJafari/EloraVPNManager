@@ -42,13 +42,19 @@ const EMPTY = {
   enable: true
 };
 
+const shownSize = (service) => Number(convertByteToInt(service.data_limit || 0).toFixed(3));
+
 const ServiceForm = ({ service, onClose }) => {
   const zones = useZones();
   const save = (values) => {
     const body = {
       ...values,
       name: values.name.trim(),
-      data_limit: convertToByte(values.data_limit)
+      // the size in the form is rounded: one that was not edited stays as it is
+      data_limit:
+        service && Number(values.data_limit) === shownSize(service)
+          ? service.data_limit || 0
+          : Math.round(convertToByte(values.data_limit))
     };
     const request = service
       ? HttpService().put(`services/${service.id}`, body)
@@ -65,7 +71,7 @@ const ServiceForm = ({ service, onClose }) => {
         service
           ? {
               ...service,
-              data_limit: Number(convertByteToInt(service.data_limit || 0).toFixed(3)),
+              data_limit: shownSize(service),
               ip_limit: service.ip_limit ?? 0,
               host_zone_ids: service.host_zone_ids || service.host_zones?.map(({ id }) => id) || []
             }
