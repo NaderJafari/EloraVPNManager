@@ -3,18 +3,33 @@ it, so nothing else may work one out. It always comes from the account's saved U
 
 import base64
 import hashlib
+from functools import lru_cache
 from typing import Any, Dict, Optional
 from uuid import UUID
 
+from src.inbounds.x25519 import public_key_text
+
+TUNNELS = ("wireguard", "amneziawg")
+SHARED_TYPES = ("http", "mixed")  # everybody uses the same account
+NO_LINK_TYPES = ("tunnel", "tun")
 SHADOWSOCKS_2022_BYTES = {
     "2022-blake3-aes-128-gcm": 16,
     "2022-blake3-aes-256-gcm": 32,
 }
 
+# the jobs ask for all customers in turn: a cache smaller than that never helps. Only
+# for customers, so that no private key of a server stays in memory
+_customer_key = lru_cache(maxsize=65536)(public_key_text)
+
 
 def params_of(inbound) -> Dict[str, Any]:
     """Its saved settings, or only the type before the first read."""
     return inbound.settings or {"protocol": inbound.protocol}
+
+
+def has_accounts(params: Dict[str, Any]) -> bool:
+    """Each customer has an account of their own there, so the jobs have work."""
+    return params["protocol"] not in (*SHARED_TYPES, *NO_LINK_TYPES)
 
 
 def _settings(params: Dict[str, Any]) -> Dict[str, Any]:
@@ -27,9 +42,9 @@ def _is_shadowsocks_2022(params: Dict[str, Any]) -> bool:
 
 
 def is_derived(params: Dict[str, Any]) -> bool:
-    """The key also depends on the inbound: a client that x-ui shares between inbounds
-    would get another one on each of them."""
-    return params["protocol"] == "mtproto" or _is_shadowsocks_2022(params)
+    """The key also depends on the inbound, or x-ui keeps one per inbound (tunnels): a
+    client that x-ui shares between inbounds would be changed on each run."""
+    return params["protocol"] in ("mtproto", *TUNNELS) or _is_shadowsocks_2022(params)
 
 
 def _digest(label: str, uuid: str) -> bytes:
@@ -67,6 +82,14 @@ def client_key(
         domain = (settings.get("domain") or "").encode("utf-8").hex()
         secret = _digest("mtproto", uuid)[:16].hex()
         return {"secret": f"ee{secret}{domain}"} if domain else None
+    if protocol in TUNNELS:
+        raw = bytearray(hashlib.sha256(f"elora-wireguard:{uuid}".encode()).digest())
+        # clamped as WireGuard's own tools do
+        raw[0] &= 248
+        raw[31] = raw[31] & 127 | 64
+        private = base64.b64encode(raw).decode()
+        # both: an update without the public key leaves the old one working in x-ui
+        return {"privateKey": private, "publicKey": _customer_key(private)}
     return None
 
 

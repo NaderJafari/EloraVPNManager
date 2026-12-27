@@ -15,6 +15,7 @@ from src.hosts.check import TOTAL_SECONDS
 from src.hosts.models import Host, HostZone
 from src.hosts.schemas import HostConnection, HostCreate, HostModify, PickedInbound
 from src.inbounds import accounts
+from src.inbounds.keys import SHARED_TYPES
 from src.inbounds.links import host_address
 from src.inbounds.models import Inbound, InboundLink
 from src.inbounds.refresh import (
@@ -174,6 +175,7 @@ def _save(
         if one.copy_of is not None
     }
     if db_host:
+        inbound_service.lock_inbounds(db, Inbound.host_id == db_host.id)
         saved = {row.key: row for row in db_host.inbounds}
         service.update_host(db, db_host, values)
         for row in saved.values():
@@ -224,7 +226,11 @@ def _copied_links(
     if not source:
         return []
     address = defaults(settings, host_address(db_host)).address
-    hidden = settings["internal_only"] or is_of_host(address, source.host)
+    hidden = (
+        settings["internal_only"]
+        or settings["protocol"] in SHARED_TYPES
+        or is_of_host(address, source.host)
+    )
     blank = [InboundLink(pinned=False, enable=not hidden)]
     theirs = source.settings
     if not theirs or (source.key, theirs["protocol"], theirs.get("port")) != (

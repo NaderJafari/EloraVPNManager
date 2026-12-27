@@ -12,7 +12,8 @@ import re
 from typing import Any, Dict, List, NamedTuple, Optional
 
 from src.inbounds import writer
-from src.inbounds.keys import SHADOWSOCKS_2022_BYTES
+from src.inbounds.keys import NO_LINK_TYPES, SHADOWSOCKS_2022_BYTES
+from src.inbounds.x25519 import public_key_text
 
 STREAM_PROTOCOLS = ("vmess", "vless", "trojan", "shadowsocks")
 # x-ui writes these links with TLS whatever the security field says
@@ -88,7 +89,6 @@ XHTTP_OLD_NAMES = {
 AWG_NUMBERS = ("mtu", "jc", "jmin", "jmax", "s1", "s2", "s3", "s4")
 AWG_FLAGS = ("randomTrailers", "disableCookies")
 AWG_TEXTS = (
-    "publicKey",
     "primaryDns",
     "secondaryDns",
     "clientAllowedIPs",
@@ -169,7 +169,7 @@ def read_inbound(
 def is_available(params: Dict[str, Any]) -> bool:
     """Elora can add an inbound of this type."""
     method = (params.get("settings") or {}).get("method") or ""
-    return params["protocol"] in writer.TYPES and not (
+    return params["protocol"] in (*writer.TYPES, *NO_LINK_TYPES) and not (
         params["protocol"] == "shadowsocks"
         and method.startswith("2022")
         and method not in SHADOWSOCKS_2022_BYTES
@@ -371,7 +371,11 @@ def _masque(settings, stream, option):
 def _wireguard(settings, stream, option):
     return _filled(
         {
-            "public_key": _text(option.get("wgPublicKey")),
+            # x-ui's own link has the derived one, also when another is saved beside it
+            "public_key": public_key_text(_text(settings.get("secretKey")))
+            or _text(settings.get("publicKey"))
+            or _text(settings.get("pubKey"))
+            or _text(option.get("wgPublicKey")),
             "mtu": _positive(settings.get("mtu")),
             "dns": _text(settings.get("dns")),
         }
@@ -379,8 +383,15 @@ def _wireguard(settings, stream, option):
 
 
 def _amneziawg(settings, stream, option):
-    server = _dict(option.get("awgServer")) or _dict(settings.get("server"))
+    # As for TUIC, x-ui's options are no second source: they also hold zeros that the
+    # inbound leaves out. Only a missing key comes from there.
+    server = _dict(settings.get("server"))
     values = {name: _text(server.get(name)) for name in AWG_TEXTS}
+    values["publicKey"] = (
+        _text(server.get("publicKey"))
+        or public_key_text(_text(server.get("privateKey")))
+        or _text(_dict(option.get("awgServer")).get("publicKey"))
+    )
     values.update({n: server.get(n) for n in AWG_NUMBERS if type(server.get(n)) is int})
     values.update({n: server.get(n) for n in AWG_FLAGS if type(server.get(n)) is bool})
     return _filled(values)

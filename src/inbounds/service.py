@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -11,8 +11,9 @@ from src.activity.service import record
 from src.hosts.models import Host
 from src.hosts.schemas import PickedInbound
 from src.inbounds.accounts import is_on, switched
-from src.inbounds.links import link_search, name_of
-from src.inbounds.models import Inbound, InboundLink
+from src.inbounds.keys import NO_LINK_TYPES, SHARED_TYPES
+from src.inbounds.links import is_shared, link_search, name_of
+from src.inbounds.models import Inbound, InboundAddress, InboundLink
 from src.inbounds.schemas import (
     ACCOUNTS_OFF_PENDING,
     InboundCreate,
@@ -65,8 +66,11 @@ def create_inbound(
     links: Sequence[InboundLink] = (),
 ):
     """`settings` as read from x-ui. The caller commits."""
+    protocol = (settings or {}).get("protocol")
     # customers cannot reach one that listens only on its own server
-    shown = not (settings or {}).get("internal_only")
+    shown = not (settings or {}).get("internal_only") and protocol not in SHARED_TYPES
+    # one with every field as in x-ui
+    links = list(links) or [InboundLink(pinned=False, enable=shown)]
     db_inbound = Inbound(
         remark=inbound.remark,
         host_id=db_host.id,
@@ -89,8 +93,7 @@ def create_inbound(
         path="",
         develop=False,
         security=InboundSecurity.tls,
-        # one with every field as in x-ui
-        links=list(links) or [InboundLink(pinned=False, enable=shown)],
+        links=[] if protocol in NO_LINK_TYPES else links,
     )
 
     db.add(db_inbound)
@@ -143,6 +146,12 @@ def update_inbound(db: Session, db_inbound: Inbound, modify: InboundModify):
     changes = diff("inbound", before, db_inbound)
     if changes:
         _record_inbound(db, "inbound.edited", db_inbound, changes)
+    if moved:
+        # after the new id is written: a job that read the old inbound cannot add one
+        db.flush()
+        db.query(InboundAddress).filter_by(inbound_id=db_inbound.id).delete(
+            synchronize_session=False
+        )
     db.commit()
     db.refresh(db_inbound)
 
@@ -201,11 +210,25 @@ def get_inbounds(
         return query.all()
 
 
+def lock_inbounds(db: Session, *where) -> Set[int]:
+    """The ids. Everybody locks in this order, so that no two wait for each other: host,
+    inbounds by id, links, accounts, tunnel addresses."""
+    query = db.query(Inbound.id).filter(*where).order_by(Inbound.id)
+    return {id_ for id_, in query.with_for_update()}
+
+
 def remove_inbound(db: Session, db_inbound: Inbound, elora_only: bool = False):
     """The caller commits."""
+    lock_inbounds(db, Inbound.id == db_inbound.id)  # deleting starts with its links
     details = {"elora_only": True} if elora_only else None
     _record_inbound(db, "inbound.deleted", db_inbound, details)
     db.delete(db_inbound)
+
+
+def get_inbound_for_link(db: Session, inbound_id: int) -> Optional[Inbound]:
+    """Locked, so that no job saves another type before the link is saved."""
+    query = db.query(Inbound).filter(Inbound.id == inbound_id)
+    return query.with_for_update().populate_existing().first()
 
 
 def get_inbound(db: Session, inbound_id: int, lock: bool = False):
@@ -232,26 +255,48 @@ def needs_address(db_inbound: Inbound, link: LinkSchema) -> bool:
     )
 
 
-def create_link(db: Session, link: LinkSchema, copy_of: Optional[InboundLink] = None):
+def shows_shared_account(db_inbound: Inbound, link: LinkSchema) -> bool:
+    """Also a test link: customers can add `?develop=true` to their own address."""
+    return bool(
+        isinstance(link, InboundLinkCreate)
+        and db_inbound.protocol in SHARED_TYPES
+        and link.enable
+    )
+
+
+# in the activity entry of the link: an owner agreed to show the shared account
+CONFIRMED = {"shared_account_confirmed": True}
+
+
+def create_link(
+    db: Session,
+    link: LinkSchema,
+    copy_of: Optional[InboundLink] = None,
+    confirmed: bool = False,
+):
     db_link = InboundLink(**link.dict(), pinned=isinstance(link, PinnedLink))
     db.add(db_link)
     db.flush()
     if copy_of:
         record_link(db, "inbound_link.copied", db_link, {"copy_of": copy_of.id})
     else:
-        record_link(db, "inbound_link.created", db_link)
+        details = CONFIRMED if confirmed else None
+        record_link(db, "inbound_link.created", db_link, details)
     db.commit()
     db.refresh(db_link)
     return db_link
 
 
-def update_link(db: Session, db_link: InboundLink, modify: LinkSchema):
+def update_link(
+    db: Session, db_link: InboundLink, modify: LinkSchema, confirmed: bool = False
+):
     before = snapshot("inbound_link", db_link)
     for name, value in modify.dict().items():
         setattr(db_link, name, value)
     changes = diff("inbound_link", before, db_link)
     if changes:
-        record_link(db, "inbound_link.edited", db_link, changes)
+        details = {**changes, **(CONFIRMED if confirmed else {})}
+        record_link(db, "inbound_link.edited", db_link, details)
     db.commit()
     db.refresh(db_link)
     return db_link
@@ -268,7 +313,7 @@ def copy_link(db: Session, db_link: InboundLink):
     ending = " Clone"
     longest = InboundLink.remark.type.length - len(ending)
     values["remark"] = (name_of(db_link) or "")[:longest] + ending
-    values["enable"] = bool(db_link.enable)
+    values["enable"] = bool(db_link.enable) and not is_shared(db_link)
     values["develop"] = True
     return create_link(db, schema(**values), copy_of=db_link)
 
@@ -279,5 +324,9 @@ def remove_link(db: Session, db_link: InboundLink):
     db.commit()
 
 
-def get_link(db: Session, link_id: int):
-    return db.query(InboundLink).filter(InboundLink.id == link_id).first()
+def get_link(db: Session, link_id: int, lock: bool = False):
+    """`lock`: the row as it is now; lock its inbound first."""
+    query = db.query(InboundLink).filter(InboundLink.id == link_id)
+    if lock:
+        query = query.with_for_update().populate_existing()
+    return query.first()

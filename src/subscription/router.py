@@ -1,7 +1,8 @@
 import base64
 import secrets
 import socket
-from typing import Optional
+from datetime import datetime, timezone
+from typing import Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
@@ -10,8 +11,11 @@ from starlette.responses import HTMLResponse, PlainTextResponse
 import src.accounts.service as account_service
 from src import config
 from src.database import get_db
+from src.inbounds.accounts import address_of
+from src.inbounds.keys import TUNNELS
 from src.inbounds.links import (
     get_links_of_zone,
+    is_shared,
     is_shown,
     name_of,
     values_of,
@@ -26,6 +30,7 @@ from src.subscription.service import (
     page_headers,
     supports_subscription_headers,
     wants_page,
+    why_ended,
 )
 
 router = APIRouter()
@@ -42,6 +47,7 @@ def _build_inbound_links(
     address: Optional[str] = None,
     resolve: bool = False,
     shadowrocket: bool = False,
+    tunnel_addresses: Optional[Dict[int, str]] = None,
 ):
     rows = []
     for link in links:
@@ -57,7 +63,15 @@ def _build_inbound_links(
 
             name = MHSANAEI.get_account_email_prefix(link.inbound.key, email)
             rows.append(
-                write_link(link, uuid, link_address, remark, name, shadowrocket)
+                write_link(
+                    link,
+                    uuid,
+                    link_address,
+                    remark,
+                    name,
+                    shadowrocket,
+                    (tunnel_addresses or {}).get(link.inbound_id),
+                )
             )
         except Exception as error:  # the other links must still reach the customer
             logger.warning(f"Link {link.id} was left out: {type(error).__name__}")
@@ -107,6 +121,10 @@ def sub(
 
     links = get_links_of_zone(db=db, host_zone_id=db_account.host_zone_id, q=q)
 
+    if why_ended(db_account, datetime.now(timezone.utc)):
+        # x-ui cannot turn this customer off on an account that everybody uses
+        links = [link for link in links if not is_shared(link)]
+
     rows = []
     show_legacy_info = (
         info if info is not None else not supports_subscription_headers(user_agent)
@@ -114,6 +132,7 @@ def sub(
     if show_legacy_info:
         rows.append(build_legacy_status_link(db_account))
 
+    has_tunnel = any(link.inbound.protocol in TUNNELS for link in links)
     rows.extend(
         _build_inbound_links(
             links=links,
@@ -123,6 +142,7 @@ def sub(
             address=address,
             resolve=resolve,
             shadowrocket="shadowrocket" in (user_agent or "").lower(),
+            tunnel_addresses=address_of(db, db_account.id) if has_tunnel else None,
         )
     )
 

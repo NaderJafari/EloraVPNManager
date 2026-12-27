@@ -18,7 +18,7 @@ A host is one server that runs the 3x-ui panel. Elora signs in to that panel to 
 | **Inbounds** | The inbounds of the server. Ticked ones are used by Elora. Each has a **Name** and, where the type allows it, a **Flow** |
 | **Address for customer links** | Where customers connect, if this is not the panel address, for example `vpn.example.com`. See the rules below |
 | **IP** | Optional. The IPv4 address of the server, as a note for you. It must be unique |
-| **Host is on** | Off hides the links of this host and turns its accounts off on the server |
+| **Host is on** | Off hides the links of this host and turns its accounts off on the server. The shared account of HTTP and Mixed stays on there |
 
 ### The list
 
@@ -52,12 +52,12 @@ The **Zone** list above the table shows the hosts of one zone.
 1. Choose **Copy**. A form opens with the settings and inbounds of the old host. The panel address, the password, the IP and the address for customer links are empty, and the host is off.
 2. Fill in the new server and press **Connect**. Inbounds with the same ID, type and port as on the old host are ticked, with their names, flows and links. An inbound that is off on the old host is off on the new one too.
 3. Press **Save**.
-4. Open **Links** of each inbound on the **Inbounds** page. The new links follow x-ui. A link that would still lead to the old server starts hidden, and so does one that had fixed values or its own address. Check it, correct its values and turn **Show to customers** on.
+4. Open **Links** of each inbound on the **Inbounds** page. The new links follow x-ui. A link that would still lead to the old server starts hidden, and so does one that had fixed values or its own address. The links of HTTP and Mixed always start hidden, because everybody uses the same account. Check it, correct its values and turn **Show to customers** on.
 5. Edit the new host and turn **Host is on** on.
 
 ### Turn a host off and on
 
-- When you turn **Host is on** off, customers no longer get the links of this host. Elora also turns its accounts off on the server and counts their last traffic, so open connections stop.
+- When you turn **Host is on** off, customers no longer get the links of this host. Elora also turns its accounts off on the server and counts their last traffic, so open connections stop. This does not stop saved links of HTTP and Mixed: see [Inbounds and links](inbounds.md).
 - Until that is done, the host says **Turning off**. If the server does not answer, Elora tries again by itself. It waits longer after each try, up to an hour. Reload the page to see the new state.
 - If the server is gone for good, choose **Stop trying**. Its accounts may still work there.
 - **Off, accounts may still work on the server** means that Elora did not turn the accounts off. You see it after **Stop trying**, and on hosts that were already off when you updated to the version that added this. Choose **Turn off on the server** to do it now.
@@ -75,13 +75,13 @@ The **Zone** list above the table shows the hosts of one zone.
 - Do not add the same inbound of a server under two hosts. Each host would turn the accounts of the other on and off. If you delete one of the two hosts, the accounts of the other stop too, until Elora makes them again a few minutes later.
 - Turn **Use HTTPS** on whenever the 3x-ui panel has a certificate. With `http` the password travels without protection.
 - When you change the panel address, the port or the panel path, or turn **Use HTTPS** off, write the password or token again. This way a saved password never goes to a new place by itself. Another way to sign in also needs its own password or token.
-- Moving a host that is on to another server does not turn off the accounts on the old server. Turn the host off first and wait until it says **Off**. Then change the address and turn it on again. If you change the address while the host still says **Turning off**, accounts on the old server may stay on. Elora looks for its inbounds under the same IDs on the new server.
+- Moving a host that is on to another server does not turn off the accounts on the old server. Turn the host off first and wait until it says **Off**. Then change the address and turn it on again. If you change the address while the host still says **Turning off**, accounts on the old server may stay on. Elora looks for its inbounds under the same IDs on the new server. The links of HTTP and Mixed are hidden after the move until you agree again: see [Inbounds and links](inbounds.md).
 - When you move a host to another zone, the accounts of the old zone are removed from the server and those of the new zone are created. This takes a few minutes and happens while the host is on. Turn the host off first, wait until it says **Off**, and then change the zone and turn it on again. If you move a host that is on, the last minutes of traffic are not counted.
 - You cannot change the zone in the same save that turns the host off, or while the host or one of its inbounds says **Turning off**. The last traffic must first be counted in the old zone. Change the zone when that is done.
 - A link takes its address from the first of these that has one: the link itself, x-ui, **Address for customer links**, **Panel address**.
 - Elora does not follow the 3x-ui panel to another address, because the password would go there too. If the panel redirects, for example from `http` to `https`, the message says so. Write the final address and port, and turn **Use HTTPS** on for `https`.
-- Elora needs 3x-ui 3.5.0 or newer.
-- **Test** cannot try addresses that use UDP, such as those of Hysteria, TUIC and MASQUE. It says how many there are. It does try MASQUE when its ALPN has `h2` and not `h3`.
+- Elora needs 3x-ui 3.5.0 or newer. AmneziaWG needs 3.8 or newer.
+- **Test** cannot try addresses that use UDP, such as those of Hysteria, TUIC, MASQUE, WireGuard and AmneziaWG. It says how many there are. It does try MASQUE when its ALPN has `h2` and not `h3`.
 - The addresses of customers are tried from the Elora server. Customers may see something else.
 
 ## Related pages

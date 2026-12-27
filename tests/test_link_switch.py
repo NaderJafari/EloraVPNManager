@@ -168,7 +168,7 @@ class ValuesTest(SwitchCase):
             dict(settings=None),
             dict(settings=READ, missing_since=self.inbound.created_at),
             dict(missing_since=None, other_protocol="vmess"),
-            dict(other_protocol=None, settings={**READ, "protocol": "wireguard"}),
+            dict(other_protocol=None, settings={**READ, "protocol": "new"}),
         ):
             for name, value in change.items():
                 setattr(self.inbound, name, value)

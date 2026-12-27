@@ -8,12 +8,15 @@ from unittest.mock import patch
 from src.accounts.models import Account
 from src.hosts.models import Host
 from src.inbounds import accounts, refresh
-from src.inbounds.keys import client_key, is_wrong, params_of
+from src.inbounds.keys import client_key, is_derived, is_wrong, params_of
 from src.inbounds.models import Inbound
+from src.inbounds.remote import is_available
 from src.inbounds.schemas import InboundCreate, InboundType
 from src.inbounds.service import create_inbound
+from src.inbounds.x25519 import public_key_text
 from src.jobs import account_jobs
-from tests.test_inbound_accounts import AccountsCase
+from tests.test_inbound_accounts import KEY_FIELDS, AccountsCase
+from tests.test_x25519 import PRIVATE, PUBLIC
 
 UUID = "22222222-2222-4222-8222-222222222222"
 AES_128, AES_256 = "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm"
@@ -21,6 +24,10 @@ AES_128, AES_256 = "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm"
 KEY_16 = "dF/bs1osz3gojCIjUCilhg=="
 KEY_32 = "dF/bs1osz3gojCIjUCilhgH9KLK9uHwXgxuemp9PO/k="
 SECRET = "eeb10ffec6c11678f943ade40906a519a3"
+TUNNEL = {  # the public key from OpenSSL
+    "privateKey": "eF0h/Q2jgXzfGlPNSDMcv1/PjwUGfSrJ6VuhG1zqz0E=",
+    "publicKey": "/ffKCv/4Q4/oZnyhn+TKRTn3QPetJhUf6oYmDvvPqH8=",
+}
 FRONT = "66726f6e742e6578616d706c652e636f6d"  # front.example.com
 
 # the type, its settings in x-ui, and the field that holds the key
@@ -35,6 +42,8 @@ TYPES = {
     "tuic": ("tuic", {"server": {"sni": "t.example.com"}}, "password"),
     "masque": ("masque", {}, "password"),
     "mtproto": ("mtproto", {"fakeTlsDomain": "front.example.com"}, "secret"),
+    "wireguard": ("wireguard", {}, "privateKey"),
+    "amneziawg": ("amneziawg", {"server": {"jc": 3}}, "privateKey"),
 }
 
 
@@ -65,8 +74,9 @@ class ClientKeyTest(unittest.TestCase):
                 {"secret": SECRET + "62c3bc636865722e6578616d706c65"},
             ),
             ("mtproto", None, None),
-            *((name, None, None) for name in ("wireguard", "amneziawg", "http")),
-            *((name, None, None) for name in ("mixed", "tunnel", "tun", "new")),
+            ("wireguard", None, TUNNEL),
+            ("amneziawg", {"jc": 3}, TUNNEL),
+            *((n, None, None) for n in ("http", "mixed", "tunnel", "tun", "new")),
         ):
             with self.subTest(protocol=protocol, settings=settings):
                 self.assertEqual(self.key(protocol, settings), key)
@@ -88,6 +98,35 @@ class ClientKeyTest(unittest.TestCase):
             {"id": upper.lower(), "password": upper.lower()},
         )
         self.assertEqual(self.key("vless", uuid_=upper), {"id": upper})
+
+    def test_the_private_key_of_a_tunnel(self):
+        raw = base64.b64decode(self.key("wireguard")["privateKey"])
+        self.assertEqual((raw[0] & 7, raw[31] & 192), (0, 64))
+        others = {
+            value
+            for protocol, settings, _ in TYPES.values()
+            if protocol not in ("wireguard", "amneziawg")
+            for value in self.key(protocol, {**settings, "domain": "d"}).values()
+        }
+        self.assertFalse(others & set(TUNNEL.values()))
+        # as for the other keys, the text of the UUID counts as it is
+        upper = "ABCDEF00-2222-4222-8222-222222222222"
+        self.assertEqual(
+            self.key("wireguard", uuid_=upper),
+            {
+                "privateKey": "QEbCnTvHshRxcZIrIZh2u5uwI3g1TVBRWOO6u7tjY00=",
+                "publicKey": "AvxuosKwuER9bBzUmUuTCXIT7GzibAMFoIZG2lF3aCo=",
+            },
+        )
+        self.assertNotEqual(
+            self.key("wireguard", uuid_=upper),
+            self.key("wireguard", uuid_=upper.lower()),
+        )
+
+    def test_tunnel_keys_depend_on_the_inbound(self):
+        for protocol in ("wireguard", "amneziawg"):
+            self.assertTrue(is_derived({"protocol": protocol}))
+            self.assertTrue(is_available({"protocol": protocol}))
 
     def test_masque_takes_no_colon_in_the_name(self):
         self.assertIsNone(self.key("masque", email="1_bob:x"))
@@ -112,6 +151,15 @@ class ClientKeyTest(unittest.TestCase):
                 for value in ("", None, 5, ["x"], "***", "a**c")
             ),
             ("hysteria", {}, {"auth": "abc"}, False),
+            ("wireguard", TUNNEL, TUNNEL, False),
+            ("wireguard", {**TUNNEL, "publicKey": "other"}, TUNNEL, True),
+            ("wireguard", {**TUNNEL, "privateKey": "other"}, TUNNEL, True),
+            ("amneziawg", {"publicKey": "other"}, TUNNEL, True),
+            *(
+                ("wireguard", {**TUNNEL, "publicKey": value}, TUNNEL, False)
+                for value in ("", None, "***")
+            ),
+            ("amneziawg", {"privateKey": TUNNEL["privateKey"]}, TUNNEL, False),
         ):
             with self.subTest(protocol=protocol, client=client):
                 self.assertIs(is_wrong({"protocol": protocol}, client, key), wrong)
@@ -185,12 +233,40 @@ class KeyJobsTest(AccountsCase):
             self.assert_key(key)
             self.assertEqual(self.run_jobs(), [])
 
+    def test_a_replaced_link_leaves_no_old_key_on_a_tunnel(self):
+        for protocol in ("wireguard", "amneziawg"):
+            with self.subTest(protocol):
+                self.db.expunge_all()
+                self.db.query(Inbound).delete()
+                self.xui.inbounds.clear()
+                self.inbound(1, protocol)
+                self.run_jobs()
+                old = dict(self.xui.client("1_bob"))
+                self.replace_link()
+                self.assertEqual(self.run_jobs(), ["update"])
+                client = self.xui.client("1_bob")
+                self.assertNotEqual(client["privateKey"], old["privateKey"])
+                self.assertNotEqual(client["publicKey"], old["publicKey"])
+                self.assertEqual(
+                    client["publicKey"], public_key_text(client["privateKey"])
+                )
+                self.assertEqual(self.run_jobs(), [])
+
+    def test_a_wrong_public_key_alone_is_repaired(self):
+        self.inbound(1, "wireguard")
+        self.run_jobs()
+        self.xui.client("1_bob")["publicKey"] = "other"
+        self.assertEqual(self.run_jobs(), ["update"])
+        self.assert_key(1)
+        self.assertEqual(self.run_jobs(), [])
+
     def test_a_masked_or_missing_key_changes_nothing(self):
         for key, field in self.each_type():
             self.run_jobs()
             self.replace_link()
             client = self.xui.client(f"{key}_bob")
             client["id"] = "***"
+            client.pop("publicKey", None)  # a tunnel has two; the other one is `field`
             for value in ("******", "", None):
                 client[field] = value
                 self.assertEqual(self.run_jobs(), [])
@@ -306,12 +382,27 @@ class KeyJobsTest(AccountsCase):
         )
 
     def test_types_without_customers_get_none(self):
-        for key, protocol in enumerate(("wireguard", "tunnel", "http"), 1):
-            self.inbound(key, protocol)
-            self.xui.add(key, f"{key}_gone", publicKey="k")
-        self.assertEqual(self.run_jobs(), ["delete"] * 3)
-        self.assertEqual(self.logs.count("no key for 1 account(s)"), 3)
-        self.assertEqual(self.run_jobs(), [])
+        for key, protocol in enumerate(("tun", "tunnel", "http", "mixed"), 1):
+            inbound = self.inbound(key, protocol)
+            inbound.settings = None  # its type is not known before the first read
+            self.xui.add(key, f"{key}_gone", publicKey="k", up=5)
+        self.db.commit()
+        clean, sync = account_jobs.clean_up_inbounds, account_jobs.sync_new_accounts
+        self.assertEqual(self.run_jobs(clean, sync), [])
+        for _ in range(2):
+            self.assertEqual(self.run_jobs(), [])
+            self.assertEqual(self.logs.count("WARNING"), 1)  # the line of this test
+            self.assertNotIn("has no key", self.logs)
+        # only the sync job asks x-ui: it keeps the settings fresh
+        for job in (clean, account_jobs.sync_accounts_traffic):
+            self.assertEqual((self.run_jobs(job), self.xui.calls), ([], []))
+        self.xui.changes[3] = {"port": 9999}
+        self.run_jobs(sync)
+        self.assertEqual(self.db.get(Inbound, 3000).settings["port"], 9999)
+        signed_in = self.sign_ins
+        account_jobs.update_client_in_all_inbounds(self.db, self.bob, True)
+        account_jobs.delete_client_in_all_inbounds(self.db, self.bob)
+        self.assertEqual(self.sign_ins, signed_in)
 
     def test_an_old_account_without_a_uuid_is_left_out_of_tuic_only(self):
         for name in ("x", "y"):
@@ -327,14 +418,16 @@ class KeyJobsTest(AccountsCase):
     def test_a_shared_client_gets_no_derived_key(self):
         self.inbound(5, "shadowsocks", {"method": AES_256})
         self.inbound(6, "mtproto")
+        self.inbound(7, "wireguard")
         self.inbound(8, "trojan")
         self.run_jobs()
-        for key in (5, 6, 8):
-            self.xui.add(key, "7_bob", uuid="o", password="other", secret="other")
+        other = dict.fromkeys(KEY_FIELDS, "other")
+        for key in (5, 6, 7, 8):
+            self.xui.add(key, "9_bob", uuid="o", **other)
         self.assertEqual(self.clean_up(), ["update"])
-        # `client` finds the first of the three
-        self.assertEqual(self.xui.calls[-1], ("update", ("7_bob",)))
-        self.assertEqual(self.xui.names().index("update"), 3)
+        # `client` finds the first of the four
+        self.assertEqual(self.xui.calls[-1], ("update", ("9_bob",)))
+        self.assertEqual(self.xui.names().index("update"), 4)
 
     def test_a_client_shared_by_two_inbounds_keeps_the_key_of_its_own(self):
         self.inbound(5, "shadowsocks", {"method": AES_256})
@@ -471,6 +564,7 @@ class KeyJobsTest(AccountsCase):
         self.inbound(1, "tuic")
         self.inbound(2, "hysteria")
         self.inbound(3, "wireguard")
+        self.inbound(4, "tunnel")
         self.run_jobs()
         self.xui.calls.clear()
         self.xui.get_client_stat = lambda email: {"email": email}
@@ -486,6 +580,7 @@ class KeyJobsTest(AccountsCase):
             [
                 ("1_bob", {"id": account.uuid, "password": account.uuid}),
                 ("2_bob", {"auth": account.uuid}),
+                ("3_bob", client_key({"protocol": "wireguard"}, account.uuid, "")),
             ],
         )
 
@@ -511,6 +606,41 @@ class KeyJobsTest(AccountsCase):
                     )
                 self.assertEqual(self.saved().settings, first)
                 self.assertEqual(first["settings"]["sni"], "t.example.com")
+                self.assertEqual([w for w in self.writes if "settings" in w], [])
+
+    def test_the_saved_copy_of_a_tunnel_does_not_change_back_and_forth(self):
+        # x-ui's options hold zeros that the inbound itself leaves out
+        awg = {"publicKey": "from-options", "s3": 0, "jc": 9}
+        option = {"id": 1, "wgPublicKey": "from-options", "awgServer": awg}
+        for protocol, settings, name, expected in (
+            ("wireguard", {"secretKey": PRIVATE}, "public_key", PUBLIC),
+            ("wireguard", {"mtu": 1400}, "public_key", "from-options"),
+            (
+                "amneziawg",
+                {"server": {"jc": 3, "privateKey": PRIVATE}},
+                "publicKey",
+                PUBLIC,
+            ),
+            ("amneziawg", {"server": {"jc": 3}}, "publicKey", "from-options"),
+        ):
+            with self.subTest(protocol=protocol, expected=expected):
+                self.db.expunge_all()
+                self.db.query(Inbound).delete()
+                self.xui.inbounds.clear()
+                self.inbound(1, protocol, settings)
+                self.xui.changes[1] = {"nodeId": 2}
+                with patch.object(self.xui, "list_options", lambda: [option]):
+                    self.run_jobs(account_jobs.sync_new_accounts)
+                    first = self.saved().settings
+                    self.writes.clear()
+                    self.run_jobs(
+                        account_jobs.clean_up_inbounds,
+                        account_jobs.sync_new_accounts,
+                        account_jobs.clean_up_inbounds,
+                    )
+                self.assertEqual(self.saved().settings, first)
+                self.assertEqual(first["settings"][name], expected)
+                self.assertNotIn("s3", first["settings"])
                 self.assertEqual([w for w in self.writes if "settings" in w], [])
 
     def test_one_cleanup_ends_the_question_of_the_flow(self):

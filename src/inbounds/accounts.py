@@ -4,6 +4,7 @@ Who changes accounts on a host holds its `host_lock`; nothing here but
 `one_at_a_time`, `locked` and `turn_off_waiting` takes it.
 """
 
+import ipaddress
 import threading
 import time
 from contextlib import contextmanager
@@ -32,12 +33,18 @@ from src.database import GetDB
 from src.hosts.check import STEP_SECONDS
 from src.hosts.models import Host
 from src.hosts.schemas import HostConnection, HostType
-from src.inbounds.models import Inbound
+from src.inbounds.keys import has_accounts, params_of
+from src.inbounds.models import Inbound, InboundAddress
 from src.inbounds.refresh import contact_error, find_row
 from src.inbounds.schemas import ACCOUNTS_OFF_DONE, ACCOUNTS_OFF_PENDING
 from src.inbounds.writer import has_flow
 from src.logger import logger
-from src.middleware.x_ui import SIGN_IN_MESSAGES, XUI, XUIAuthenticationError
+from src.middleware.x_ui import (
+    MHSANAEI,
+    SIGN_IN_MESSAGES,
+    XUI,
+    XUIAuthenticationError,
+)
 
 READS = 4
 MAX_BYTES = 2**63 - 1
@@ -46,6 +53,8 @@ JOB_SECONDS = 60  # for one request to x-ui: a large inbound takes long
 ADMIN_SECONDS = 20  # the same, while an admin waits for the answer
 RESET_SECONDS = 60  # that failed resets may take together, for one inbound
 LOCK_SECONDS = 30  # how long a request waits for the work of a job
+MAX_ADDRESSES = 4  # inside the tunnel, for one account
+MAX_ENTRIES = 16  # of an address list that are looked at
 REMOVE_SECONDS = 60  # then a request starts no new step on the server
 
 BUSY = "Elora is working on this host now, or it was just changed. Try again."
@@ -173,6 +182,14 @@ def switched(db_inbound: Inbound, was_on: bool, moved: bool = False) -> None:
         db_inbound.accounts_off = ACCOUNTS_OFF_PENDING
 
 
+def _may_have_accounts(inbound: Inbound) -> bool:
+    """By its saved type, or by the one that x-ui has now."""
+    other = inbound.other_protocol
+    return has_accounts(params_of(inbound)) or bool(
+        other and has_accounts({"protocol": other})
+    )
+
+
 def _row(db: Session, inbound: Inbound) -> Query:
     return db.query(Inbound).filter(
         Inbound.id == inbound.id,
@@ -204,6 +221,88 @@ def still_on(db: Session, inbound: Inbound) -> bool:
     )
     db.commit()  # no transaction stays open while x-ui is asked
     return bool(found)
+
+
+def _tunnel_address(allowed_ips: Any) -> str:
+    """The host addresses in it with their mask, joined with commas, or ""."""
+    if isinstance(allowed_ips, str):
+        allowed_ips = allowed_ips.split(",", MAX_ENTRIES)
+    found = ""
+    for text in allowed_ips[:MAX_ENTRIES] if isinstance(allowed_ips, list) else ():
+        # an IPv6 address may name an interface after "%", with any characters
+        if not isinstance(text, str) or "%" in text:
+            continue
+        try:
+            ip = ipaddress.ip_interface(text.strip())
+        except ValueError:
+            continue
+        if ip.network.num_addresses > 1 or ip.ip.is_unspecified:
+            continue
+        if ip.with_prefixlen in found.split(","):
+            continue
+        longer = f"{found},{ip.with_prefixlen}".strip(",")
+        if (
+            longer.count(",") == MAX_ADDRESSES
+            or len(longer) > InboundAddress.address.type.length
+        ):
+            break
+        found = longer
+    return found
+
+
+def save_addresses(db: Session, inbound: Inbound, clients: List[Any]) -> None:
+    """Makes the saved addresses of a tunnel what x-ui says now. Commits, and raises
+    nothing: the accounts matter more."""
+    try:
+        # locked, so that an edit of its id waits and then deletes what is saved here
+        row = _row(db, inbound).with_entities(Inbound.id).with_for_update()
+        if row.first():
+            zone = db.query(Host.host_zone_id).filter(Host.id == inbound.host_id)
+            accounts = db.query(Account.id, Account.email).filter(
+                Account.host_zone_id == zone.scalar_subquery()
+            )
+            ids = {
+                MHSANAEI.get_account_email_prefix(inbound.key, email): id_
+                for id_, email in accounts
+            }
+            found = {}
+            for client in clients:
+                email = client.get("email") if isinstance(client, dict) else None
+                if isinstance(email, str) and email in ids:
+                    address = _tunnel_address(client.get("allowedIPs"))
+                    if address:
+                        found[ids[email]] = address
+            saved = db.query(InboundAddress).filter_by(inbound_id=inbound.id)
+            holders = saved.with_entities(InboundAddress.account_id)
+            # before the addresses, as when a customer is deleted. An account that is
+            # gone by now must not cost the others their address
+            left = db.query(Account.id).filter(
+                or_(Account.id.in_(list(found)), Account.id.in_(holders))
+            )
+            left = left.order_by(Account.id).with_for_update(read=True, key_share=True)
+            left = {id_ for id_, in left}
+            found = {id_: found[id_] for id_ in found if id_ in left}
+            for old in saved.populate_existing().all():
+                if old.account_id in found:
+                    old.address = found.pop(old.account_id)
+                else:
+                    db.delete(old)
+            db.add_all(
+                InboundAddress(account_id=id_, inbound_id=inbound.id, address=address)
+                for id_, address in found.items()
+            )
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        logger.error(
+            f"Addresses of inbound {inbound.id} were not saved: {type(error).__name__}"
+        )
+
+
+def address_of(db: Session, account_id: int) -> Dict[int, str]:
+    """The account's address in each tunnel, by the inbound's id."""
+    rows = db.query(InboundAddress.inbound_id, InboundAddress.address)
+    return dict(map(tuple, rows.filter(InboundAddress.account_id == account_id)))
 
 
 def _whole(value: Any) -> Optional[int]:
@@ -348,7 +447,8 @@ def _read(
     if obj.get("id") != key:
         raise NotReached("x-ui answered with another inbound")
     another = bool(protocol and obj.get("protocol") not in (None, "", protocol))
-    if not (obj.get("settings") or another):
+    no_accounts = not has_accounts({"protocol": obj.get("protocol")})
+    if not (obj.get("settings") or another or no_accounts):
         raise NotReached("x-ui answered without the clients")
     try:
         clients = xui.api.clients_in(obj)
@@ -518,6 +618,7 @@ def delete_on_server(
     locked: remove the rows and commit before the host's lock is given back.
     Raises the 409 for the admin when an account may be left."""
     host, inbounds, before = _load(db, host_id, inbound_ids)
+    inbounds = [i for i in inbounds if _may_have_accounts(i)]
     # a rollback would expire them
     db.expunge_all()
     db.commit()
@@ -614,6 +715,13 @@ def _finish(db: Session, inbound: Inbound, accounts: Optional[int]) -> None:
 def _turn_off_host(db: Session, inbounds: List[Inbound], wait: Optional[float]) -> bool:
     """False when the host did not answer."""
     host, reached = inbounds[0].host, True
+    # nothing to do in x-ui, also when it does not answer
+    for inbound in inbounds:
+        if not _may_have_accounts(inbound):
+            _finish(db, inbound, 0)
+    inbounds = [i for i in inbounds if _may_have_accounts(i)]
+    if not inbounds:
+        return True
     # without a password Elora never made an account there
     if not host.password or host.type is not HostType.x_ui_sanaei:
         for inbound in one_at_a_time(inbounds, wait):

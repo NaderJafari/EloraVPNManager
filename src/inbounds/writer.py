@@ -12,14 +12,23 @@ import re
 from typing import Any, Dict, List, NamedTuple, Optional
 from urllib.parse import quote, quote_plus
 
-from src.inbounds.keys import SHADOWSOCKS_2022_BYTES, client_key
+from src.inbounds.keys import (
+    NO_LINK_TYPES,
+    SHADOWSOCKS_2022_BYTES,
+    SHARED_TYPES,
+    TUNNELS,
+    client_key,
+)
 
 # control characters, and halves of a pair, which cannot be written as UTF-8
 UNSAFE_TEXT = re.compile("[\x00-\x1f\x7f\ud800-\udfff]")
+# and every other character that some reader takes for a new line
+UNSAFE_LINE = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]")
 
 # They have one transport and one security: a link has no values of its own for these
-OWN_FORMATS = ("hysteria", "tuic", "masque", "mtproto")
+OWN_FORMATS = ("hysteria", "tuic", "masque", "mtproto", *TUNNELS, *SHARED_TYPES)
 TYPES = ("vless", "vmess", "trojan", "shadowsocks", *OWN_FORMATS)
+NO_LINKS = "This type has no links."
 SECURITIES = ("none", "tls", "reality")
 NETWORKS = ("tcp", "ws", "grpc", "kcp", "httpupgrade", "xhttp")
 PATH_NETWORKS = ("ws", "httpupgrade", "xhttp")
@@ -72,7 +81,9 @@ def defaults(params: Dict[str, Any], host_address: str) -> Own:
     kind, settings = params["protocol"], params.get("settings") or {}
     network, security = params.get("network"), params["security"]
     if kind in OWN_FORMATS:
-        network, security = kind, "none" if kind == "mtproto" else "tls"
+        network = kind
+        plain = kind in ("mtproto", *TUNNELS, *SHARED_TYPES)
+        security = "none" if plain else "tls"
     transport = params.get("transport") or {}
     if kind == "masque":
         transport = settings
@@ -115,9 +126,10 @@ def write(
     flow: Optional[str],
     name: str,
     shadowrocket: bool = False,
+    tunnel_address: Optional[str] = None,
 ) -> str:
     """Raises NoLink when no working link can be written. `email` is the customer's
-    name on the server."""
+    name on the server, `tunnel_address` what x-ui gave them there."""
     kind, settings = params["protocol"], params.get("settings") or {}
     blank = defaults(params, host_address)
     address, port = own.address or blank.address, own.port or blank.port
@@ -130,9 +142,32 @@ def write(
             if params["internal_only"]
             else "The address or port is missing."
         )
+    if kind in SHARED_TYPES:
+        return _shared_account(params, address, port, name)
     keys = client_key(params, uuid, email)
     if keys is None:
         raise NoLink("This customer cannot use this type.")
+    if kind in TUNNELS:
+        server_key = settings.get("public_key" if kind == "wireguard" else "publicKey")
+        if not server_key:
+            raise NoLink("The server's public key is missing.")
+        if not tunnel_address:
+            raise NoLink("x-ui has not given this customer an address yet.")
+        if kind == "amneziawg":
+            private = keys["privateKey"]
+            return _amneziawg(settings, private, tunnel_address, address, port, name)
+        values = {
+            "publickey": server_key,
+            "address": tunnel_address,
+            "mtu": settings.get("mtu"),
+            "dns": settings.get("dns"),
+            "fm": _finalmask(params.get("finalmask") or {}, kind),
+        }
+        values = {key: value for key, value in values.items() if value}
+        # the app makes a file with one value per line from it, as for AmneziaWG below
+        _refuse_unsafe([address, name, values], UNSAFE_LINE)
+        server = f"{_user(keys['privateKey'])}@{_url_host(address)}:{port}"
+        return f"{kind}://{server}?{_query(values)}#{quote(name, safe='')}"
     if kind in OWN_FORMATS:
         return _own_format(params, own, keys, uuid, email, address, port, name)
 
@@ -184,6 +219,21 @@ def write(
         f"{scheme}://{user}@{_url_host(address)}:{port}?{_query(values)}"
         f"#{quote(name, safe='')}"
     )
+
+
+def _shared_account(params: Dict[str, Any], address: str, port: int, name: str) -> str:
+    if params["security"] != "none":
+        raise NoLink("Elora cannot write a link for this security.")
+    settings, server = params.get("settings") or {}, f"{_url_host(address)}:{port}"
+    if settings.get("sign_in", True):
+        account = [settings.get("user"), settings.get("password")]
+        if not all(account):
+            raise NoLink("The inbound has no account to sign in with.")
+        _refuse_unsafe(account)
+        server = f"{_user(*account)}@{server}"
+    _refuse_unsafe([address, name])
+    scheme = "http" if params["protocol"] == "http" else "socks5"
+    return f"{scheme}://{server}#{quote(name, safe='')}"
 
 
 def _own_format(
@@ -252,6 +302,74 @@ def _own_format(
     return f"{scheme}://{server}?{query}#{quote(name, safe='')}"
 
 
+AWG_OPTIONAL = {
+    **{f"I{n}": f"i{n}" for n in range(1, 6)},
+    "HeaderProtectionKey": "headerProtectionKey",
+    "ContentPaddingAddition": "contentPaddingAddition",
+    "RekeyAfterTime": "rekeyAfterTime",
+    "RekeyTimeout": "rekeyTimeout",
+    "RejectAfterTime": "rejectAfterTime",
+    "KeepaliveTimeout": "keepaliveTimeout",
+    "MaxHandshakeAttempts": "maxHandshakeAttempts",
+}
+
+
+def _amneziawg(
+    settings: Dict[str, Any],
+    private_key: str,
+    tunnel_address: str,
+    address: str,
+    port: int,
+    name: str,
+) -> str:
+    """The whole configuration file is the link. Lines and order as in x-ui."""
+    dns = [settings[key] for key in ("primaryDns", "secondaryDns") if settings.get(key)]
+    # what S4 adds to each packet must fit too
+    mtu = max(1420 - max(settings.get("s4", 0), 0), 1280)
+    if settings.get("mtu", 0) > 0:
+        mtu = min(settings["mtu"], 65535)
+    host = address.strip("[]")
+
+    lines = [
+        "[Interface]",
+        f"PrivateKey = {private_key}",
+        f"Address = {', '.join(tunnel_address.split(','))}",
+    ]
+    if dns:
+        lines.append(f"DNS = {', '.join(dns)}")
+    lines.append(f"MTU = {mtu}")
+    for key in ("Jc", "Jmin", "Jmax", "S1", "S2"):
+        lines.append(f"{key} = {settings.get(key.lower(), 0)}")
+    for key in ("S3", "S4"):
+        if settings.get(key.lower(), 0) > 0:
+            lines.append(f"{key} = {settings[key.lower()]}")
+    for number in "1234":
+        value = settings.get(f"h{number}") or ""
+        lines.append(f"H{number} = {value if value.strip() else number}")
+    for key, field in AWG_OPTIONAL.items():
+        if settings.get(field):
+            lines.append(f"{key} = {settings[field]}")
+    for key, field in (
+        ("RandomTrailers", "randomTrailers"),
+        ("DisableCookies", "disableCookies"),
+    ):
+        if settings.get(field):
+            lines.append(f"{key} = on")
+    lines += [
+        "",
+        f"# {name}",
+        "[Peer]",
+        f"PublicKey = {settings['publicKey']}",
+        "AllowedIPs = "
+        + ((settings.get("clientAllowedIPs") or "").strip() or "0.0.0.0/0, ::/0"),
+        f"Endpoint = {f'[{host}]' if ':' in host else host}:{port}",
+    ]
+    # a new line could open [Interface] again, whose PostUp runs as root
+    if any(map(UNSAFE_LINE.search, lines)):
+        raise NoLink("A value holds a character that no link may have.")
+    return "vpn://" + _base64("\n".join(lines), url=True)
+
+
 def _pin_as_hex(pin: str) -> str:
     """The apps read only hex; x-ui also keeps pins in base64."""
     pin = pin.strip()
@@ -268,6 +386,8 @@ def _pin_as_hex(pin: str) -> str:
 def _check(
     kind: str, settings: Dict[str, Any], network: Optional[str], security: str
 ) -> None:
+    if kind in NO_LINK_TYPES:
+        raise NoLink(NO_LINKS)
     if kind not in TYPES:
         raise NoLink("Elora does not write links for this type yet.")
     if kind in OWN_FORMATS:
@@ -547,11 +667,11 @@ def _url_host(address: str) -> str:
     return f"[{quote(plain, safe=':')}]" if is_v6 else quote(address, safe="")
 
 
-def _refuse_unsafe(value: Any) -> None:
+def _refuse_unsafe(value: Any, unsafe: "re.Pattern[str]" = UNSAFE_TEXT) -> None:
     if isinstance(value, dict):
         value = [*value.keys(), *value.values()]
     if isinstance(value, list):
         for item in value:
-            _refuse_unsafe(item)
-    elif isinstance(value, str) and UNSAFE_TEXT.search(value):
+            _refuse_unsafe(item, unsafe)
+    elif isinstance(value, str) and unsafe.search(value):
         raise NoLink("A value holds a character that no link may have.")

@@ -19,6 +19,7 @@ import { separateNum } from 'utils';
 import Steps, { runCheck } from '../check/Steps';
 import { ELORA_ONLY } from 'pages/inbounds/ConfirmRequest';
 import { FLOW_CHANGES } from 'pages/inbounds/add_edit/AddEdit';
+import { hasAccounts } from 'pages/inbounds/ownFormats';
 import Picker, { changesOf, savedRow, withFound } from './Picker';
 
 const PORT_RANGE = 'Port must be a whole number between 1 and 65535';
@@ -380,13 +381,14 @@ const AddEdit = ({ refrence, initial, createRow, editRow }) => {
       : 'Connect to see the inbounds in x-ui.';
   };
 
+  const withAccounts = added.filter(({ type }) => hasAccounts(type)).length;
   const notes = [
-    added.length > 0 &&
+    withAccounts > 0 &&
       zoneName &&
       (values.enable
         ? [
             'info',
-            `${upperFirst(activeAccounts(zoneId))} in zone ${zoneName} will be created on ${count(added.length, 'inbound')} within about a minute.`
+            `${upperFirst(activeAccounts(zoneId))} in zone ${zoneName} will be created on ${count(withAccounts, 'inbound')} within about a minute.`
           ]
         : ['info', 'The host is off. Accounts are created after you turn it on.']),
     added.some(({ copy_of }) => copy_of) && [

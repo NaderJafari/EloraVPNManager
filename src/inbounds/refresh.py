@@ -13,7 +13,8 @@ from src.database import GetDB
 from src.hosts.check import LIST_SECONDS, STEP_SECONDS
 from src.hosts.models import Host
 from src.hosts.schemas import HostConnection
-from src.inbounds.models import Inbound
+from src.inbounds.keys import SHARED_TYPES
+from src.inbounds.models import Inbound, InboundLink
 from src.inbounds.remote import read_inbound
 from src.inbounds.schemas import UNSAFE_TEXT
 from src.logger import logger
@@ -99,6 +100,12 @@ def apply_reply(
         )
         return not db_inbound.paused
 
+    old, new = (saved or {}).get("settings") or {}, params.get("settings") or {}
+    for name in ("public_key", "publicKey"):  # WireGuard, AmneziaWG
+        # not every reply holds the server's key, so the last one stays
+        if old.get(name) and not new.get(name):
+            params["settings"] = {**new, name: old[name]}
+
     return _save(
         db, db_inbound, settings=params, missing_since=None, other_protocol=None
     )
@@ -131,10 +138,21 @@ def _save(db: Session, db_inbound: Inbound, **values) -> bool:
         if equal:
             matched = row.with_entities(Inbound.id).first()
         else:
+            shares = (values.get("settings") or {}).get("protocol") in SHARED_TYPES
+            if shares:
+                before = row.with_entities(Inbound.settings).with_for_update().first()
+                shared_before = before and (
+                    (before[0] or {}).get("protocol") in SHARED_TYPES
+                )
             matched = row.update(
                 {**values, "modified_at": Inbound.modified_at},
                 synchronize_session=False,
             )
+            if matched and shares and not shared_before:
+                # nobody has confirmed yet that customers may see the shared account
+                db.query(InboundLink).filter(
+                    InboundLink.inbound_id == inbound_id, InboundLink.pinned.is_(False)
+                ).update({"enable": False}, synchronize_session=False)
         # also after the look: a job must not hold a transaction while it asks x-ui
         db.commit()
     except Exception as error:

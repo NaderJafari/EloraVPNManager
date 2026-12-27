@@ -15,13 +15,20 @@ from src.inbounds.links import (
     CANNOT_WRITE,
     NOT_READ,
     host_address,
+    is_shared,
     name_of,
     values_of,
     write_link,
 )
-from src.inbounds.models import PREVIEW_EMAIL, PREVIEW_UUID, Inbound, InboundLink
+from src.inbounds.models import (
+    PREVIEW_EMAIL,
+    PREVIEW_TUNNEL_ADDRESS,
+    PREVIEW_UUID,
+    Inbound,
+    InboundLink,
+)
 from src.inbounds.schemas import MAX_SWITCHED
-from src.inbounds.service import record_link
+from src.inbounds.service import lock_inbounds, record_link
 
 PAUSED = "This inbound is missing in x-ui or has another type there."
 CHANGED = "Something changed. Check the links again."
@@ -146,6 +153,7 @@ def preview(link: InboundLink) -> Dict[str, Any]:
                 values_of(following).address,
                 name_of(following),
                 PREVIEW_EMAIL,
+                tunnel_address=PREVIEW_TUNNEL_ADDRESS,
             )
             kept = {name: value for name, value in columns.items() if value is not None}
         except writer.NoLink as error:
@@ -188,6 +196,7 @@ def pinned_link(db: Session, link_id: int) -> Optional[InboundLink]:
 
 def switch(db: Session, shown: Dict[int, str]) -> bool:
     """All of them, or none when one would now differ from what was shown."""
+    locked = lock_inbounds(db, Inbound.links.any(InboundLink.id.in_(shown)))
     links = (
         _pinned(db)
         .filter(InboundLink.id.in_(shown))
@@ -197,7 +206,8 @@ def switch(db: Session, shown: Dict[int, str]) -> bool:
         .all()
     )
     if len(links) != len(shown) or any(
-        preview(link)["new"] != shown[link.id] for link in links
+        link.inbound_id not in locked or preview(link)["new"] != shown[link.id]
+        for link in links
     ):
         db.rollback()
         return False
@@ -205,6 +215,8 @@ def switch(db: Session, shown: Dict[int, str]) -> bool:
         for name, value in switched(link).items():
             setattr(link, name, value)
         link.pinned = False
+        if is_shared(link):
+            link.enable = False  # it shows the shared account now: that is confirmed
         record_link(db, "inbound_link.switched", link)
     db.commit()
     return True

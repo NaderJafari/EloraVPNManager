@@ -21,7 +21,7 @@ from src.hosts.schemas import (
     HostResponse,
 )
 from src.inbounds import accounts, refresh
-from src.inbounds.models import Inbound, InboundLink
+from src.inbounds.models import Inbound, InboundAddress, InboundLink
 from src.inbounds.refresh import apply_list, apply_reply, record_contact, refresh_host
 from src.inbounds.schemas import InboundModify, InboundType
 from src.inbounds.service import update_inbound
@@ -69,7 +69,13 @@ class RefreshCase(unittest.TestCase):
         self.engine = make_engine(
             [
                 table.__table__
-                for table in (AccountUsedTraffic, Host, Inbound, InboundLink)
+                for table in (
+                    AccountUsedTraffic,
+                    Host,
+                    Inbound,
+                    InboundAddress,
+                    InboundLink,
+                )
             ]
         )
         self.addCleanup(self.engine.dispose)
@@ -320,6 +326,40 @@ class ApplyReplyTest(RefreshCase):
             with self.subTest(changes=changes, option=option):
                 self.assertTrue(apply_reply(self.db, inbound, reply(**changes), option))
                 self.assertEqual(self.saved().settings["address"], address)
+
+    def test_the_public_key_of_a_tunnel_stays_when_a_reply_has_none(self):
+        def wireguard(key):
+            return {"publicKey": key}, {"wgPublicKey": key}
+
+        def amneziawg(key):
+            return {"server": {"publicKey": key}}, {"awgServer": {"publicKey": key}}
+
+        for id_, make, name in (
+            (1, wireguard, "public_key"),
+            (2, amneziawg, "publicKey"),
+        ):
+            inbound = self.add_inbound(id_)
+            for own, row, expected in (
+                (None, None, None),
+                (None, "one", "one"),
+                (None, None, "one"),
+                (5, 5, "one"),
+                ("two", None, "two"),
+                ("two", "one", "two"),
+                (None, None, "two"),
+                (None, "three", "three"),
+            ):
+                with self.subTest(make=make.__name__, own=own, row=row):
+                    obj = reply(
+                        id_, protocol=make.__name__, settings={**make(own)[0], "mtu": 9}
+                    )
+                    before = inbound.settings
+                    self.assertTrue(
+                        apply_reply(self.db, inbound, obj, row and make(row)[1])
+                    )
+                    self.assertIsNot(inbound.settings, before)
+                    settings = self.saved(id_ * 1000).settings.get("settings", {})
+                    self.assertEqual(settings.get(name), expected)
 
     def test_an_unreadable_reply_changes_nothing(self):
         for key, missing, changes in (

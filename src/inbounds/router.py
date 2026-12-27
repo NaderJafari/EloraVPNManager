@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 import src.inbounds.service as service
 import src.hosts.service as host_service
 from src.inbounds import accounts, switch
+from src.inbounds.keys import NO_LINK_TYPES
 from src.admins.schemas import Admin
 from src.database import get_db
 from src.inbounds.schemas import (
@@ -22,6 +23,8 @@ from src.inbounds.schemas import (
     SwitchPreviews,
     SwitchRequest,
 )
+from src.inbounds.models import Inbound, InboundLink
+from src.inbounds.writer import NO_LINKS
 
 router = APIRouter()
 
@@ -35,6 +38,28 @@ KEY_FIXED = (
     "in x-ui, or was not read yet."
 )
 LINK_CHANGED = "This link was switched to x-ui meanwhile. Open it again."
+SHARED_ACCOUNT = (
+    "Everybody uses the same account on this inbound. Elora cannot count its traffic, "
+    "and someone who saved the link can go on using it after their service has ended."
+)
+
+
+def _confirmed(
+    db_inbound: Inbound,
+    link: service.LinkSchema,
+    confirm_shared: bool,
+    db_link: Optional[InboundLink] = None,
+) -> bool:
+    """True when this shows the shared account for the first time. Raises the question
+    to the admin without `confirm_shared`. `db_link`: the locked row, as a job may have
+    hidden it."""
+    if not service.shows_shared_account(db_inbound, link):
+        return False
+    if db_link and db_link.inbound_id == db_inbound.id and db_link.enable:
+        return False
+    if not confirm_shared:
+        raise accounts.refused("shared_account", SHARED_ACCOUNT)
+    return True
 
 
 @router.put("/inbounds/{inbound_id}", tags=["Inbound"], response_model=InboundResponse)
@@ -142,16 +167,20 @@ def get_inbounds(
 @router.post("/inbound-links/", response_model=InboundLinkResponse)
 def add_link(
     link: InboundLinkCreate,
+    confirm_shared: bool = False,
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.get_owner),
 ):
-    db_inbound = service.get_inbound(db, link.inbound_id)
+    db_inbound = service.get_inbound_for_link(db, link.inbound_id)
     if not db_inbound:
         raise HTTPException(status_code=404, detail="Inbound not found")
+    if db_inbound.protocol in NO_LINK_TYPES:
+        raise HTTPException(status_code=400, detail=NO_LINKS)
     if service.needs_address(db_inbound, link):
         raise HTTPException(status_code=400, detail=NEEDS_ADDRESS)
 
-    return service.create_link(db, link)
+    confirmed = _confirmed(db_inbound, link, confirm_shared)
+    return service.create_link(db, link, confirmed=confirmed)
 
 
 @router.get("/inbound-links/switch", response_model=SwitchPreviews)
@@ -195,6 +224,7 @@ def switch_links(
 def modify_link(
     link_id: int,
     values: Dict[str, Any] = Body(...),
+    confirm_shared: bool = False,
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.get_owner),
 ):
@@ -207,20 +237,30 @@ def modify_link(
         raise HTTPException(status_code=409, detail=LINK_CHANGED)
 
     # the two kinds of links have other rules, and only a switch changes the kind
+    pinned = db_link.pinned
     try:
-        link = (PinnedLink if db_link.pinned else InboundLinkCreate).parse_obj(values)
+        link = (PinnedLink if pinned else InboundLinkCreate).parse_obj(values)
     except ValidationError as error:
         raise RequestValidationError(
             [{**one, "loc": ("body", *one["loc"])} for one in error.errors()]
         )
 
-    db_inbound = service.get_inbound(db, link.inbound_id)
+    db_inbound = service.get_inbound_for_link(db, link.inbound_id)
     if not db_inbound:
         raise HTTPException(status_code=404, detail="Inbound not found")
+    db_link = service.get_link(db, link_id, lock=True)
+    if not db_link:  # deleted meanwhile
+        raise HTTPException(status_code=404, detail="Link not found")
+    if db_link.pinned != pinned:
+        raise HTTPException(status_code=409, detail=LINK_CHANGED)
+    moved = db_inbound.id != db_link.inbound_id
+    if moved and db_inbound.protocol in NO_LINK_TYPES:
+        raise HTTPException(status_code=400, detail=NO_LINKS)
     if service.needs_address(db_inbound, link):
         raise HTTPException(status_code=400, detail=NEEDS_ADDRESS)
 
-    return service.update_link(db, db_link, link)
+    confirmed = _confirmed(db_inbound, link, confirm_shared, db_link)
+    return service.update_link(db, db_link, link, confirmed)
 
 
 @router.post("/inbound-links/{link_id}/copy", response_model=InboundLinkResponse)
@@ -232,6 +272,11 @@ def copy_link(
     db_link = service.get_link(db, link_id)
     if not db_link:
         raise HTTPException(status_code=404, detail="Link not found")
+    db_inbound = service.get_inbound_for_link(db, db_link.inbound_id)
+    if not db_inbound:  # deleted meanwhile
+        raise HTTPException(status_code=404, detail="Inbound not found")
+    if db_inbound.protocol in NO_LINK_TYPES:
+        raise HTTPException(status_code=400, detail=NO_LINKS)
 
     try:
         return service.copy_link(db, db_link)

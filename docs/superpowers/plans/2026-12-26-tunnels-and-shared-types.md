@@ -33,7 +33,7 @@
 - **More devices per customer** (x-ui 3.13) are left out: a link holds the first device.
 - **HTTP and Mixed** use the first account that everybody shares. Their links are hidden until an owner confirms.
 - **Shadowsocks 2022 with ChaCha stays unavailable.** The spec says "may"; newer x-ui versions turn such inbounds into AES, and a visible personal link must not silently become a shared one, or the other way round.
-- **Older x-ui:** WireGuard with customers needs x-ui 3.5 or newer, AmneziaWG 3.8. On an older one no address comes back, so there is no link. The help says so; no version check.
+- **Older x-ui:** WireGuard with customers needs x-ui 3.4.2 or newer, AmneziaWG 3.8. On an older one no address comes back, so there is no link. The help says so; no version check.
 
 ## Review focus
 
@@ -64,7 +64,7 @@ The private key is SHA-256 of `"elora-wireguard:" + uuid`, clamped, in standard 
 
 - [ ] **Step 1: Tests first.** RFC 7748 section 6.1 (both key pairs) and section 5.2's first vector where it applies to the base point; wrong lengths; the private key is already clamped and differs from every other derived key of the same UUID; upper and lower case of a UUID give what `client_key` gives today for other derived types (same rule). `is_wrong` compares both fields: wrong public key with the right private key is wrong; masked, empty or missing says nothing. `is_derived` is true for both.
 - [ ] **Step 2:** The fake x-ui of the job tests gets x-ui's rule for these types: on an update an empty key keeps the stored one, and nothing derives the public key. Test "review focus 1" with it, and that an update which sends only the private key would fail this test.
-- [ ] **Step 3:** Reading: public key from `publicKey`, `pubKey` or `secretKey` (WireGuard), from the server block's `publicKey` or `privateKey` (AmneziaWG), then the options row. No private key in `params` for any input, also with odd types. A reply without a key keeps the saved `public_key`/`publicKey`; a reply with another key replaces it. Cleanup and sync, one after the other, do not change the saved copy back and forth.
+- [ ] **Step 3:** Reading: public key from `secretKey`, else `publicKey`, else `pubKey` (WireGuard: x-ui's own link has the one derived from `secretKey`), from the server block's `publicKey` or `privateKey` (AmneziaWG), then the options row. No private key in `params` for any input, also with odd types. A reply without a key keeps the saved `public_key`/`publicKey`; a reply with another key replaces it. Cleanup and sync, one after the other, do not change the saved copy back and forth.
 - [ ] **Step 4:** Implement, run the test files, black, commit.
 
 ### Task 2: Tunnel addresses, and WireGuard and AmneziaWG links
@@ -97,7 +97,7 @@ def address_of(db, account_id) -> Dict[int, str]   # by inbound id, one query fo
 **Produces:** in `keys.py`: `SHARED_TYPES = ("http", "mixed")`, `NO_LINK_TYPES = ("tunnel", "tun")`, `has_accounts(params) -> bool` (false for both groups).
 
 - [ ] **Step 1: Links.** `http://user:password@address:port#name` and `socks5://…` for Mixed, each part escaped on its own, without the user part when the inbound needs no sign-in. Sign-in needed but no usable account: `NoLink("The inbound has no account to sign in with.")`. HTTP with TLS: `NoLink("Elora cannot write a link for this security.")`.
-- [ ] **Step 2: Hidden until confirmed.** A link of a shared type starts hidden on every path (first link of a new host, copied host, copy, switch). `POST` and `PUT /inbound-links` that would make it visible (`enable` and not `develop`, and it was not visible before) answer 409 with `{"code": "shared_account", "message": ...}` unless the query has `confirm_shared=true`. The message: `Everybody uses the same account on this inbound. Elora cannot count its traffic, and someone who saved the link can go on using it after their service has ended.`
+- [ ] **Step 2: Hidden until confirmed.** A link of a shared type starts hidden on every path (first link of a new host, copied host, copy, switch). `POST` and `PUT /inbound-links` that would show it (`enable`, whatever `develop` is, because anybody can add `?develop=true` to their own address) answer 409 with `{"code": "shared_account", "message": ...}` unless the query has `confirm_shared=true`. A link that is already on at this inbound is not asked about again, also when it changes between test and normal. The message: `Everybody uses the same account on this inbound. Elora cannot count its traffic, and someone who saved the link can go on using it after their service has ended.`
 - [ ] **Step 3: `/sub`** leaves such links out for an account that is off, past its expiry, or out of traffic. Use the present rules for "expired" and "out of traffic"; do not write new ones.
 - [ ] **Step 4: Tunnel and TUN** can be added and get no first link. `POST /inbound-links` for them answers 400 `This type has no links.`
 - [ ] **Step 5: Jobs.** For types without accounts: the saved settings and the contact stay fresh, nothing is added, updated or deleted, no warning on each run. Turning such an inbound or its host off, and deleting it, finishes at once, without `Turning off` for ever.

@@ -124,7 +124,7 @@ class CreateTest(SaveCase):
 
     def test_all_or_nothing(self):
         self.rows.append(reply(4, settings="{pl4nted"))
-        self.rows.append(reply(5, protocol="wireguard"))
+        self.rows.append(reply(5, protocol="new"))
         settings = {"method": "2022-blake3-chacha20-poly1305", "password": "pl4nted"}
         self.rows.append(reply(6, protocol="shadowsocks", settings=settings))
         self.rows.append(reply(7, remark="x" * 70000, listen="1" * 70000))
@@ -652,7 +652,9 @@ class RemoteTest(unittest.TestCase):
             ({"streamSettings": WS}, True, None),
             ({"protocol": "trojan"}, True, None),
             ({"settings": {"encryption": "mlkem"}, "streamSettings": WS}, True, None),
-            ({"protocol": "wireguard"}, False, None),
+            ({"protocol": "wireguard"}, True, None),
+            ({"protocol": "amneziawg"}, True, None),
+            ({"protocol": "new"}, False, None),
             (
                 {"protocol": "shadowsocks", "settings": {"method": "aes-256-gcm"}},
                 True,

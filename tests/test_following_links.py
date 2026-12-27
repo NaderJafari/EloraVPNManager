@@ -12,13 +12,11 @@ from pydantic import ValidationError
 
 import src.inbounds.router as router
 from src.accounts.models import Account
-from src.database import Base
 from src.hosts.check import customer_addresses
 from src.inbounds.links import get_links_of_zone, name_of
 from src.inbounds.models import InboundLink
 from src.inbounds.schemas import InboundLinkCreate, InboundResponse, PinnedLink
 from src.subscription import router as subscription
-from src.users.models import User
 from tests.test_inbounds_api import UUID, InboundsApiCase
 
 SECRET = "pl4nted"
@@ -41,9 +39,6 @@ READ = {
 class FollowingCase(InboundsApiCase):
     def setUp(self):
         super().setUp()
-        Base.metadata.create_all(
-            self.engine, tables=[User.__table__, Account.__table__]
-        )
         self.db.add(
             Account(
                 host_zone_id=self.host.host_zone_id, uuid=UUID, email="a@example.com"
@@ -213,7 +208,7 @@ class SubscriptionTest(FollowingCase):
         self.add_link(self.inbound, remark="b", network=None)
         self.add_link(self.inbound, remark="c", alpn="{h2}")
         self.add_link(self.inbound, remark="d")
-        self.read(protocol="wireguard", settings={"password": SECRET})
+        self.read(protocol="new", settings={"password": SECRET})
         with patch.object(subscription.logger, "warning") as warning:
             self.assertEqual(self.names(), ["d"])
         texts = [call.args[0] for call in warning.call_args_list]
@@ -424,7 +419,7 @@ class ApiTest(FollowingCase):
         self.assertEqual(links[good.id].preview, self.links()[0])
         self.assertIsNone(links[bad.id].problem)
 
-        self.read(protocol="wireguard")
+        self.read(protocol="new")
         self.db.expire_all()
         body = InboundResponse.from_orm(self.inbound)
         self.assertIn("this type", body.links[0].problem)
@@ -466,6 +461,7 @@ class ApiTest(FollowingCase):
 
     def test_a_name_is_never_missing(self):
         self.inbound.remark = None
+        self.db.commit()
         link = self.add()
         self.assertEqual(name_of(link), "")
         self.assertEqual(self.names(), [""])

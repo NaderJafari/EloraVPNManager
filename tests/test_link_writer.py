@@ -651,7 +651,7 @@ class RefusedTest(unittest.TestCase):
 
     def test_no_link_without_a_working_format(self):
         for values in (
-            params("wireguard", network=None),
+            params("new", network=None),
             params(network="xdrive"),
             params(network=None),
             params("shadowsocks", settings={"method": AES_256}),

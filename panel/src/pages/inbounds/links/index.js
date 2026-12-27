@@ -36,7 +36,8 @@ const LinkItem = ({ link, inbound, onEdit, onCopy, onDelete, onSwitch }) => {
   const defaults = link.pinned ? null : inbound.link_defaults;
   const value = (field) => link[field] || defaults?.[field];
   // there the link's own network and security do not count
-  const fixed = OWN_FORMATS[defaults?.network] && defaults;
+  const ownFormat = link.pinned ? null : OWN_FORMATS[inbound.protocol];
+  const fixed = ownFormat && defaults;
   return (
     <ListItem disableGutters divider sx={{ display: 'block', py: 2, overflowWrap: 'anywhere' }}>
       <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}>
@@ -55,6 +56,11 @@ const LinkItem = ({ link, inbound, onEdit, onCopy, onDelete, onSwitch }) => {
           .filter(Boolean)
           .join(' · ')}
       </Typography>
+      {ownFormat?.shared && !link.enable && (
+        <Typography variant="body2" color="text.secondary">
+          {ownFormat.note}
+        </Typography>
+      )}
       {link.pinned && link.type !== 'vless' && (
         <Typography variant="body2" color="error">
           Does not work today: sent to customers as VLESS.
@@ -174,6 +180,7 @@ const Links = forwardRef(({ onChange }, ref) => {
   };
 
   const LinkForm = link?.pinned ? AddEdit : FollowForm;
+  const { shared, noLinks, note } = OWN_FORMATS[inbound?.protocol] ?? {};
 
   return (
     <>
@@ -186,15 +193,19 @@ const Links = forwardRef(({ onChange }, ref) => {
           </Box>
         }
         dialogActions={
-          <Button icon={<Add />} onClick={() => openFor(formRef)(null)}>
-            New link
-          </Button>
+          !noLinks && (
+            <Button icon={<Add />} onClick={() => openFor(formRef)(null)}>
+              New link
+            </Button>
+          )
         }
       >
         {inbound?.links.length ? (
           <>
             <Typography variant="body2" color="text.secondary">
-              The links below are samples: each customer gets their own ID in them.
+              {shared && inbound.links.some(({ pinned }) => !pinned)
+                ? 'The links below hold the real account that everybody uses. Whoever has one can connect.'
+                : 'The links below are samples: each customer gets their own ID in them.'}
             </Typography>
             <List disablePadding>
               {inbound.links.map((item) => (
@@ -211,7 +222,9 @@ const Links = forwardRef(({ onChange }, ref) => {
             </List>
           </>
         ) : (
-          <Typography>No links yet, so customers get nothing for this inbound.</Typography>
+          <Typography>
+            {noLinks ? note : 'No links yet, so customers get nothing for this inbound.'}
+          </Typography>
         )}
       </Modal>
 
