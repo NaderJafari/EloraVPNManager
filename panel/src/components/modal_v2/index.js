@@ -14,7 +14,10 @@ import { useTheme } from '@mui/material/styles';
 import Icon from '../icon';
 
 const Modal = forwardRef(
-  ({ title, children, onBackClose, maxWidth, popup, icon, dialogActions, locked }, ref) => {
+  (
+    { title, children, onBackClose, maxWidth, popup, icon, dialogActions, locked, describedBy },
+    ref
+  ) => {
     const [open, setOpen] = useState(false);
     const theme = useTheme();
     const fullScreen = useMediaQuery(theme.breakpoints.down('md'));
@@ -38,6 +41,7 @@ const Modal = forwardRef(
     return (
       <Dialog
         open={open}
+        aria-describedby={describedBy}
         onClose={() => (onBackClose && !locked ? handleClose() : false)}
         maxWidth={maxWidth || 'md'}
         fullScreen={popup ? false : fullScreen}

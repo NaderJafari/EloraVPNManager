@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Alert, DialogActions, FormHelperText, Grid, Typography } from '@mui/material';
 import { Form, Formik } from 'formik';
-import { mapValues, pick } from 'lodash';
+import { difference, mapValues, pick } from 'lodash';
 import * as yup from 'yup';
 import Button from 'components/button';
 import MultipleSelect from 'components/formik/multiSelect';
@@ -91,14 +91,14 @@ const toRequest = (values) => ({
   pinned: false
 });
 
-const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
+// the others are always shown
+const CHANGING = [...Object.keys(lists), 'alpns', 'sni', 'host', 'path', 'pbk', 'sid', 'spx'];
+
+/** What the chosen inbound says, and which of the changing fields it uses. */
+const usedBy = (values, { initial, inbound, inbounds }) => {
   // the link may move to another inbound
   const target = inbounds.find(({ id }) => id === values.inbound_id) ?? inbound;
   const defaults = target?.link_defaults;
-  const note = (value) => {
-    if (!defaults) return 'From x-ui (not read yet)';
-    return value ? `From x-ui: ${value}` : 'From x-ui: empty';
-  };
   const ownFormat = OWN_FORMATS[target?.protocol];
   const used = (name) =>
     ownFormat || values[name] === FROM_X_UI ? defaults?.[name] : values[name];
@@ -114,6 +114,19 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
     ...(usesPath ? ['host', 'path'] : []),
     ...['network', 'pbk', 'sid', 'spx'].filter((name) => initial?.[name])
   ];
+  return { defaults, ownFormat, security, network, fields };
+};
+
+const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
+  const { defaults, ownFormat, security, network, fields } = usedBy(values, {
+    initial,
+    inbound,
+    inbounds
+  });
+  const note = (value) => {
+    if (!defaults) return 'From x-ui (not read yet)';
+    return value ? `From x-ui: ${value}` : 'From x-ui: empty';
+  };
   const has = (name) => fields.includes(name);
   // with its own security or network a link gets none of these from x-ui
   const notUsed = [
@@ -165,10 +178,14 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
           <Select
             name="inbound_id"
             label="Inbound"
-            options={inbounds.map(({ id, remark, host }) => ({
-              id,
-              name: `${host.name}: ${remark || 'No Name'}`
-            }))}
+            options={inbounds
+              .filter(
+                ({ id, protocol }) => !OWN_FORMATS[protocol]?.noLinks || id === initial?.inbound_id
+              )
+              .map(({ id, remark, host }) => ({
+                id,
+                name: `${host.name}: ${remark || 'No Name'}`
+              }))}
             isLoading={isLoading}
           />
         </Grid>
@@ -207,7 +224,7 @@ const Fields = ({ initial, inbound, inbounds, isLoading, values }) => {
   );
 };
 
-/** A link that follows x-ui. Fields the inbound does not use are hidden, but kept. */
+/** A link that follows x-ui. Fields the inbound does not use are hidden, but keep their saved value. */
 const FollowForm = ({ initial, inbound, onCancel, onSaved }) => {
   const { getInbounds, inbounds, isLoading } = useInbounds();
   const { save, isSaving, asked, confirmRef } = useSaveLink(initial?.id, onSaved);
@@ -216,11 +233,17 @@ const FollowForm = ({ initial, inbound, onCancel, onSaved }) => {
     getInbounds();
   }, [getInbounds]);
 
+  const saved = toForm(initial, inbound?.id);
+  const hiddenIn = (values) =>
+    difference(CHANGING, usedBy(values, { initial, inbound, inbounds }).fields);
+
   return (
     <Formik
-      initialValues={toForm(initial, inbound?.id)}
-      validationSchema={validationSchema}
-      onSubmit={(values) => save(toRequest(values))}
+      initialValues={saved}
+      // nobody sees an error in a hidden field
+      validationSchema={yup.lazy((values) => validationSchema.omit(hiddenIn(values)))}
+      // the server clears what is not sent
+      onSubmit={(values) => save(toRequest({ ...values, ...pick(saved, hiddenIn(values)) }))}
     >
       {({ values }) => (
         <Form>

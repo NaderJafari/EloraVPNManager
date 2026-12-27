@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Checkbox, DialogContentText, FormControlLabel, Stack } from '@mui/material';
 import ErrorRoundedIcon from '@mui/icons-material/ErrorRounded';
 import Modal from 'components/modal_v2';
@@ -17,6 +17,7 @@ const Alert = ({
   onDeleteLoading,
   consent
 }) => {
+  const textId = useId();
   const [agreed, setAgreed] = useState(false);
   useEffect(() => setAgreed(false), [consent]);
 
@@ -29,6 +30,7 @@ const Alert = ({
       <Modal
         ref={refrence}
         locked={onDeleteLoading}
+        describedBy={textId}
         dialogActions={
           <>
             <Button
@@ -61,7 +63,7 @@ const Alert = ({
           </Stack>
         }
       >
-        <DialogContentText>{title}</DialogContentText>
+        <DialogContentText id={textId}>{title}</DialogContentText>
         {consent && (
           <FormControlLabel
             label={consent}

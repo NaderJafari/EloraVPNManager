@@ -203,7 +203,7 @@ const Links = forwardRef(({ onChange }, ref) => {
         {inbound?.links.length ? (
           <>
             <Typography variant="body2" color="text.secondary">
-              {shared
+              {shared && inbound.links.some(({ pinned }) => !pinned)
                 ? 'The links below hold the real account that everybody uses. Whoever has one can connect.'
                 : 'The links below are samples: each customer gets their own ID in them.'}
             </Typography>
