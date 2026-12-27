@@ -181,6 +181,7 @@ class ConfirmTest(LinkCase):
         link = self.add(confirm=True)
         copy = router.copy_link(link.id, db=self.db, admin=None)
         self.assertEqual((copy.enable, copy.develop), (False, True))
+        self.last_details()
         self.asks(self.edit, copy, enable=True, develop=False)
 
     def test_a_switched_link_is_hidden(self):
@@ -191,6 +192,7 @@ class ConfirmTest(LinkCase):
         body = SwitchRequest(links=[{"id": link.id, "new": found["new"]}])
         router.switch_links(body, db=self.db, admin=None)
         self.assertEqual((link.pinned, link.enable), (False, False))
+        self.last_details()
         self.assertEqual(self.links(develop=True), [])
 
     def test_types_without_links(self):
