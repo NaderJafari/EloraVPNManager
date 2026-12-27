@@ -1,5 +1,5 @@
-"""Rows are locked in one order everywhere: host, inbounds by id, links, addresses,
-accounts. SQLite has no row locks, so these tests read what PostgreSQL would get."""
+"""Rows are locked in one order everywhere: host, inbounds by id, links, accounts,
+addresses. SQLite has no row locks, so these tests read what PostgreSQL would get."""
 
 import re
 import unittest
