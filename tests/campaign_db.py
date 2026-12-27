@@ -46,5 +46,6 @@ def make_engine(extra_tables=()):
         discount_models.DiscountUse.__table__,
         discount_models.DiscountSavedCode.__table__,
     ] + list(extra_tables)
-    Base.metadata.create_all(engine, tables=tables)
+    # a table may be in more than one list
+    Base.metadata.create_all(engine, tables=list(dict.fromkeys(tables)))
     return engine

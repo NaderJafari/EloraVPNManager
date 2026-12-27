@@ -2,13 +2,10 @@
 outside may be able to measure how long one key takes."""
 
 import base64
-from functools import lru_cache
 
 P = 2**255 - 19
 
 
-# the jobs ask for all customers in turn: a cache smaller than that never helps
-@lru_cache(maxsize=65536)
 def public_key(private: bytes) -> bytes:
     if len(private) != 32:
         raise ValueError("The key is not 32 bytes long")

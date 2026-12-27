@@ -3,6 +3,7 @@ it, so nothing else may work one out. It always comes from the account's saved U
 
 import base64
 import hashlib
+from functools import lru_cache
 from typing import Any, Dict, Optional
 from uuid import UUID
 
@@ -15,6 +16,10 @@ SHADOWSOCKS_2022_BYTES = {
     "2022-blake3-aes-128-gcm": 16,
     "2022-blake3-aes-256-gcm": 32,
 }
+
+# the jobs ask for all customers in turn: a cache smaller than that never helps. Only
+# for customers, so that no private key of a server stays in memory
+_customer_key = lru_cache(maxsize=65536)(public_key_text)
 
 
 def params_of(inbound) -> Dict[str, Any]:
@@ -84,7 +89,7 @@ def client_key(
         raw[31] = raw[31] & 127 | 64
         private = base64.b64encode(raw).decode()
         # both: an update without the public key leaves the old one working in x-ui
-        return {"privateKey": private, "publicKey": public_key_text(private)}
+        return {"privateKey": private, "publicKey": _customer_key(private)}
     return None
 
 
