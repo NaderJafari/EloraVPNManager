@@ -206,7 +206,7 @@ const Composer = ({ form, sending, onClose }) => {
             onEdit={pickOffer}
             hint={
               offer?.kind === 'personal'
-                ? t('Each customer gets their own single-use code in place of {code}.', {
+                ? t('Each customer gets their own single-use code in place of {code}', {
                     code: CODE_TOKEN
                   })
                 : t('Optional. {code} in the message is replaced by the code.', {

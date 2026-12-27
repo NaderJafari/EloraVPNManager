@@ -421,7 +421,7 @@ const HostForm = ({ host: given = {}, onClose }) => {
             name="link_address"
             label={t('Address for customer links')}
             dir="ltr"
-            hint={t('Leave it empty to use the panel address.')}
+            hint={t('Leave it empty to use the panel address')}
           />
           <TextField name="ip" label={t('IP')} dir="ltr" hint={t('Optional, a note for you')} />
           <CheckField name="enable" label={t('Host is on')} />

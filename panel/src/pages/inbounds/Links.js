@@ -8,7 +8,7 @@ import { ltr, t } from 'ui/i18n';
 import { Button, Chip, copyText, notify } from 'ui/kit';
 import LinkForm from './LinkForm';
 import { nameOf } from './list';
-import OWN_FORMATS from './ownFormats';
+import OWN_FORMATS, { securityName } from './ownFormats';
 import { linkState } from './state';
 import SwitchLinks from './SwitchLinks';
 
@@ -21,7 +21,9 @@ export const linkValues = (link, inbound) => {
   const fixed = !link.pinned && OWN_FORMATS[inbound.protocol] && defaults;
   const value = (name) => link[name] || defaults?.[name];
   return {
-    address: `${value('address') || t('No address')}:${value('port') ?? ''}`,
+    address: value('address')
+      ? [value('address'), value('port')].filter(Boolean).join(':')
+      : t('No address'),
     network: fixed ? fixed.network : value('network'),
     security: fixed ? fixed.security : value('security')
   };
@@ -46,9 +48,7 @@ const Item = ({ link, inbound, onOpen }) => {
         <Chip tone={tone}>{t(text)}</Chip>
         {link.pinned && <Chip>{t('Fixed values')}</Chip>}
       </div>
-      <span className="muted small">
-        {ltr(address)} {listed(network, security)}
-      </span>
+      <span className="muted small">{listed(ltr(address), network, securityName(security))}</span>
       {shared && !link.enable && <p className="muted small">{t(note)}</p>}
       {link.pinned && link.type !== 'vless' && (
         <p className="bad">{t('Does not work today: sent to customers as VLESS.')}</p>

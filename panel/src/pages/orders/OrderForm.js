@@ -221,7 +221,7 @@ const OrderForm = ({ order, customer, account, withPayment = false, onClose }) =
               <SelectField
                 name="account_id"
                 label={t('Account to renew')}
-                hint={t('Choose an account to renew it, or to add a reserve while it is on.')}
+                hint={t('Choose an account to renew it, or to add a reserve while it is on')}
                 empty={t('New account')}
                 options={(who?.accounts || []).map(accountOption)}
                 disabled={!who}
@@ -252,7 +252,7 @@ const OrderForm = ({ order, customer, account, withPayment = false, onClose }) =
                 hint={
                   !values.with_payment &&
                   values.status === 'PAID' &&
-                  t('The price is taken from the balance.')
+                  t('The price is taken from the balance')
                 }
               />
             )}

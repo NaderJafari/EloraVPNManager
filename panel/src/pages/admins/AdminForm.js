@@ -74,7 +74,7 @@ const AdminForm = ({ admin, isSelf, onSaved, onClose }) => {
                 { id: 'owner', name: t('Owner') }
               ]}
               hint={t(
-                'Only owners can open the pages of the servers, Activity Log, Admins and Settings.'
+                'Only owners can open the pages of the servers, Activity Log, Admins and Settings'
               )}
             />
           )}

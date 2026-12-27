@@ -142,6 +142,10 @@ const Traffic = ({ traffic, hourly }) => {
   );
 };
 
+// what the server answers when it does not run from a release
+const UNKNOWN = m('Unknown');
+const known = (value) => (value === UNKNOWN ? t(UNKNOWN) : String(value));
+
 const Version = () => {
   const { data } = useGet('version');
   if (!data) return null;
@@ -149,8 +153,8 @@ const Version = () => {
   return (
     <p className="muted small">
       {t('Version {version}, built {date}', {
-        version: String(data.version),
-        date: built.isValid() ? day(built.format('YYYY-MM-DD')) : String(data.build_date)
+        version: known(data.version),
+        date: built.isValid() ? day(built.format('YYYY-MM-DD')) : known(data.build_date)
       })}
     </p>
   );

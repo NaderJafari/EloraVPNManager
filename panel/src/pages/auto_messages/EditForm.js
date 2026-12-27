@@ -89,7 +89,7 @@ const EditForm = ({ card, onClose }) => {
                   ? t(
                       'No personal offer can be used right now. Create or resume one under Discount Codes.'
                     )
-                  : t('Each customer gets their own code from this offer.')
+                  : t('Each customer gets their own code from this offer')
               }
             />
             <NumberField

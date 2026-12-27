@@ -119,7 +119,7 @@ const NotificationForm = ({ notification, customer, onClose }) => {
           <CheckField
             name="approve"
             label={t('Approve and send')}
-            hint={t('Without this it waits here and is not sent.')}
+            hint={t('Without this it waits here and is not sent')}
           />
           <details open={Boolean(notification || errors.level || errors.keyboard)}>
             <summary>{t('Advanced')}</summary>

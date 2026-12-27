@@ -35,7 +35,7 @@ const Telegram = ({ settings }) => {
         name="TELEGRAM_API_TOKEN"
         label={t('Bot token')}
         autoComplete="new-password"
-        hint={t('BotFather in Telegram gives it to you.')}
+        hint={t('BotFather in Telegram gives it to you')}
       />
       <PasswordField
         name="TELEGRAM_PAYMENT_API_TOKEN"
@@ -47,13 +47,13 @@ const Telegram = ({ settings }) => {
         name="BOT_USER_NAME"
         label={t('Username of the bot')}
         dir="ltr"
-        hint={t('Invite links are made with it.')}
+        hint={t('Invite links are made with it')}
       />
       <TextField
         name="TELEGRAM_ADMIN_USER_NAME"
         label={t('Username of the support admin')}
         dir="ltr"
-        hint={t('Customers see it in the help and support links of the bot.')}
+        hint={t('Customers see it in the help and support links of the bot')}
       />
       <Note>
         {t('Admins link their own Telegram in My profile.')}{' '}
@@ -91,7 +91,7 @@ const Telegram = ({ settings }) => {
           ...(known ? [] : [{ id: chosen, name: `#${chosen}` }]),
           ...services
         ]}
-        hint={t('Customers get this service when they ask for a test.')}
+        hint={t('Customers get this service when they ask for a test')}
       />
     </SettingsForm>
   );

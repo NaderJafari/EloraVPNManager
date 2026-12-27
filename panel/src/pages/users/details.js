@@ -15,8 +15,8 @@ import HttpService from 'components/httpService';
 import { contactOf } from 'ui/CustomerField';
 import { refreshAll, useGet } from 'ui/data';
 import { Confirm } from 'ui/Dialog';
-import { dayOf, id as numberOf, listed, num, timeLeft, usage, userName, waited } from 'ui/format';
-import { t } from 'ui/i18n';
+import { dayOf, id as numberOf, num, timeLeft, usage, userName, waited } from 'ui/format';
+import { ltr, t } from 'ui/i18n';
 import { Bar, Button, Chip, copyText, Facts, Name, notify, Row, Two } from 'ui/kit';
 import { Loaded } from 'ui/Record';
 import { useZones } from 'ui/pickers';
@@ -179,12 +179,12 @@ const Details = ({ user }) => {
           <h1>
             <Name user={user} />
           </h1>
-          {contactOf(user)}{' '}
+          {contactOf(user)}
           <span className="muted">
-            {listed(
-              t('joined {day}', { day: dayOf(user.created_at) }),
-              `${t('Username')}: ${user.username}`
-            )}
+            {' · '}
+            {t('joined {day}', { day: dayOf(user.created_at) })}
+            {' · '}
+            {t('Username')}: {ltr(user.username)}
           </span>{' '}
           {(user.banned || !user.enable) && <UserState user={user} />}
         </div>

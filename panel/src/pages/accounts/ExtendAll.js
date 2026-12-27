@@ -81,7 +81,7 @@ const ExtendAll = ({ onClose }) => {
             area
             name="text"
             label={t('Text before the message')}
-            hint={t('Each customer gets a message with what was added.')}
+            hint={t('Each customer gets a message with what was added')}
           />
           <Note red>
             {active === undefined

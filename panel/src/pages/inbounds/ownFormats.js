@@ -38,12 +38,15 @@ const OWN_FORMATS = {
 export const typeName = (type) =>
   (OWN_FORMATS[type] ?? TYPES.find(({ id }) => id === type))?.name ?? type;
 
+export const securityName = (security) =>
+  security === 'none' ? security : security?.toUpperCase();
+
 /** Type, network and security, as far as they say something. */
 export const kindOf = ({ protocol, network, security }) => [
   typeName(protocol),
   ...(OWN_FORMATS[protocol]
     ? []
-    : [network, security !== 'none' && security?.toUpperCase()].filter(Boolean))
+    : [network, security !== 'none' && securityName(security)].filter(Boolean))
 ];
 
 /** Whether each customer has an account of their own there. */

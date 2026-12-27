@@ -15,6 +15,9 @@ import { useTitle } from 'ui/title';
 import { TestDialog } from './Check';
 import HostForm from './HostForm';
 
+// the panels as their projects write them
+const TYPES = { 'X-UI-MHSANAEI': '3x-ui (MHSanaei)', 'X-UI-FRANZKAFKAYU': 'x-ui (FranzKafkaYu)' };
+
 const Details = ({ host }) => {
   const [open, setOpen] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -110,7 +113,7 @@ const Details = ({ host }) => {
                 [t('Panel path'), ltr(host.api_path || '—')],
                 [t('Address for customer links'), ltr(host.link_address || host.domain || '—')],
                 [t('IP'), ltr(host.ip || '—')],
-                [t('Type'), ltr(host.type)],
+                [t('Type'), ltr(TYPES[host.type] ?? host.type)],
                 [t('Username'), ltr(host.username || '—')],
                 [t('Password or token'), host.has_password ? t('Saved') : t('Not saved')],
                 [t('Created'), when(host.created_at)],

@@ -110,13 +110,13 @@ const BankForm = ({ account, onClose }) => (
       decimal
       name="bonus_percent"
       label={t('Bonus percent')}
-      hint={t('Whole number from 0 to 100.')}
+      hint={t('Whole number from 0 to 100')}
     />
     <TextField
       name="payment_notice"
       label={t('Notice for the customer')}
       area
-      hint={t('The bot shows it with the card number.')}
+      hint={t('The bot shows it with the card number')}
     />
     <CheckField name="enable" label={t('Enabled')} hint={t('Customers can pay into it')} />
   </FormPanel>
