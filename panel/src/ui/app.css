@@ -91,6 +91,9 @@ body,
 :where(.ui) :where(p) {
   margin: 8px 0;
 }
+:where(.ui) :where(b, strong, th) {
+  font-weight: 600;
+}
 .muted {
   color: var(--muted);
 }
@@ -501,6 +504,10 @@ body,
 .top > .actions {
   margin: 0;
 }
+/* a state or a line of details does not touch the title above it */
+.top h1:not(:only-child) {
+  margin-bottom: 8px;
+}
 .link {
   font-weight: 600;
   text-decoration: underline;
@@ -762,7 +769,7 @@ td .bar {
 .field [aria-invalid='true'] {
   border: 2px solid var(--red);
 }
-[dir='rtl'] input[dir='ltr'],
+[dir='rtl'] input:is([dir='ltr'], [dir='auto']),
 [dir='rtl'] textarea[dir='ltr'] {
   text-align: right;
 }
@@ -1074,9 +1081,18 @@ td .bar {
 :is(section, .write > *, .panel, .dialog) .table :is(td, th):first-child {
   padding-inline-start: 0;
 }
+/* the padding of a tile is all the room at its top and bottom */
 :is(.record, .half) section > h2:first-child,
-.record section:first-child h2 {
+.record section:first-child h2,
+.write > * > h2:first-child,
+.write > form > :first-child > h2:first-child,
+.record > :first-child > .actions:first-child {
   margin-top: 0;
+}
+:is(.record, .half) section > :last-child,
+.record > :first-child > :last-child,
+.write > aside > :last-child {
+  margin-bottom: 0;
 }
 .write {
   grid-template-columns: minmax(0, 620px) minmax(0, 1fr);
@@ -1153,6 +1169,9 @@ td .bar {
   padding: 0 4px;
   border-radius: 4px;
 }
+.article td code {
+  white-space: nowrap;
+}
 .article pre {
   background: var(--quiet);
   padding: 12px 16px;
@@ -1196,7 +1215,7 @@ td .bar {
 .context p {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px 16px;
+  gap: 4px 16px;
   align-items: center;
   margin: 0;
 }
@@ -1339,7 +1358,6 @@ a.figure:hover {
 /* Charts are always read left to right */
 .chart {
   width: 100%;
-  max-width: 980px;
   display: block;
   direction: ltr;
 }
@@ -1347,7 +1365,6 @@ a.figure:hover {
   background: #fff;
   border-radius: var(--round-l);
   padding: 16px 20px 8px;
-  max-width: 1020px;
 }
 .chart text {
   font-size: 12px;
@@ -1526,6 +1543,7 @@ a.figure:hover {
     white-space: normal;
   }
   .table td:first-child,
+  .table td.address,
   .table td:not([data-label]) {
     grid-column: 1/-1;
   }

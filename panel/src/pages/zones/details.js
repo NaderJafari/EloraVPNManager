@@ -65,7 +65,7 @@ const Ways = ({ zoneId, all }) => {
                 )}
               </td>
               <td data-label={t('Link')}>{link ? <bdi>{linkName(link, inbound)}</bdi> : '—'}</td>
-              <td data-label={t('Address')}>
+              <td className="address" data-label={t('Address')}>
                 {ltr(link ? linkValues(link, inbound).address : `${host.domain}:${host.port}`)}
               </td>
               <td data-label={t('Status')}>
