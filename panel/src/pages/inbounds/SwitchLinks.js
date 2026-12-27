@@ -28,7 +28,7 @@ const LABELS = {
 
 const Sample = ({ label, text }) => (
   <>
-    <span className="muted small">{label}</span>
+    <div className="muted small">{label}</div>
     {text ? <code className="sample">{text}</code> : <p>{t('This link cannot be written.')}</p>}
   </>
 );

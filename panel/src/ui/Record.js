@@ -15,8 +15,11 @@ export const Loaded = ({ state, missing, back, children }) => {
   return state.failed ? <Failed onRetry={state.reload} /> : <Loading />;
 };
 
-/** One record: the numbers and the actions first, what belongs to it beside them. */
-export const Record = ({ title, sub, big, body, actions, extra, sections = [] }) => (
+/**
+ * One record: the numbers and the actions first, what belongs to it beside them. `wide` gives the
+ * first part most of the room, for a record with a list in `extra`.
+ */
+export const Record = ({ title, sub, big, body, actions, extra, wide, sections = [] }) => (
   <>
     <div className="top">
       <div>
@@ -24,7 +27,7 @@ export const Record = ({ title, sub, big, body, actions, extra, sections = [] })
         {sub}
       </div>
     </div>
-    <div className="record">
+    <div className={wide ? 'record wide' : 'record'}>
       <div>
         {big && <div className="big">{big}</div>}
         {body}

@@ -172,7 +172,11 @@ const InboundField = ({ inbounds }) => (
 const Shown = () => (
   <>
     <CheckField name="enable" label={t('Show to customers')} />
-    <CheckField name="develop" label={t('Develop')} hint={t('Only test accounts get it')} />
+    <CheckField
+      name="develop"
+      label={t('Develop')}
+      hint={t('Customers do not get it in their normal subscription')}
+    />
   </>
 );
 

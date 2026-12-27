@@ -45,6 +45,7 @@ const Details = ({ host }) => {
   return (
     <>
       <Record
+        wide
         title={<bdi>{host.name}</bdi>}
         sub={<State {...accounts} />}
         actions={
@@ -73,10 +74,10 @@ const Details = ({ host }) => {
             </Button>
           </>
         }
-        sections={[
-          [
-            t('Inbounds'),
-            <Loaded key="inbounds" state={inbounds}>
+        extra={
+          <>
+            <h2>{t('Inbounds')}</h2>
+            <Loaded state={inbounds}>
               {({ inbounds: rows }) =>
                 rows.length ? (
                   rows.map((inbound) => <Row key={inbound.id} {...inboundRow(inbound)} />)
@@ -85,7 +86,9 @@ const Details = ({ host }) => {
                 )
               }
             </Loaded>
-          ],
+          </>
+        }
+        sections={[
           [
             t('Belongs to'),
             <Row

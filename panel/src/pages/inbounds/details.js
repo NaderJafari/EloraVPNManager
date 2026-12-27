@@ -38,6 +38,7 @@ const Details = ({ inbound }) => {
   return (
     <>
       <Record
+        wide
         title={<bdi>{name}</bdi>}
         sub={<State {...accounts} />}
         body={
@@ -64,8 +65,13 @@ const Details = ({ inbound }) => {
             </Button>
           </>
         }
+        extra={
+          <>
+            <h2>{t('Links')}</h2>
+            <Links inbound={inbound} />
+          </>
+        }
         sections={[
-          [t('Links'), <Links key="links" inbound={inbound} />],
           [t('Belongs to'), <Row key="host" {...hostRow(inbound.host)} />],
           [
             t('Details'),

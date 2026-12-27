@@ -927,7 +927,7 @@ td .bar {
 }
 .row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(58%);
   gap: 0 12px;
   align-items: center;
   position: relative;
@@ -968,6 +968,11 @@ td .bar {
   text-align: end;
   white-space: nowrap;
 }
+/* a long state takes two lines, not the room of the name */
+.row .chip {
+  white-space: normal;
+  overflow-wrap: normal;
+}
 .row:hover {
   background: var(--quiet);
 }
@@ -1000,6 +1005,8 @@ td .bar {
 }
 .facts dt {
   color: var(--muted);
+  /* the name takes a second line before an address or a number breaks */
+  flex-shrink: 9999;
 }
 .facts dd {
   margin: 0;
@@ -1024,6 +1031,9 @@ td .bar {
 }
 .record {
   grid-template-columns: minmax(300px, 430px) minmax(0, 1fr);
+}
+.record:where(.wide) {
+  grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr);
 }
 /* Tiles: what belongs together stands on one */
 .record > :first-child,
@@ -1446,7 +1456,7 @@ a.figure:hover {
 .inbounds > li {
   border: 1px solid var(--line);
   border-radius: var(--round);
-  padding: 4px 16px;
+  padding: 8px 16px;
   margin: 0 0 8px;
   overflow-wrap: anywhere;
 }
