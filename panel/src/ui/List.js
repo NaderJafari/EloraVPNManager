@@ -306,7 +306,8 @@ export const List = ({ list, actions, head, counts, every, onRows }) => {
   const isPhone = useIsPhone();
   const size = list.size || preferences().rows_per_page;
   const { data, loading, failed, reload } = useGet(list.url, queryOf(list, params, size, isPhone), {
-    every
+    every,
+    rows: list.name
   });
   // the rows of the last answer stay while another page or filter loads
   const last = useRef();
