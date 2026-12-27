@@ -33,7 +33,7 @@
 - **More devices per customer** (x-ui 3.13) are left out: a link holds the first device.
 - **HTTP and Mixed** use the first account that everybody shares. Their links are hidden until an owner confirms.
 - **Shadowsocks 2022 with ChaCha stays unavailable.** The spec says "may"; newer x-ui versions turn such inbounds into AES, and a visible personal link must not silently become a shared one, or the other way round.
-- **Older x-ui:** WireGuard with customers needs x-ui 3.5 or newer, AmneziaWG 3.8. On an older one no address comes back, so there is no link. The help says so; no version check.
+- **Older x-ui:** WireGuard with customers needs x-ui 3.4.2 or newer, AmneziaWG 3.8. On an older one no address comes back, so there is no link. The help says so; no version check.
 
 ## Review focus
 
