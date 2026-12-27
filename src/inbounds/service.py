@@ -202,7 +202,7 @@ def get_inbounds(
 
 def lock_inbounds(db: Session, *where) -> Set[int]:
     """The ids. Everybody locks in this order, so that no two wait for each other: host,
-    inbounds by id, links, tunnel addresses, accounts."""
+    inbounds by id, links, accounts, tunnel addresses."""
     query = db.query(Inbound.id).filter(*where).order_by(Inbound.id)
     return {id_ for id_, in query.with_for_update()}
 
