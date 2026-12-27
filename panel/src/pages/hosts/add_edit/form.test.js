@@ -214,7 +214,8 @@ test('the names of the newer types, and what opens an MTProto link', async () =>
     check: [
       listed(
         ...types.map((protocol, idx) => found(idx + 1, '', { ...plain, protocol })),
-        found(5, 'Hidden', { ...plain, protocol: 'mtproto', internal_only: true })
+        found(5, 'Hidden', { ...plain, protocol: 'mtproto', internal_only: true }),
+        found(6, '')
       )
     ]
   });
@@ -227,6 +228,15 @@ test('the names of the newer types, and what opens an MTProto link', async () =>
   expect(noteIn('MTProto 8004')).toBeInTheDocument();
   expect(noteIn('Chat (MTProto 8009)')).toBeInTheDocument();
   expect(noteIn('TUIC 8002')).not.toBeInTheDocument();
+  // x-ui's own texts say little there: empty, as in the list of links
+  const cellsOf = (name) =>
+    within(tick(name).closest('tr'))
+      .getAllByRole('cell')
+      .slice(2, 4)
+      .map((cell) => cell.textContent);
+  for (const name of ['Hysteria 8001', 'TUIC 8002', 'MASQUE 8003', 'MTProto 8004'])
+    expect(cellsOf(name)).toEqual(['', '']);
+  expect(cellsOf('VLESS 8006')).toEqual(['tcp', 'REALITY']);
   // beside the other notes, not in their place
   expect(noteIn('Hidden (MTProto 8005)')).toBeInTheDocument();
   expect(screen.getByText(/^Only on the server itself/)).toBeInTheDocument();
