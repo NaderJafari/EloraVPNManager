@@ -181,3 +181,17 @@ test('the details page shows an order without a service or an account', async ()
     '/users/7/statement'
   );
 });
+
+test('an order keeps the name of its plan after the plan is disabled', async () => {
+  const off = { ...plan, enable: false };
+  const get = jest.fn((url, { params } = {}) => {
+    const services = params?.enable === -1 ? [off, { ...off, id: 4, name: 'Old' }] : [];
+    return Promise.resolve({ data: { services, orders: [], accounts: [] } });
+  });
+  HttpService.mockReturnValue({ get });
+  const order = { id: 9, user_id: 7, service_id: 3, status: 'OPEN', total: 100000 };
+  render(<OrderForm order={order} onClose={jest.fn()} />);
+  await screen.findByRole('option', { name: /Gold.*Disabled/ });
+  expect(screen.getByLabelText('Service')).toHaveValue('3');
+  expect(screen.queryByRole('option', { name: /Old/ })).toBeNull();
+});

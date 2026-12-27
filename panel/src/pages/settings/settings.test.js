@@ -69,7 +69,12 @@ beforeEach(() => {
       'activity/settings': { bot_days: 90, event_days: 730 },
       'payment-accounts/': { payment_accounts: [BANK], total: 1 },
       'payment-accounts/3': BANK,
-      services: { services: [{ id: 7, name: 'Test plan' }] }
+      services: {
+        services: [
+          { id: 7, name: 'Test plan', enable: true },
+          { id: 8, name: 'Hidden plan', enable: false }
+        ]
+      }
     })[url];
   HttpService.mockReturnValue({
     get: jest.fn((url) => Promise.resolve({ data: answer(url) })),
@@ -241,4 +246,11 @@ test('a payment account opens from its list, and an emptied bonus is saved as no
     bonus_percent: null,
     bonus_threshold: 1000
   });
+});
+
+test('a service that is off for sale can be the free test', async () => {
+  await show('/settings?tab=telegram');
+  await screen.findByRole('option', { name: 'Hidden plan, Disabled' });
+  await userEvent.selectOptions(await field('Test service'), '8');
+  expect((await save()).settings.TEST_SERVICE_ID).toBe(8);
 });

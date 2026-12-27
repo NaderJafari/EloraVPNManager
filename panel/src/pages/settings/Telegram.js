@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { PasswordField, SelectField, TextField } from 'ui/fields';
 import { m, t } from 'ui/i18n';
 import { Note } from 'ui/kit';
-import { useServices } from 'ui/pickers';
+import { serviceName, useServices } from 'ui/pickers';
 import SettingsForm from './SettingsForm';
 
 const POST = 'https://t.me/elora/21';
@@ -89,7 +89,7 @@ const Telegram = ({ settings }) => {
           { id: 0, name: t('None') },
           // a deleted service, or one that is still loading, must not look like “None”
           ...(known ? [] : [{ id: chosen, name: `#${chosen}` }]),
-          ...services
+          ...services.map((service) => ({ id: service.id, name: serviceName(service) }))
         ]}
         hint={t('Customers get this service when they ask for a test')}
       />

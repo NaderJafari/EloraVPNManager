@@ -56,11 +56,18 @@ export const SizeField = ({ name, label, required }) => {
 
 export const useZones = () => useGet('host-zones').data?.host_zones || [];
 
-export const useServices = () => useGet('services').data?.services || [];
+const EVERY = { enable: -1 };
+
+/** All services: a disabled one can be the plan of an old order or of the free test. */
+export const useServices = () => useGet('services', EVERY).data?.services || [];
+
+export const serviceName = (service) =>
+  service.enable ? service.name : `${service.name}, ${t('Disabled')}`;
 
 /** The plan of an order. `onPick` gets the whole service, or nothing for a custom plan. */
 export const ServiceField = ({ name, label, onPick, ...props }) => {
-  const services = useServices();
+  const saved = useFormikContext().initialValues[name];
+  const services = useServices().filter(({ id, enable }) => enable || id === saved);
   return (
     <SelectField
       name={name}

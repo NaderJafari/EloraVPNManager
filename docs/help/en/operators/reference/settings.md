@@ -49,7 +49,7 @@ A bank account that has payments cannot be deleted. Turn it off instead.
 | **Channel address** | The link of the channel |
 | Four help links | The posts of your channel that explain the connection on iPhone, Android, Windows and Mac |
 | **Address of the customer guide** | The address of a guide for customers. Empty means no button |
-| **Test service** | The plan given as a free test. **None** means no free test |
+| **Test service** | The plan given as a free test. **None** means no free test. A plan that is disabled for sale can be chosen too |
 
 All links must start with `https://`.
 
