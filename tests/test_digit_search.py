@@ -42,6 +42,12 @@ class DigitSearchTest(unittest.TestCase):
                 users = self.db.query(User).filter(user_service.matches(q)).all()
                 self.assertEqual({row.id for row in users}, {1, 2, 3})
 
+    def test_a_text_with_two_kinds_of_digits_is_found_as_it_is(self):
+        self.db.get(Account, 4).user_title = "user5 ۳ روز"
+        self.db.commit()
+        accounts, _ = account_service.get_accounts(self.db, q="user5 ۳")
+        self.assertEqual([row.id for row in accounts], [4])
+
 
 if __name__ == "__main__":
     unittest.main()
