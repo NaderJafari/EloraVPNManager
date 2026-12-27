@@ -39,6 +39,7 @@ from src.users.service import remove_user
 from tests.test_following_links import READ, FollowingCase
 from tests.test_inbound_accounts import AccountsCase
 from tests.test_inbounds_api import UUID
+from tests.test_lock_order import record_locks
 
 ADDRESS = "10.0.0.2/32"
 TUNNELS = ("wireguard", "amneziawg")
@@ -163,6 +164,13 @@ class SaveTest(AddressCase):
                 [v6.format(n) for n in range(6661, 6667)],
                 ",".join(v6.format(n) for n in (6661, 6662, 6663)),
             ),
+            (["10.0.0.2", "10.0.0.2/32", " 10.0.0.2 "], "10.0.0.2/32"),
+            ("110.0.0.2,10.0.0.2", "110.0.0.2/32,10.0.0.2/32"),
+            # the same ones do not count toward the four
+            (
+                ["10.0.0.1"] * 4 + [f"10.0.0.{n}" for n in (2, 3, 4)],
+                "10.0.0.1/32,10.0.0.2/32,10.0.0.3/32,10.0.0.4/32",
+            ),
             (None, None),
             (5, None),
             ({"a": 1}, None),
@@ -199,6 +207,37 @@ class SaveTest(AddressCase):
         self.save({**bob, "allowedIPs": ["10.0.0.3/32"]})
         self.assertEqual(self.addresses(), {(1, "bob"): "10.0.0.3/32"})
         self.assertEqual(len(self.changes), 2)
+
+    def test_an_account_that_is_deleted_meanwhile(self):
+        def delete(table):
+            if table == "account":
+                # what is saved already is locked first
+                self.assertEqual(len(self.changes), 1)
+                with sa.orm.Session(self.engine) as other:
+                    other.query(Account).filter_by(id=self.eve.id).delete()
+                    other.commit()
+
+        self.add_account("carl")
+        self.save({"email": "1_bob", "allowedIPs": [ADDRESS]})
+        self.changes.clear()
+        locks = record_locks(self, delete)
+        logs = self.save(
+            *(
+                {"email": f"1_{name}", "allowedIPs": [f"10.0.0.{n}/32"]}
+                for n, name in enumerate(("eve", "carl", "bob"), 3)
+            )
+        )
+        self.assert_no_error(logs)
+        self.assertEqual(
+            self.addresses(), {(1, "bob"): "10.0.0.5/32", (1, "carl"): "10.0.0.4/32"}
+        )
+        self.assertEqual(
+            locks,
+            [
+                ("inbound", "FOR UPDATE"),
+                ("account", "ORDER BY account.id FOR KEY SHARE"),
+            ],
+        )
 
     def test_an_inbound_that_was_edited_or_deleted_meanwhile(self):
         for change in ({"key": 9}, {"host_id": 2}):

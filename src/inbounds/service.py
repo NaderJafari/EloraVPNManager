@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -210,8 +210,16 @@ def get_inbounds(
         return query.all()
 
 
+def lock_inbounds(db: Session, *where) -> Set[int]:
+    """The ids. Everybody locks in this order, so that no two wait for each other: host,
+    inbounds by id, links, tunnel addresses, accounts."""
+    query = db.query(Inbound.id).filter(*where).order_by(Inbound.id)
+    return {id_ for id_, in query.with_for_update()}
+
+
 def remove_inbound(db: Session, db_inbound: Inbound, elora_only: bool = False):
     """The caller commits."""
+    lock_inbounds(db, Inbound.id == db_inbound.id)  # deleting starts with its links
     details = {"elora_only": True} if elora_only else None
     _record_inbound(db, "inbound.deleted", db_inbound, details)
     db.delete(db_inbound)
@@ -247,15 +255,12 @@ def needs_address(db_inbound: Inbound, link: LinkSchema) -> bool:
     )
 
 
-def is_visible(link: Union[InboundLink, LinkSchema]) -> bool:
-    return bool(link.enable and not link.develop)
-
-
 def shows_shared_account(db_inbound: Inbound, link: LinkSchema) -> bool:
-    return (
+    """Also a test link: customers can add `?develop=true` to their own address."""
+    return bool(
         isinstance(link, InboundLinkCreate)
         and db_inbound.protocol in SHARED_TYPES
-        and is_visible(link)
+        and link.enable
     )
 
 
@@ -319,5 +324,9 @@ def remove_link(db: Session, db_link: InboundLink):
     db.commit()
 
 
-def get_link(db: Session, link_id: int):
-    return db.query(InboundLink).filter(InboundLink.id == link_id).first()
+def get_link(db: Session, link_id: int, lock: bool = False):
+    """`lock`: the row as it is now; lock its inbound first."""
+    query = db.query(InboundLink).filter(InboundLink.id == link_id)
+    if lock:
+        query = query.with_for_update().populate_existing()
+    return query.first()

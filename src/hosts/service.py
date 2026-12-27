@@ -18,7 +18,7 @@ from src.hosts.schemas import (
 )
 from src.inbounds.accounts import is_on, switched
 from src.inbounds.models import Inbound
-from src.inbounds.service import ask_flow, switches_only
+from src.inbounds.service import ask_flow, lock_inbounds, switches_only
 from src.middleware.x_ui import uses_token
 
 HostSortingOptions = Enum(
@@ -228,6 +228,7 @@ def get_hosts(
 def remove_host(db: Session, db_host: Host, elora_only: bool = False):
     details = {"elora_only": True} if elora_only else None
     _record_host(db, "host.deleted", db_host, details)
+    lock_inbounds(db, Inbound.host_id == db_host.id)  # deleting starts with the links
     db.delete(db_host)
     db.commit()
     return db_host

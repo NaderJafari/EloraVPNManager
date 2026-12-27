@@ -881,7 +881,14 @@ class ReadInboundTests(unittest.TestCase):
         for protocol, name, settings, expected in (
             ("wireguard", "public_key", {"publicKey": "a", "pubKey": "b"}, "a"),
             ("wireguard", "public_key", {"publicKey": "", "pubKey": "b"}, "b"),
-            ("wireguard", "public_key", {"publicKey": "a", "secretKey": PRIVATE}, "a"),
+            (
+                "wireguard",
+                "public_key",
+                {"publicKey": "a", "secretKey": PRIVATE},
+                PUBLIC,
+            ),
+            ("wireguard", "public_key", {"pubKey": "b", "secretKey": PRIVATE}, PUBLIC),
+            ("wireguard", "public_key", {"publicKey": "a", "secretKey": "***"}, "a"),
             ("wireguard", "public_key", {"secretKey": PRIVATE}, PUBLIC),
             ("amneziawg", "publicKey", {"publicKey": "a", "privateKey": PRIVATE}, "a"),
             (

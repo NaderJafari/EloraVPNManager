@@ -28,7 +28,7 @@ from src.inbounds.models import (
     InboundLink,
 )
 from src.inbounds.schemas import MAX_SWITCHED
-from src.inbounds.service import record_link
+from src.inbounds.service import lock_inbounds, record_link
 
 PAUSED = "This inbound is missing in x-ui or has another type there."
 CHANGED = "Something changed. Check the links again."
@@ -196,6 +196,7 @@ def pinned_link(db: Session, link_id: int) -> Optional[InboundLink]:
 
 def switch(db: Session, shown: Dict[int, str]) -> bool:
     """All of them, or none when one would now differ from what was shown."""
+    locked = lock_inbounds(db, Inbound.links.any(InboundLink.id.in_(shown)))
     links = (
         _pinned(db)
         .filter(InboundLink.id.in_(shown))
@@ -205,7 +206,8 @@ def switch(db: Session, shown: Dict[int, str]) -> bool:
         .all()
     )
     if len(links) != len(shown) or any(
-        preview(link)["new"] != shown[link.id] for link in links
+        link.inbound_id not in locked or preview(link)["new"] != shown[link.id]
+        for link in links
     ):
         db.rollback()
         return False

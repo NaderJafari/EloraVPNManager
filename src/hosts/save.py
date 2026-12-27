@@ -175,6 +175,7 @@ def _save(
         if one.copy_of is not None
     }
     if db_host:
+        inbound_service.lock_inbounds(db, Inbound.host_id == db_host.id)
         saved = {row.key: row for row in db_host.inbounds}
         service.update_host(db, db_host, values)
         for row in saved.values():

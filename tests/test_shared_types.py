@@ -2,15 +2,17 @@
 
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 import src.inbounds.router as router
+import src.inbounds.service as service
 from src.accounts.models import Account
 from src.activity.models import ActivityLog
 from src.hosts.models import Host
-from src.inbounds import accounts
+from src.inbounds import accounts, switch
 from src.inbounds.keys import SHARED_TYPES, has_accounts
 from src.inbounds.models import Inbound, InboundLink
 from src.inbounds.refresh import apply_reply
@@ -136,27 +138,31 @@ class LinkCase(FollowingCase):
 class ConfirmTest(LinkCase):
     def test_a_new_link(self):
         self.asks(self.add)
+        self.asks(self.add, develop=True)  # customers can open test links too
         self.assertEqual(self.db.query(InboundLink).count(), 0)
-        for hidden in ({"enable": False}, {"develop": True}):
-            self.add(**hidden)
+        for develop in (False, True):
+            self.add(enable=False, develop=develop)
             self.assertNotIn("shared_account_confirmed", self.last_details())
-        self.assertEqual(self.links(), [])
+        self.assertEqual(self.links(develop=True), [])
         self.add(confirm=True)
         self.assertIs(self.last_details()["shared_account_confirmed"], True)
         self.assertEqual(self.links(), [LINK])
 
     def test_an_edit(self):
-        for hidden in ({"enable": False}, {"develop": True}):
-            link = self.add(**hidden)
-            self.edit(link, remark="still hidden", **hidden)
-            self.asks(self.edit, link, enable=True, develop=False)
-            self.assertEqual(self.links(), [])
-            self.edit(link, True, enable=True, develop=False)
+        for develop in (False, True):
+            link = self.add(enable=False)
+            self.edit(link, remark="still hidden", develop=develop)
+            self.asks(self.edit, link, enable=True, develop=develop)
+            self.assertEqual(self.links(develop=True), [])
+            self.edit(link, True, enable=True, develop=develop)
             self.assertIs(self.last_details()["shared_account_confirmed"], True)
             # visible already
             self.edit(link, remark="New name")
             self.assertNotIn("shared_account_confirmed", self.last_details())
             self.assertEqual(self.names(), ["New name"])
+            for test in (True, False):
+                self.edit(link, remark="New name", develop=test)
+                self.assertNotIn("shared_account_confirmed", self.last_details())
             self.edit(link, enable=False)
             self.asks(self.edit, link, enable=True)
             self.db.delete(link)
@@ -176,6 +182,50 @@ class ConfirmTest(LinkCase):
             job.query(InboundLink).update({"enable": False})
             job.commit()
         self.asks(self.edit, link, enable=True)
+
+    def between(self, change):
+        """Runs `change` in another session just before an edit locks the inbound."""
+        lock = service.get_inbound_for_link
+
+        def change_first(db, inbound_id):
+            with Session(self.engine) as other:
+                change(other)
+                other.commit()
+            return lock(db, inbound_id)
+
+        patcher = patch.object(service, "get_inbound_for_link", change_first)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_an_edit_that_overlaps_a_switch(self):
+        link = self.add_link(self.inbound, address="a.example.com", enable=True)
+
+        def switch_it(other):
+            row = other.get(InboundLink, link.id)
+            self.assertTrue(switch.switch(other, {row.id: switch.preview(row)["new"]}))
+
+        self.between(switch_it)
+        values = dict.fromkeys(("domain", "host", "sni", "path"), "")
+        values.update(remark="r", port=1, address="old.example.com", develop=False)
+        with self.assertRaises(HTTPException) as raised:
+            self.edit(link, enable=True, **values)
+        self.db.rollback()
+        self.assertEqual(
+            (raised.exception.status_code, raised.exception.detail),
+            (409, router.LINK_CHANGED),
+        )
+        self.db.expire_all()
+        self.assertEqual(
+            (link.pinned, link.enable, link.address), (False, False, "a.example.com")
+        )
+        self.assertEqual(self.links(develop=True), [])
+
+    def test_a_link_that_is_deleted_during_an_edit(self):
+        link = self.add(enable=False)
+        self.between(lambda other: other.query(InboundLink).delete())
+        with self.assertRaises(HTTPException) as raised:
+            self.edit(link, remark="New")
+        self.assertEqual(raised.exception.status_code, 404)
 
     def test_a_copy_is_hidden(self):
         link = self.add(confirm=True)
@@ -224,7 +274,7 @@ class SubscriptionTest(LinkCase):
     def test_who_gets_the_shared_account(self):
         super().add(inbound_id=self.vless.id)
         self.add(confirm=True)
-        self.add(develop=True)
+        self.add(confirm=True, develop=True)
         now = datetime.utcnow()
         day = timedelta(days=1)
         for values, shared in (
@@ -370,6 +420,38 @@ class OffTest(HostSaveCase):
         accounts.turn_off_waiting()
         with Session(self.engine) as db:
             self.assertEqual(db.get(Inbound, 1000).accounts_off, "done")
+
+    def another_type_in_x_ui(self):
+        """1 has customers in x-ui now, and 5 had them by its saved type."""
+        self.xui.down = False
+        self.add_server_inbound(5)
+        for key, protocol in ((1, "vless"), (5, "http")):
+            self.xui.protocols[key] = protocol
+            self.elsewhere(Inbound, key * 1000, other_protocol=protocol)
+
+    def test_turning_off_when_x_ui_has_another_type(self):
+        self.another_type_in_x_ui()
+        for id_ in (1000, 5000):
+            self.switch(False, id_)
+        with self.assertLogs("uvicorn.default"):
+            accounts.logger.warning("one line at least")
+            accounts.turn_off_waiting()
+        with Session(self.engine) as db:
+            for id_, saved in ((1000, "http"), (5000, "vless")):
+                row = db.get(Inbound, id_)
+                self.assertEqual((row.accounts_off, row.protocol), ("done", saved))
+        self.assertFalse(self.xui.client("1_bob")["enable"])
+        self.assertFalse(self.xui.client("5_bob")["enable"])
+        self.assertTrue(self.xui.client("2_bob")["enable"])
+
+    def test_deleting_when_x_ui_has_another_type(self):
+        self.another_type_in_x_ui()
+        self.call("DELETE", "/inbounds/1000")
+        self.assertEqual(list(self.xui.inbounds[1]), [])
+        self.xui.down = True
+        self.elsewhere(Inbound, 2000, other_protocol="vless")
+        self.refused("accounts_not_removed", "DELETE", "/inbounds/2000")
+        self.assertIn(2000, self.ids())
 
 
 del FollowingCase, LinkCase, HostSaveCase

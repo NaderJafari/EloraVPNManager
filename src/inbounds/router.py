@@ -45,20 +45,18 @@ SHARED_ACCOUNT = (
 
 
 def _confirmed(
-    db: Session,
     db_inbound: Inbound,
     link: service.LinkSchema,
     confirm_shared: bool,
     db_link: Optional[InboundLink] = None,
 ) -> bool:
     """True when this shows the shared account for the first time. Raises the question
-    to the admin without `confirm_shared`."""
+    to the admin without `confirm_shared`. `db_link`: the locked row, as a job may have
+    hidden it."""
     if not service.shows_shared_account(db_inbound, link):
         return False
-    if db_link:
-        db.refresh(db_link)  # a job may have hidden it since
-        if db_link.inbound_id == db_inbound.id and service.is_visible(db_link):
-            return False
+    if db_link and db_link.inbound_id == db_inbound.id and db_link.enable:
+        return False
     if not confirm_shared:
         raise accounts.refused("shared_account", SHARED_ACCOUNT)
     return True
@@ -181,7 +179,7 @@ def add_link(
     if service.needs_address(db_inbound, link):
         raise HTTPException(status_code=400, detail=NEEDS_ADDRESS)
 
-    confirmed = _confirmed(db, db_inbound, link, confirm_shared)
+    confirmed = _confirmed(db_inbound, link, confirm_shared)
     return service.create_link(db, link, confirmed=confirmed)
 
 
@@ -239,8 +237,9 @@ def modify_link(
         raise HTTPException(status_code=409, detail=LINK_CHANGED)
 
     # the two kinds of links have other rules, and only a switch changes the kind
+    pinned = db_link.pinned
     try:
-        link = (PinnedLink if db_link.pinned else InboundLinkCreate).parse_obj(values)
+        link = (PinnedLink if pinned else InboundLinkCreate).parse_obj(values)
     except ValidationError as error:
         raise RequestValidationError(
             [{**one, "loc": ("body", *one["loc"])} for one in error.errors()]
@@ -249,13 +248,18 @@ def modify_link(
     db_inbound = service.get_inbound_for_link(db, link.inbound_id)
     if not db_inbound:
         raise HTTPException(status_code=404, detail="Inbound not found")
+    db_link = service.get_link(db, link_id, lock=True)
+    if not db_link:  # deleted meanwhile
+        raise HTTPException(status_code=404, detail="Link not found")
+    if db_link.pinned != pinned:
+        raise HTTPException(status_code=409, detail=LINK_CHANGED)
     moved = db_inbound.id != db_link.inbound_id
     if moved and db_inbound.protocol in NO_LINK_TYPES:
         raise HTTPException(status_code=400, detail=NO_LINKS)
     if service.needs_address(db_inbound, link):
         raise HTTPException(status_code=400, detail=NEEDS_ADDRESS)
 
-    confirmed = _confirmed(db, db_inbound, link, confirm_shared, db_link)
+    confirmed = _confirmed(db_inbound, link, confirm_shared, db_link)
     return service.update_link(db, db_link, link, confirmed)
 
 

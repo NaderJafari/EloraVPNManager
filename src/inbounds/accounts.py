@@ -181,6 +181,14 @@ def switched(db_inbound: Inbound, was_on: bool, moved: bool = False) -> None:
         db_inbound.accounts_off = ACCOUNTS_OFF_PENDING
 
 
+def _may_have_accounts(inbound: Inbound) -> bool:
+    """By its saved type, or by the one that x-ui has now."""
+    other = inbound.other_protocol
+    return has_accounts(params_of(inbound)) or bool(
+        other and has_accounts({"protocol": other})
+    )
+
+
 def _row(db: Session, inbound: Inbound) -> Query:
     return db.query(Inbound).filter(
         Inbound.id == inbound.id,
@@ -229,6 +237,8 @@ def _tunnel_address(allowed_ips: Any) -> str:
             continue
         if ip.network.num_addresses > 1 or ip.ip.is_unspecified:
             continue
+        if ip.with_prefixlen in found.split(","):
+            continue
         longer = f"{found},{ip.with_prefixlen}".strip(",")
         if (
             longer.count(",") == MAX_ADDRESSES
@@ -267,10 +277,17 @@ def save_addresses(db: Session, inbound: Inbound, clients: List[Any]) -> None:
                     old.address = found.pop(old.account_id)
                 else:
                     db.delete(old)
-            db.add_all(
-                InboundAddress(account_id=id_, inbound_id=inbound.id, address=address)
-                for id_, address in found.items()
-            )
+            if found:
+                db.flush()  # the addresses are locked before the accounts
+                left = db.query(Account.id).filter(Account.id.in_(list(found)))
+                left = left.order_by(Account.id)
+                # one that is deleted meanwhile must not cost the others their address
+                db.add_all(
+                    InboundAddress(
+                        account_id=id_, inbound_id=inbound.id, address=found[id_]
+                    )
+                    for id_, in left.with_for_update(read=True, key_share=True)
+                )
         db.commit()
     except Exception as error:
         db.rollback()
@@ -598,7 +615,7 @@ def delete_on_server(
     locked: remove the rows and commit before the host's lock is given back.
     Raises the 409 for the admin when an account may be left."""
     host, inbounds, before = _load(db, host_id, inbound_ids)
-    inbounds = [i for i in inbounds if has_accounts(params_of(i))]
+    inbounds = [i for i in inbounds if _may_have_accounts(i)]
     # a rollback would expire them
     db.expunge_all()
     db.commit()
@@ -697,9 +714,9 @@ def _turn_off_host(db: Session, inbounds: List[Inbound], wait: Optional[float]) 
     host, reached = inbounds[0].host, True
     # nothing to do in x-ui, also when it does not answer
     for inbound in inbounds:
-        if not has_accounts(params_of(inbound)):
+        if not _may_have_accounts(inbound):
             _finish(db, inbound, 0)
-    inbounds = [i for i in inbounds if has_accounts(params_of(i))]
+    inbounds = [i for i in inbounds if _may_have_accounts(i)]
     if not inbounds:
         return True
     # without a password Elora never made an account there

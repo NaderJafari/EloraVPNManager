@@ -371,9 +371,10 @@ def _masque(settings, stream, option):
 def _wireguard(settings, stream, option):
     return _filled(
         {
-            "public_key": _text(settings.get("publicKey"))
+            # x-ui's own link has the derived one, also when another is saved beside it
+            "public_key": public_key_text(_text(settings.get("secretKey")))
+            or _text(settings.get("publicKey"))
             or _text(settings.get("pubKey"))
-            or public_key_text(_text(settings.get("secretKey")))
             or _text(option.get("wgPublicKey")),
             "mtu": _positive(settings.get("mtu")),
             "dns": _text(settings.get("dns")),
