@@ -33,6 +33,7 @@ from tests.test_phase1_jobs_capacity import _Db
 
 EDITED = datetime(2026, 2, 2)
 VISION = "xtls-rprx-vision"
+KEY_FIELDS = ("password", "auth", "secret", "privateKey", "publicKey")
 
 
 class FreshDb(_Db):
@@ -177,6 +178,9 @@ class XUI:
         return self._change("flow", emails, lambda e: self.client(e).update(flow=value))
 
     def update_client(self, inbound_id, email, uuid, enable, ip_limit, flow, key):
+        if self.protocols.get(inbound_id) in ("wireguard", "amneziawg"):
+            # an empty key keeps the old one, and x-ui works no public key out
+            key = {field: value for field, value in key.items() if value}
         new = {"id": uuid, **key, "enable": enable}
         return self._change("update", [email], lambda e: self.client(e).update(new))
 
@@ -200,7 +204,7 @@ class XUI:
                 client["email"],
                 uuid=client["id"],
                 flow=client.get("flow", ""),
-                **{k: client[k] for k in ("password", "auth", "secret") if k in client},
+                **{k: client[k] for k in KEY_FIELDS if k in client},
             )
         return True
 

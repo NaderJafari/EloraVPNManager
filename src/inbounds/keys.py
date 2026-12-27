@@ -6,6 +6,9 @@ import hashlib
 from typing import Any, Dict, Optional
 from uuid import UUID
 
+from src.inbounds.x25519 import public_key_text
+
+TUNNELS = ("wireguard", "amneziawg")
 SHADOWSOCKS_2022_BYTES = {
     "2022-blake3-aes-128-gcm": 16,
     "2022-blake3-aes-256-gcm": 32,
@@ -27,9 +30,9 @@ def _is_shadowsocks_2022(params: Dict[str, Any]) -> bool:
 
 
 def is_derived(params: Dict[str, Any]) -> bool:
-    """The key also depends on the inbound: a client that x-ui shares between inbounds
-    would get another one on each of them."""
-    return params["protocol"] == "mtproto" or _is_shadowsocks_2022(params)
+    """The key also depends on the inbound, or x-ui keeps one per inbound (tunnels): a
+    client that x-ui shares between inbounds would be changed on each run."""
+    return params["protocol"] in ("mtproto", *TUNNELS) or _is_shadowsocks_2022(params)
 
 
 def client_key(
@@ -60,6 +63,14 @@ def client_key(
     if protocol == "mtproto":
         domain = (settings.get("domain") or "").encode("utf-8").hex()
         return {"secret": f"ee{digest[:16].hex()}{domain}"} if domain else None
+    if protocol in TUNNELS:
+        raw = bytearray(hashlib.sha256(f"elora-wireguard:{uuid}".encode()).digest())
+        # clamped as WireGuard's own tools do
+        raw[0] &= 248
+        raw[31] = raw[31] & 127 | 64
+        private = base64.b64encode(raw).decode()
+        # both: an update without the public key leaves the old one working in x-ui
+        return {"privateKey": private, "publicKey": public_key_text(private)}
     return None
 
 

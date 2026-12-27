@@ -3,6 +3,7 @@ import json
 import unittest
 
 from src.inbounds.remote import RemoteInbound, UnreadableInbound, read_inbound
+from tests.test_x25519 import PRIVATE, PUBLIC
 
 SECRETS = {
     "privateKey": "SECRET-1",
@@ -740,12 +741,20 @@ EXAMPLES = {
             "address": "node.example.com",
         },
     ),
-    "amneziawg from the options row": (
-        _inbound("amneziawg", {"server": {"publicKey": "SECRET-OLD"}}),
-        {"awgServer": {**SECRETS, "subnetIp": "SECRET-SUBNET", **AWG_SERVER}},
+    "amneziawg: x-ui's options change nothing": (
+        _inbound(
+            "amneziawg",
+            {"server": {**SECRETS, "subnetIp": "SECRET-SUBNET", **AWG_SERVER}},
+        ),
+        {"awgServer": {**SECRETS, "publicKey": "other", "jc": 9, "i1": "other"}},
         _params("amneziawg", settings=AWG_SERVER),
     ),
-    "amneziawg from the server block": (
+    "amneziawg: only the public key from the options": (
+        _inbound("amneziawg", {"server": {**SECRETS, "i1": "", "jc": 3}}),
+        {"awgServer": {**SECRETS, "publicKey": "awg-public", "s3": 0}},
+        _params("amneziawg", settings={"publicKey": "awg-public", "jc": 3}),
+    ),
+    "amneziawg without a key": (
         _inbound("amneziawg", {"server": {**SECRETS, "i1": "", "jc": 3}}),
         {"awgServer": None},
         _params("amneziawg", settings={"jc": 3}),
@@ -846,6 +855,43 @@ class ReadInboundTests(unittest.TestCase):
         for obj, option in ALL_EXAMPLES:
             with self.subTest(obj["protocol"]):
                 self.assertNotIn("SECRET", json.dumps(read_inbound(obj, option).params))
+
+    def test_the_public_key_of_a_tunnel(self):
+        row = {"wgPublicKey": "row", "awgServer": {"publicKey": "row"}}
+        for protocol, name, settings, expected in (
+            ("wireguard", "public_key", {"publicKey": "a", "pubKey": "b"}, "a"),
+            ("wireguard", "public_key", {"publicKey": "", "pubKey": "b"}, "b"),
+            ("wireguard", "public_key", {"publicKey": "a", "secretKey": PRIVATE}, "a"),
+            ("wireguard", "public_key", {"secretKey": PRIVATE}, PUBLIC),
+            ("amneziawg", "publicKey", {"publicKey": "a", "privateKey": PRIVATE}, "a"),
+            (
+                "amneziawg",
+                "publicKey",
+                {"publicKey": "", "privateKey": PRIVATE},
+                PUBLIC,
+            ),
+            *(
+                (protocol, name, dict.fromkeys(fields, odd), "row")
+                for protocol, name, fields in (
+                    ("wireguard", "public_key", ("publicKey", "pubKey", "secretKey")),
+                    ("amneziawg", "publicKey", ("publicKey", "privateKey")),
+                )
+                for odd in (None, "", 5, True, [PRIVATE], {"key": PRIVATE})
+            ),
+        ):
+            with self.subTest(protocol=protocol, settings=settings):
+                if protocol == "amneziawg":
+                    settings = {"server": settings}
+                obj = _inbound(protocol)
+                obj["settings"] = settings
+                params = read_inbound(obj, row).params
+                self.assertEqual(params["settings"][name], expected)
+                self.assertNotIn(PRIVATE, json.dumps(params))
+        for odd in (None, 5, "row", [PRIVATE], {"publicKey": 5}):
+            for protocol in ("wireguard", "amneziawg"):
+                option = {"wgPublicKey": 5, "awgServer": odd}
+                obj = _inbound(protocol, {"server": odd})
+                self.assertNotIn("settings", read_inbound(obj, option).params)
 
     def test_a_pasted_certificate_is_dropped_wherever_it_is(self):
         pasted = {

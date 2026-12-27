@@ -99,6 +99,12 @@ def apply_reply(
         )
         return not db_inbound.paused
 
+    old, new = (saved or {}).get("settings") or {}, params.get("settings") or {}
+    for name in ("public_key", "publicKey"):  # WireGuard, AmneziaWG
+        # not every reply holds the server's key, so the last one stays
+        if old.get(name) and not new.get(name):
+            params["settings"] = {**new, name: old[name]}
+
     return _save(
         db, db_inbound, settings=params, missing_since=None, other_protocol=None
     )
