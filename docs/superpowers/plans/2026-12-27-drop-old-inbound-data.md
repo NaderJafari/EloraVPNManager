@@ -10,6 +10,7 @@
 
 - A release with phase 2 has run on the live server, and nobody needs to go back to the version before it.
 - The owner has checked that one link of each type in use connects.
+- The owner knows that old configs without an inbound are deleted too. Links never held them.
 - A fresh backup exists, and the owner has said yes.
 
 After this, going back to a version before phase 2 needs that backup. A downgrade makes the table and columns again, but empty.
