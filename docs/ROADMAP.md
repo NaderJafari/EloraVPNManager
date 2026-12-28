@@ -8,10 +8,12 @@ Spec: [Customer journey review](superpowers/specs/2026-12-19-customer-journey-re
 
 | Phase | Outcome | Findings | Status |
 |---|---|---|---|
-| 1 | Nobody pays or asks and hears nothing | T-01 to T-06, B-01, B-02, S-01, S-02, N-01, X-01 to X-04 | Released in v1.23.0; live checks moved to the final phase |
-| 2 | Buy and top up without starting over | B-03 to B-06, T-07 to T-11, N-02 | Released in v1.24.0; live checks in the final phase |
-| 3 | Clearer services and self-service | S-03 to S-08, B-07, B-08, N-03, N-04 | Released in v1.24.0; live checks in the final phase |
-| 4 | New capabilities | S-09 to S-11, T-12, X-05 | Released in v1.24.0; live checks in the final phase: [design](superpowers/specs/2026-12-20-customer-journey-phase-4.md). B-09 (online payment) dropped by the owner |
+| 1 | Nobody pays or asks and hears nothing | T-01 to T-06, B-01, B-02, S-01, S-02, N-01, X-01 to X-04 | Released in v1.23.0; tested live |
+| 2 | Buy and top up without starting over | B-03 to B-06, T-07 to T-11, N-02 | Released in v1.24.0; tested live, renewing from a reminder on a local copy |
+| 3 | Clearer services and self-service | S-03 to S-08, B-07, B-08, N-03, N-04 | Released in v1.24.0; tested live, the last-day reminder on a local copy |
+| 4 | New capabilities | S-09 to S-11, T-12, X-05 | Released in v1.24.0; tested live, the ban on a local copy: [design](superpowers/specs/2026-12-20-customer-journey-phase-4.md). B-09 (online payment) dropped by the owner |
+
+The final tests ended on 2026-12-28. Live: v1.24, by the owner. Local copy: the published v1.33.0 image with stand-ins for Telegram and x-ui.
 
 Every phase gets a security review before merge. Update **Status** when a phase starts or ships.
 
