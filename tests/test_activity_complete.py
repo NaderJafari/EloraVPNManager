@@ -83,7 +83,10 @@ ROUTES = {
     ("POST", "/api/orders/"): ("order.created", "order.paid"),
     ("PUT", "/api/orders/{order_id}"): ("order.edited",),
     ("POST", "/api/orders/{order_id}/pay"): ("order.paid", "payment.paid"),
-    ("POST", "/api/orders/{order_id}/complete"): ("order.completed",),
+    ("POST", "/api/orders/{order_id}/complete"): (
+        "order.completed",
+        "account.auto_renew_off",
+    ),
     ("POST", "/api/orders/{order_id}/refund"): ("order.refunded", "account.disabled"),
     ("POST", "/api/orders/{order_id}/cancel"): ("order.canceled",),
     ("POST", "/api/services/"): ("service.created",),
@@ -166,6 +169,7 @@ JOBS = {
         "account.extended",
         "order.failed",
         "order.waiting_capacity",
+        "account.auto_renew_off",
     ),
     "run_review_account_jobs": (
         "account.expired",

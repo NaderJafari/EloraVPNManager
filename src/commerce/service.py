@@ -854,6 +854,10 @@ def complete_order(
         account_id=account_id,
         details={"by_hand": by_hand},
     )
+    # not at the top: auto_renew imports this module
+    from src.commerce.auto_renew import package_changed
+
+    package_changed(db, account_id, db_order.service_id)
     db.commit()
     if by_hand:
         logger.info(f"Order {db_order.id} completed by {admin or 'unknown'}")

@@ -44,6 +44,8 @@ EVENTS: Dict[str, str] = {
     "account.link_replaced": "Account link replaced",
     "account.traffic_reset": "Account traffic reset",
     "account.deleted": "Account deleted",
+    "account.auto_renew_on": "Automatic renewal turned on",
+    "account.auto_renew_off": "Automatic renewal turned off",
     "discount.created": "Discount created",
     "discount.edited": "Discount edited",
     "discount.paused": "Discount paused",

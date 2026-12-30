@@ -41,6 +41,11 @@ class Account(Base):
     disabled_by_ban = Column(
         Boolean, nullable=False, default=False, server_default=false()
     )
+    # set = automatic renewal is on, for this package at no more than this price
+    auto_renew_service_id = Column(
+        Integer, ForeignKey("service.id", ondelete="SET NULL"), nullable=True
+    )
+    auto_renew_price = Column(Integer, nullable=True)
     ip_limit = Column(Integer, default=0)
     used_traffic = Column(BigInteger, default=0)
     data_limit = Column(BigInteger, nullable=True)
