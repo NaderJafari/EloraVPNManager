@@ -689,11 +689,17 @@ def auto_renew_view(telegram_user, account_id: int) -> Optional[AutoRenewView]:
         check = auto_renew.check(db, account)
         service = auto_renew.last_package(db, account.id)
         stored = account.auto_renew_service_id
+        state = check and check.state
+        if check is None and stored is not None and auto_renew.enabled(db):
+            # check() is silent while a reserve waits, but the page still needs this
+            kept = commerce_service.get_service(db, stored)
+            if kept is None or not kept.enable:
+                state = auto_renew.State.not_sold
         agreed = service is not None and stored == service.id
         return AutoRenewView(
             on=stored is not None,
             offer=auto_renew.can_offer(db, account),
-            state=check and check.state,
+            state=state,
             service_title=account.service_title,
             service_id=service and service.id,
             plan=service and service.name,

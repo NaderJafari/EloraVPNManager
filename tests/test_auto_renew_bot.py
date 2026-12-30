@@ -177,6 +177,13 @@ class AutoRenewBotTest(AutoRenewCase):
         self.assertEqual(self.text(), messages.AUTO_RENEW_WILL_NOT.format(plan="Gold"))
         self.assertEqual(list(self.buttons()), [self.off, self.back])
 
+        # the reason stays when a reserve waits, where check() says nothing
+        reserve = self.make_package_order(self.gold, status=OrderStatus.paid)
+        self.press(self.page)
+        self.assertEqual(self.text(), messages.AUTO_RENEW_WILL_NOT.format(plan="Gold"))
+        self.assertEqual(list(self.buttons()), [self.off, self.back])
+        self.db.delete(reserve)
+
         self.gold.enable = True
         self.db.commit()
         self.make_package_order(self.silver, status=OrderStatus.paid).created_at = (
