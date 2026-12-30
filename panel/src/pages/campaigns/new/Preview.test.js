@@ -17,4 +17,10 @@ describe('renderPreview', () => {
   test('shows a sample code, filled before the name', () => {
     expect(renderPreview('{discount_code} for {first_name}', true)).toBe('SAMPLE-CODE for Ali');
   });
+
+  test('shows a sample invite link', () => {
+    expect(renderPreview('Join: {invite_link}', true)).toBe(
+      'Join: https://t.me/BOT_USERNAME?start=0'
+    );
+  });
 });

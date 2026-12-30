@@ -1,13 +1,17 @@
 import { t } from 'ui/i18n';
+import { LINK_TOKEN } from '../campaignFormat';
+import { sampleInviteLink } from '../invite/inviteFormat';
 import { sanitizeTelegramHtml } from '../telegramHtml';
 
 const SAMPLE_NAME = 'Ali';
 
-// The code goes in first, as on the server: a name never gets searched for placeholders.
+// The code and the link go in first, as on the server: a name never gets searched for placeholders.
 export const renderPreview = (message, withName) =>
   message
     .split('{discount_code}')
     .join('SAMPLE-CODE')
+    .split(LINK_TOKEN)
+    .join(sampleInviteLink())
     .split('{first_name}')
     .join(withName ? SAMPLE_NAME : '');
 

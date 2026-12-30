@@ -1064,6 +1064,7 @@
   "The first owner {whom} was created from the server settings": "اولین مالک، {whom}، از تنظیمات سرور ساخته شد",
   "The full path on the server. https starts when both files are set.": "مسیر کامل روی سرور. وقتی هر دو فایل تنظیم شوند، https روشن می‌شود.",
   "The invite campaign is started.": "ارسال کمپین دعوت شروع شد.",
+  "The invite link cannot be in the text of a button.": "لینک دعوت نمی‌تواند در متن دکمه باشد.",
   "The last 30 days. For older entries, choose days or a number in the filters.": "۳۰ روز گذشته. برای موردهای قدیمی‌تر، در فیلترها روز یا شماره انتخاب کنید.",
   "The link has expired. Create a new one.": "مهلت لینک تمام شد. یک لینک تازه بسازید.",
   "The link is copied.": "لینک کپی شد.",

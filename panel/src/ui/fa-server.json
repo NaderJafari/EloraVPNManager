@@ -114,6 +114,8 @@
   "invite message must contain {invite_link}": "پیام دعوت باید {invite_link} را داشته باشد",
   "put a space or new line around {invite_link}": "دو طرف {invite_link} فاصله یا خط تازه بگذارید",
   "share text with {invite_link} cannot start with @": "متن اشتراکی که {invite_link} دارد نباید با @ شروع شود",
+  "the button label cannot contain placeholders": "متن دکمه نمی‌تواند جای خالی مثل نام، کد یا لینک داشته باشد",
+  "{invite_link} is not allowed in a button text": "{invite_link} در متن دکمه مجاز نیست",
   "Account not found": "اکانت پیدا نشد",
   "Username only can be 3 to 32 characters and contain a-z, 0-9, and underscores in between.": "نام کاربری ۳ تا ۳۲ نویسه است: a-z، رقم، و زیرخط در میان آن‌ها.",
   "User not found": "کاربر پیدا نشد",

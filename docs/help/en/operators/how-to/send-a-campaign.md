@@ -12,7 +12,7 @@ Send one message to a chosen group of customers.
 1. Open **Campaigns** and press **New campaign**.
 2. Enter a **Campaign name** and choose the **Audience**. If a **Days** box appears, enter the days. The number of customers appears next to it.
 3. To give a code, choose a **Discount offer**.
-4. Write the **Message**. Use `{first_name}` for the name of the customer. With an offer, put `{discount_code}` where the code should be.
+4. Write the **Message**. Use `{first_name}` for the name of the customer and `{invite_link}` for their own invite link. With an offer, put `{discount_code}` where the code should be.
 5. If needed, add a photo and buttons. The preview shows the result.
 6. Press **Send test to me** and read the message in your own Telegram, which must be [linked](link-telegram.md) to your admin login.
 7. Press **Send campaign**. Check the number of customers in the window and confirm.

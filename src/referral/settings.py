@@ -5,7 +5,13 @@ from urllib.parse import quote
 from pydantic import BaseModel, Field, ValidationError, validator
 from sqlalchemy.orm import Session
 
-from src.campaign.schemas import MAX_URL_LENGTH, CampaignContent
+from src.campaign.schemas import (
+    CODE_PLACEHOLDER,
+    LINK_PLACEHOLDER,
+    LONGEST_INVITE_LINK,
+    MAX_URL_LENGTH,
+    CampaignContent,
+)
 from src.config_setting import service as config_setting_service
 from src.config_setting.utils import get_config
 
@@ -28,10 +34,6 @@ DEFAULT_INVITE_MESSAGE = (
 )
 DEFAULT_SHARE_TEXT = "بیا با هم از Elora VPN استفاده کنیم! از این لینک وارد شو"
 DEFAULT_BUTTON_LABEL = "اشتراک‌گذاری با دوستان"
-
-
-# the longest invite link: a 32 character bot name and a 19 digit user id
-LONGEST_INVITE_LINK = f"https://t.me/{'x' * 32}?start={'9' * 19}"
 
 
 def share_url(link: str, share_text: str) -> str:
@@ -95,14 +97,19 @@ class ReferralSettings(BaseModel):
                 raise ValueError("share text with {invite_link} cannot start with @")
         return text
 
+    @validator("button_label")
+    def _label_is_plain(cls, label):
+        # nothing is filled in there: it would go out as text
+        if LINK_PLACEHOLDER in label or CODE_PLACEHOLDER in label:
+            raise ValueError("the button label cannot contain placeholders")
+        return label
+
     @validator("invite_message")
     def _invite_message_fits(cls, message):
         if "{invite_link}" not in message:
             raise ValueError("invite message must contain {invite_link}")
-        # check the length as it will be sent: the real link is inserted at send time
-        probe = message.replace("{invite_link}", "x" * 64)
         try:
-            CampaignContent(message=probe)
+            CampaignContent(message=message)
         except ValidationError as e:
             raise ValueError(str(e))
         return message

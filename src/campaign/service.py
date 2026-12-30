@@ -1,6 +1,6 @@
 import html
 from datetime import datetime, timedelta
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import requests
 from sqlalchemy import exists, func
@@ -8,14 +8,22 @@ from sqlalchemy.orm import Session
 from telebot.apihelper import ApiTelegramException
 
 from src.activity.service import record
+from src.campaign.invite import (
+    InviteNotConfiguredError,
+    bot_user_name,
+    invite_link,
+)
 from src.campaign.models import Campaign
 from src.campaign.schemas import (  # noqa: F401 (visible_length re-exported)
     CODE_PLACEHOLDER,
+    LINK_PLACEHOLDER,
     NAME_MAX,
     CampaignContent,
     CampaignCreate,
     CampaignResponse,
+    CampaignSegment,
     CampaignStatus,
+    fill_link_url,
     visible_length,
 )
 from src.campaign.segments import recipients_query
@@ -25,6 +33,7 @@ from src.discount.schemas import OfferKind, OfferStatus
 from src.exc import EloraApplicationError
 from src.notification.models import Notification
 from src.notification.schemas import NotificationStatus, NotificationType
+from src.referral.settings import load_settings, share_url
 from src.telegram import utils
 from src.users.models import User
 from src.utils.telebot import KeyboardFactory
@@ -110,6 +119,37 @@ def fill_keyboard(keyboard: Optional[list], code: str) -> Optional[list]:
     ]
 
 
+def fill_link(
+    message: str, keyboard: Optional[list], link: str
+) -> Tuple[str, Optional[list]]:
+    """Fill {invite_link}. Before {first_name}, like the code; the shared keyboard
+    stays a template."""
+    message = message.replace(LINK_PLACEHOLDER, link)
+    if keyboard:
+        keyboard = [
+            [
+                (
+                    {**button, "url": fill_link_url(button["url"], link)}
+                    if "url" in button
+                    else button
+                )
+                for button in row
+            ]
+            for row in keyboard
+        ]
+    return message, keyboard
+
+
+def _link_bot(db: Session, message: str, keyboard: Optional[list]) -> Optional[str]:
+    """The bot name for invite links, or None when the content has no link."""
+    if fill_link(message, keyboard, "") == (message, keyboard):
+        return None
+    name = bot_user_name(db)
+    if not name:
+        raise InviteNotConfiguredError("Bot username is missing or invalid")
+    return name
+
+
 def usable_offer(db: Session, offer_id: int) -> DiscountOffer:
     offer = db.get(DiscountOffer, offer_id)
     if offer is None:
@@ -143,10 +183,9 @@ def create_campaign(
     db: Session,
     data: CampaignCreate,
     admin_username: str,
-    personalize: Optional[
-        Callable[[int, Optional[str]], Tuple[str, Optional[list]]]
-    ] = None,
 ) -> Campaign:
+    keyboard = _keyboard_json(data.keyboard)
+    link_bot = _link_bot(db, data.message, keyboard)
     rows = (
         recipients_query(db, data.segment, data.segment_days)
         .with_entities(User.id, User.first_name)
@@ -161,7 +200,6 @@ def create_campaign(
         else usable_offer(db, data.discount_offer_id)
     )
 
-    keyboard = _keyboard_json(data.keyboard)
     try:
         campaign = Campaign(
             name=data.name,
@@ -188,15 +226,15 @@ def create_campaign(
                 one_code = shared_code(db, offer)
         notifications = []
         for user_id, first_name in rows:
-            if personalize is not None:
-                message, user_keyboard = personalize(user_id, first_name)
-            elif offer is not None:
+            message, user_keyboard = data.message, keyboard
+            if offer is not None:
                 code = one_code or codes[user_id]
-                message = render_message(fill_code(data.message, code), first_name)
-                user_keyboard = fill_keyboard(keyboard, code)
-            else:
-                message = render_message(data.message, first_name)
-                user_keyboard = keyboard
+                message = fill_code(message, code)
+                user_keyboard = fill_keyboard(user_keyboard, code)
+            if link_bot is not None:
+                message, user_keyboard = fill_link(
+                    message, user_keyboard, invite_link(link_bot, user_id)
+                )
             notifications.append(
                 Notification(
                     user_id=user_id,
@@ -205,7 +243,7 @@ def create_campaign(
                     level=0,
                     status=NotificationStatus.pending,
                     approve=True,
-                    message=message,
+                    message=render_message(message, first_name),
                     keyboard=user_keyboard,
                     photo_url=data.photo_url,
                 )
@@ -222,6 +260,27 @@ def create_campaign(
         db.rollback()
         raise
     return campaign
+
+
+def create_invite_campaign(
+    db: Session,
+    segment: CampaignSegment,
+    segment_days: Optional[int],
+    admin_username: str,
+) -> Campaign:
+    settings = load_settings(db)
+    button = {
+        "text": settings.button_label,
+        "url": share_url(LINK_PLACEHOLDER, settings.share_text),
+    }
+    data = CampaignCreate(
+        name=f"Invite Friends {datetime.utcnow().date().isoformat()}",
+        segment=segment,
+        segment_days=segment_days,
+        message=settings.invite_message,
+        keyboard=[[button]],
+    )
+    return create_campaign(db, data, admin_username)
 
 
 def _empty_counts() -> Dict[str, int]:
@@ -311,7 +370,8 @@ def send_test(
 ) -> Optional[str]:
     """Send the draft to the admin who asked for it. Returns Telegram's error text, or None.
 
-    Creates nothing: a personal offer shows SAMPLE-CODE, a shared one its real code.
+    Creates nothing: a personal offer shows SAMPLE-CODE, a shared one its real code,
+    and an invite link is a sample.
     """
     problem = _cannot_deliver(chat_id)
     if problem:
@@ -330,6 +390,13 @@ def send_test(
             return error.message()
         message = fill_code(message, code)
         keyboard = fill_keyboard(keyboard, code)
+    try:
+        link_bot = _link_bot(db, message, keyboard)
+    except InviteNotConfiguredError as error:
+        return error.message()
+    if link_bot is not None:
+        # user id 0 matches no user, so a forwarded test link credits nobody
+        message, keyboard = fill_link(message, keyboard, invite_link(link_bot, 0))
     text = render_message(message, "Admin")
     markup = KeyboardFactory.from_json_string(keyboard)
     return deliver_to_admin(chat_id, text, markup, content.photo_url)

@@ -15,7 +15,7 @@ Reward customers who bring their friends, and send each customer their own invit
 3. Set **Points for the new friend**, the reward of the new friend. 0 means no reward.
 4. Set **Percent of every order**. The inviter gets this percent of every completed order of the friend, not only the first one. 0 turns it off.
 5. Set **Most rewarded friends in a month**. 0 means no limit.
-6. Check **Invite message**, **Share text** and **Label of the share button**. The page shows what the customer and the friend get. Keep `{invite_link}` in the invite message.
+6. Check **Invite message**, **Share text** and **Label of the share button**. The page shows what the customer and the friend get. Keep `{invite_link}` in the invite message. The label of the button is plain text: `{invite_link}` and `{discount_code}` are refused there.
 7. Press **Save**. These settings work at once, without a restart.
 8. To send the links, open **Campaigns** and press **Invite campaign**. Choose the audience, press **Send test to me**, and then **Send campaign**.
 

@@ -38,19 +38,19 @@ Only customers who are enabled, not banned and have opened the bot are counted.
 | **Photo address** | The address of a photo. Leave it empty for none |
 | **Buttons** | Buttons under the message, for example to open the buy menu or a link |
 
-`{first_name}` becomes the name of the customer. `{discount_code}` becomes the code; with an offer it must be in the message.
+`{first_name}` becomes the name of the customer. `{discount_code}` becomes the code; with an offer it must be in the message. `{invite_link}` becomes the own invite link of the customer. In a button it works only as a value inside another address, such as a Telegram share link: `{invite_link}` alone as the link, or in the text of the button, is refused. The bot username must be set in the Telegram settings.
 
 ## Actions
 
 - **New campaign** opens the form. **Send test to me** sends the message to your own linked Telegram. **Send campaign** opens a window with the number of customers before anything is sent.
 - **Invite campaign** sends each customer in the audience you choose their own invite link.
-- Press a row to open the page of a campaign, with its message and its numbers. **Duplicate** opens a new campaign with the same content. **Cancel campaign** stops the messages that are not sent yet.
+- Press a row to open the page of a campaign, with its message and its numbers. **Duplicate** opens a new campaign with the same content; a copy of an invite campaign also gives each customer their own link. Invite campaigns sent before this was possible have no share button in their copy. **Cancel campaign** stops the messages that are not sent yet.
 
 ## Rules and limits
 
 - Messages go out at about 60 a minute with the default settings of the server.
 - A message that has been delivered cannot be taken back.
-- The text can have up to 4096 characters, or 1024 with a photo. The form keeps some of that room for each name and code.
+- The text can have up to 4096 characters, or 1024 with a photo. The form keeps some of that room for each name, code and invite link.
 - A row can have up to 8 buttons, and a message up to 100.
 - The same campaign cannot be sent again within 10 minutes while the first one is still sending.
 - A draft is not saved when you leave the page.
