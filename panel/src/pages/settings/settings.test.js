@@ -1,12 +1,14 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import HttpService from 'components/httpService';
+import toast from 'react-hot-toast';
 import { Link, Route, Routes } from 'react-router-dom';
 import { OWNER, refused, renderWithStore, signIn } from 'testUtils';
 import PaymentAccount from './accounts/details';
 import Settings from '.';
 
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
+jest.mock('react-hot-toast', () => ({ __esModule: true, default: jest.fn() }));
 jest.setTimeout(20000);
 
 const LINKS = {
@@ -96,6 +98,8 @@ const show = async (path = '/settings') => {
     { me: OWNER, path }
   );
 };
+const renderTab = () =>
+  renderWithStore(<Settings />, { me: OWNER, path: '/settings?tab=renewal' });
 const tab = (name) => userEvent.click(screen.getByRole('link', { name }));
 const field = (label) => screen.findByLabelText(new RegExp(`^${label}`));
 const change = async (label, value) => fireEvent.change(await field(label), { target: { value } });
@@ -255,20 +259,34 @@ test('a service that is off for sale can be the free test', async () => {
   expect((await save()).settings.TEST_SERVICE_ID).toBe(8);
 });
 
-test('automatic renewal is saved as 0 or 1 and stays off after a reload', async () => {
+test('automatic renewal has its own tab, which saves only the switch and asks no restart', async () => {
   await show();
-  await tab('Telegram Bot');
+  await field('Port');
+  await tab('Automatic renewal');
   expect(await field('Automatic renewal')).toHaveDisplayValue('Off');
+  expect(screen.queryByText(/then restart the server/)).not.toBeVisible();
   await change('Automatic renewal', '1');
-  expect((await save()).settings).toEqual({
-    TELEGRAM_CHANNEL: 'old_channel',
-    AUTO_RENEW_ENABLED: 1
-  });
+  expect(await save()).toEqual({ settings: { AUTO_RENEW_ENABLED: 1 } });
+  // the whole toast text: it must not ask for a restart
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('Saved.', expect.anything()));
+  expect(toast).toHaveBeenCalledTimes(1);
 });
 
-test('automatic renewal stored as 0 is shown as off', async () => {
-  stored.AUTO_RENEW_ENABLED = '0';
-  await show();
-  await tab('Telegram Bot');
-  expect(await field('Automatic renewal')).toHaveDisplayValue('Off');
+test('automatic renewal is off unless 1 is stored', async () => {
+  for (const value of [undefined, '0', '', 'None', 'True']) {
+    stored.AUTO_RENEW_ENABLED = value;
+    const { unmount } = renderTab();
+    expect(await field('Automatic renewal')).toHaveDisplayValue('Off');
+    unmount();
+  }
+  stored.AUTO_RENEW_ENABLED = '1';
+  renderTab();
+  expect(await field('Automatic renewal')).toHaveDisplayValue('On');
+});
+
+test('the Telegram Bot tab leaves automatic renewal alone', async () => {
+  stored.AUTO_RENEW_ENABLED = '1';
+  await show('/settings?tab=telegram');
+  await field('Channel$');
+  expect((await save()).settings).toEqual({ TELEGRAM_CHANNEL: 'old_channel' });
 });
