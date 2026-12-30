@@ -1,4 +1,5 @@
 import datetime
+import html
 import logging
 import math
 from typing import List
@@ -25,6 +26,7 @@ from src.accounts.schemas import (
 from src.activity.changes import diff, snapshot, take
 from src.activity.service import record
 from src.admins.schemas import Admin
+from src.commerce import auto_renew
 from src.database import get_db
 from src.exc import EloraApplicationError
 from src.hosts.service import get_host_zone
@@ -332,6 +334,47 @@ def modify_account(
     return service.update_account(
         db=db, db_account=db_account, modify=account, db_host_zone=db_host_zone
     )
+
+
+@router.delete(
+    "/accounts/{account_id}/auto_renew",
+    tags=["Account"],
+    response_model=AccountResponse,
+)
+def turn_off_auto_renew(
+    account_id: int,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.get_current),
+):
+    db_account = service.get_account(db, account_id)
+    if not db_account:
+        raise HTTPException(status_code=404, detail="Account not found")
+
+    if auto_renew.turn_off(db, db_account, "operator"):
+        # here: src.telegram imports the app, which imports this router
+        from src.telegram.user import captions
+
+        try:
+            create_notification(
+                db=db,
+                db_user=db_account.user,
+                notification=NotificationCreate(
+                    user_id=db_account.user_id,
+                    approve=True,
+                    message=messages.AUTO_RENEW_OFF_BY_OPERATOR.format(
+                        service_title=html.escape(
+                            db_account.service_title or captions.NO_NAME
+                        )
+                    ),
+                    level=0,
+                    type=NotificationType.account,
+                ),
+            )
+        except Exception as error:
+            # it is off already; no traceback, SQLAlchemy errors echo the message
+            logger.error(f"notification not saved: {type(error).__name__}")
+            db.rollback()
+    return db_account
 
 
 @router.get("/accounts/{account_id}", tags=["Account"], response_model=AccountResponse)

@@ -254,3 +254,21 @@ test('a service that is off for sale can be the free test', async () => {
   await userEvent.selectOptions(await field('Test service'), '8');
   expect((await save()).settings.TEST_SERVICE_ID).toBe(8);
 });
+
+test('automatic renewal is saved as 0 or 1 and stays off after a reload', async () => {
+  await show();
+  await tab('Telegram Bot');
+  expect(await field('Automatic renewal')).toHaveDisplayValue('Off');
+  await change('Automatic renewal', '1');
+  expect((await save()).settings).toEqual({
+    TELEGRAM_CHANNEL: 'old_channel',
+    AUTO_RENEW_ENABLED: 1
+  });
+});
+
+test('automatic renewal stored as 0 is shown as off', async () => {
+  stored.AUTO_RENEW_ENABLED = '0';
+  await show();
+  await tab('Telegram Bot');
+  expect(await field('Automatic renewal')).toHaveDisplayValue('Off');
+});

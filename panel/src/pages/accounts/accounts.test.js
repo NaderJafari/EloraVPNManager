@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import HttpService from 'components/httpService';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import AccountForm from './AccountForm';
@@ -100,4 +100,34 @@ test('the buttons say it when more days turn an account on', async () => {
   };
   expect(await show(off)).toBe(true);
   expect(await show({ ...off, used_traffic: 5 * GB })).toBe(false);
+});
+
+test('an account with automatic renewal shows it and can turn it off after asking', async () => {
+  let data = { ...account, user_id: 1, auto_renew_service_id: 3, auto_renew_price: 1500 };
+  const remove = jest.fn(() => {
+    data = { ...data, auto_renew_service_id: null, auto_renew_price: null };
+    return Promise.resolve({ data });
+  });
+  HttpService.mockReturnValue({
+    get: jest.fn((url) => Promise.resolve({ data: url === 'accounts/1' ? data : {} })),
+    delete: remove
+  });
+  render(
+    <MemoryRouter initialEntries={['/accounts/1']}>
+      <Routes>
+        <Route path="/accounts/:id" element={<Account />} />
+      </Routes>
+    </MemoryRouter>
+  );
+  expect(await screen.findByText('1,500')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Turn off automatic renewal' }));
+  expect(remove).not.toHaveBeenCalled();
+  const dialog = within(screen.getByRole('dialog'));
+  dialog.getByText('The customer gets a message. Only the customer can turn it on again.');
+  await act(async () =>
+    fireEvent.click(dialog.getByRole('button', { name: 'Turn off automatic renewal' }))
+  );
+  expect(remove).toHaveBeenCalledWith('accounts/1/auto_renew');
+  await waitFor(() => expect(screen.queryByText('1,500')).toBeNull());
+  expect(screen.queryByRole('button', { name: 'Turn off automatic renewal' })).toBeNull();
 });

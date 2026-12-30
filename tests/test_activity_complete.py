@@ -70,6 +70,7 @@ ROUTES = {
         "account.disabled",
     ),
     ("DELETE", "/api/accounts/{account_id}"): ("account.deleted",),
+    ("DELETE", "/api/accounts/{account_id}/auto_renew"): ("account.auto_renew_off",),
     ("PUT", "/api/inbounds/{inbound_id}"): ("inbound.edited", "inbound.accounts_off"),
     ("DELETE", "/api/inbounds/{inbound_id}"): (
         "inbound.deleted",

@@ -22,7 +22,8 @@ const NAMES = [
   'TELEGRAM_CHANNEL_URL',
   ...HELP_POSTS.map(([name]) => name),
   'CUSTOMER_GUIDE_URL',
-  'TEST_SERVICE_ID'
+  'TEST_SERVICE_ID',
+  'AUTO_RENEW_ENABLED'
 ];
 
 const Telegram = ({ settings }) => {
@@ -92,6 +93,17 @@ const Telegram = ({ settings }) => {
           ...services.map((service) => ({ id: service.id, name: serviceName(service) }))
         ]}
         hint={t('Customers get this service when they ask for a test')}
+      />
+      <SelectField
+        name="AUTO_RENEW_ENABLED"
+        label={t('Automatic renewal')}
+        options={[
+          { id: 0, name: t('Off') },
+          { id: 1, name: t('On') }
+        ]}
+        hint={t(
+          'Customers can let the bot buy their next package from their balance. This one works at once, without a restart.'
+        )}
       />
     </SettingsForm>
   );
