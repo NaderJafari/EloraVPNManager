@@ -4,7 +4,9 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import sessionmaker
 
 from src import messages
+from src.commerce import auto_renew
 from src.commerce.schemas import OrderStatus
+from src.config_setting.service import set_setting
 from src.topup import flow, resume
 from src.utils.telebot import KeyboardFactory
 from tests.test_auto_renew import AutoRenewCase
@@ -83,6 +85,10 @@ class TestWaitingRenewal(AutoRenewCase):
         self.db.commit()
         self.assertIsNotNone(self.buttons())
         self.make_package_order(self.gold, status=OrderStatus.paid)
+        self.assertIsNone(self.buttons())
+
+    def test_no_button_with_the_switch_off(self):
+        set_setting(self.db, auto_renew.SETTING, 0)
         self.assertIsNone(self.buttons())
 
     def test_no_button_for_a_service_turned_off_or_refunded(self):

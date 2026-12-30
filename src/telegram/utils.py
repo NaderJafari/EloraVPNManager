@@ -674,10 +674,10 @@ class AutoRenewView(NamedTuple):
     offer: bool
     state: Optional[auto_renew.State]  # of the stored package
     service_title: Optional[str]
-    service_id: Optional[int]  # these three: the package bought last
+    charged: bool  # the next three are what will be bought, else the last package
+    service_id: Optional[int]
     plan: Optional[str]
     price: int
-    accepted: Optional[int]  # None unless the customer agreed to that package
     balance: int
 
 
@@ -687,7 +687,7 @@ def auto_renew_view(telegram_user, account_id: int) -> Optional[AutoRenewView]:
         if account is None:
             return None
         check = auto_renew.check(db, account)
-        service = auto_renew.last_package(db, account.id)
+        offer = auto_renew.can_offer(db, account)
         stored = account.auto_renew_service_id
         state = check and check.state
         if check is None and stored is not None and auto_renew.enabled(db):
@@ -695,16 +695,26 @@ def auto_renew_view(telegram_user, account_id: int) -> Optional[AutoRenewView]:
             kept = commerce_service.get_service(db, stored)
             if kept is None or not kept.enable:
                 state = auto_renew.State.not_sold
-        agreed = service is not None and stored == service.id
+        # the job charges the stored package, also when another was bought last
+        buys = (auto_renew.State.ready, auto_renew.State.low)
+        if account.enable and state in buys:
+            service, charged = check.service, True
+        else:
+            service = auto_renew.last_package(db, account.id)
+            charged = (
+                offer
+                and stored == service.id
+                and auto_renew.price_of(service) <= account.auto_renew_price
+            )
         return AutoRenewView(
             on=stored is not None,
-            offer=auto_renew.can_offer(db, account),
+            offer=offer,
             state=state,
             service_title=account.service_title,
+            charged=charged,
             service_id=service and service.id,
             plan=service and service.name,
             price=auto_renew.price_of(service) if service else 0,
-            accepted=account.auto_renew_price if agreed else None,
             balance=account.user.balance or 0,
         )
 

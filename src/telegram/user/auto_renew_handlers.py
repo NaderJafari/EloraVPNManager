@@ -38,7 +38,7 @@ def _page(call, account_id: int) -> Optional[str]:
         return None
     off = (texts.BTN_AUTO_RENEW_NO, f"auto_renew_off:{account_id}")
     plan = html.escape(view.plan or captions.NO_NAME)
-    if not view.offer:
+    if not (view.charged or view.offer):
         if not view.on:
             return texts.AUTO_RENEW_UNAVAILABLE
         text = (
@@ -53,7 +53,7 @@ def _page(call, account_id: int) -> Optional[str]:
         plan=plan,
         price=f"{view.price:,}",
     )
-    if view.accepted is not None and view.price <= view.accepted:
+    if view.charged:
         text = texts.AUTO_RENEW_ON.format(balance=f"{view.balance:,}", **values)
         return _show(call, account_id, text, off)
 

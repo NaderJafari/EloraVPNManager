@@ -2,6 +2,7 @@
 the ready message and the cancel question."""
 
 import unittest
+from datetime import datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -29,7 +30,8 @@ class AutoRenewBotTest(AutoRenewCase):
     def setUp(self):
         super().setUp()
         with patch.object(test_discount_bot, "HANDLERS", HANDLERS):
-            self.bot, _, (self.pages, self.handlers) = test_discount_bot.load_handlers()
+            loaded = test_discount_bot.load_handlers()
+        self.bot, self.filters, (self.pages, self.handlers) = loaded
         self.db.commit()
         # a new session for each call, as in production
         self.new_session = sessionmaker(bind=self.engine)
@@ -61,6 +63,7 @@ class AutoRenewBotTest(AutoRenewCase):
             "auto_renew_off": self.pages.auto_renew_no,
             "account_detail": self.handlers.account_detail,
             "cancel_reserve": self.handlers.cancel_reserve_ask,
+            "cancel_reserve_ok": self.handlers.cancel_reserve_confirm,
         }[name]
         handler(self.call(data, chat))
         self.bot.answer_callback_query.assert_called_once()
@@ -194,6 +197,40 @@ class AutoRenewBotTest(AutoRenewCase):
         self.assertIn("Silver", self.text())
         ok = f"auto_renew_ok:{self.account.id}:{self.silver.id}:300"
         self.assertEqual(list(self.buttons()), [ok, self.off, self.back])
+
+    def test_after_a_canceled_reserve_the_page_shows_what_will_be_charged(self):
+        reserve = self.make_package_order(self.silver, status=OrderStatus.paid)
+        reserve.created_at = datetime.utcnow()
+        reserve.delivery_started_at = None
+        # one just changed counts as starting, and then nothing is canceled
+        self.account.modified_at = datetime.utcnow() - timedelta(hours=1)
+        self.db.commit()
+        self.press(f"auto_renew_ok:{self.account.id}:{self.silver.id}:300")
+        self.assertEqual(self.stored(), (self.silver.id, 300))
+        with patch.object(commerce_service, "_send_notification"):
+            self.press(f"cancel_reserve_ok:{self.account.id}:{reserve.id}")
+        self.db.refresh(reserve)
+        self.assertEqual(reserve.status, OrderStatus.canceled)
+
+        for gold_on_sale in (True, False):
+            with self.subTest(gold_on_sale=gold_on_sale):
+                self.gold.enable = gold_on_sale
+                self.db.commit()
+                self.press(self.page)
+                self.assertIn("تمدید خودکار روشن است", self.text())
+                self.assertIn("Silver", self.text())
+                self.assertIn("300", self.text())
+                self.assertNotIn("Gold", self.text())
+                self.assertEqual(list(self.buttons()), [self.off, self.back])
+
+    def test_the_handlers_are_for_subscribers_and_take_only_their_button(self):
+        datas = (self.page, self.yes(), self.off)
+        names = ("auto_renew_page", "auto_renew_yes", "auto_renew_no")
+        for name, own in zip(names, datas):
+            with self.subTest(name=name):
+                self.assertIs(self.filters[name]["is_subscribed_user"], True)
+                taken = [d for d in datas if self.filters[name]["func"](self.call(d))]
+                self.assertEqual(taken, [own])
 
     def test_the_choice_is_really_saved(self):
         self.press(self.yes())
