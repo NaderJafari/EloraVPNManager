@@ -162,6 +162,7 @@ class NoticeTitleTest(unittest.TestCase):
             email="e",
             enable=True,
             is_test=False,
+            auto_renew_service_id=None,
             service_title=title,
             data_limit=10,
             used_traffic=10,

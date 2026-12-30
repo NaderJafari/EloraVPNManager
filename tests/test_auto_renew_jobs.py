@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from sqlalchemy.orm import sessionmaker
 
+from src import config
 from src.activity.models import ActivityLog
 from src.commerce import auto_renew
 from src.commerce.exc import NoEnoughBalanceError
@@ -16,8 +17,11 @@ from src.commerce.service import create_order, get_reserved_order, order_price
 from src.config_setting.service import set_setting
 from src.database import SESSION_OPTIONS
 from src.hosts.models import HostZone
-from src.jobs import account_jobs, order_jobs
-from src.messages import USER_NOTIFICATION_ACCOUNT_EXPIRED_RESERVE
+from src.jobs import account_jobs, notification_jobs, order_jobs
+from src.messages import (
+    EXPIRE_TIME_LAST_DAY_NOTIFICATION,
+    USER_NOTIFICATION_ACCOUNT_EXPIRED_RESERVE,
+)
 from src.notification.models import Notification
 from src.notification.schemas import NotificationType
 from src.telegram.user import captions, messages
@@ -396,6 +400,140 @@ class ReviewTest(AutoRenewCase):
                 self.assertEqual(self.last_button(), f"recharge_service_1:{account.id}")
                 self.assertEqual(self.reasons()[n:], [{"reason": "error"}])
                 self.assertEqual(account.auto_renew_service_id, self.gold.id)
+
+
+class ReminderTest(AutoRenewCase):
+    """The four reminders before a service ends."""
+
+    NOW = datetime(2030, 1, 10, 12, 0)
+    DAYS = ((2, 3), (0, 1))  # the windows the scheduler runs
+    PERCENTS = ((80, 95), (95, 100))
+
+    def setUp(self):
+        super().setUp()
+        self.job = sessionmaker(bind=self.engine, **SESSION_OPTIONS)()
+        patcher = patch.object(notification_jobs, "GetDB", _Db(self.job))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.gold.name = "<Gold>"
+        self.account.enable = False  # only the services made below are reminded
+
+    def tearDown(self):
+        self.job.close()
+        super().tearDown()
+
+    def four(self, renews=True):
+        """One service for each reminder."""
+        accounts = []
+        for n, fields in enumerate(
+            (
+                {"expired_at": self.NOW + timedelta(days=2, hours=1)},
+                {"expired_at": self.NOW + timedelta(hours=1)},
+                {"data_limit": 100, "used_traffic": 85},
+                {"data_limit": 100, "used_traffic": 97},
+            )
+        ):
+            account = self.make_account(f"soon{n}{renews}")
+            account.service_title = "<My {x}>"  # braces must not be formatted
+            for name, value in fields.items():
+                setattr(account, name, value)
+            if renews:
+                self.on(account)
+            accounts.append(account)
+        self.db.commit()
+        return accounts
+
+    def run_jobs(self):
+        self.db.commit()
+        for window in self.DAYS:
+            notification_jobs.days_to_expire_notification_job(*window, now=self.NOW)
+        for window in self.PERCENTS:
+            notification_jobs.percent_used_traffic_notification_job(*window)
+        self.db.rollback()
+
+    def sent(self, accounts):
+        """(text, button data) of each service, in the order of `accounts`."""
+        result = []
+        for account in accounts:
+            notice = (
+                self.db.query(Notification)
+                .filter(Notification.account_id == account.id)
+                .one()
+            )
+            ((button,),) = notice.keyboard
+            result.append((notice.message, button["callback_data"]))
+        return result
+
+    def leads(self, account):
+        title = html.escape(account.service_title)
+        return [
+            f"کمتر از {days} روز تا پایان اعتبار سرویس {title} شما با شناسه {account.email} "
+            for days in (3, "یک")
+        ] + [
+            f"بیش از {percent} درصد از حجم سرویس {title} با شناسه {account.email} "
+            for percent in (80, 95)
+        ]
+
+    def check_all(self, parts, button):
+        accounts = self.four()
+        self.run_jobs()
+        for n, (account, (text, data)) in enumerate(zip(accounts, self.sent(accounts))):
+            for part in (self.leads(account)[n], "&lt;Gold&gt;", *parts):
+                self.assertIn(part, text)
+            self.assertEqual(
+                data, button.format(service=self.gold.id, account=account.id)
+            )
+
+    def test_each_reminder_says_it_will_renew(self):
+        self.check_all(("<b>400 تومان</b>", "کافی باشد"), "auto_renew:{account}")
+        self.run_jobs()
+        self.assertEqual(self.db.query(Notification).count(), 4)
+
+    def test_a_reminder_with_a_low_balance_says_how_much(self):
+        self.user.balance = 150
+        self.check_all(("<b>250 تومان</b>",), "tu:start:{service}:{account}")
+
+    def test_a_reminder_with_a_new_price(self):
+        self.gold.price = 600
+        self.check_all(("400", "<b>500 تومان</b>"), "auto_renew:{account}")
+
+    def test_a_reminder_with_no_package(self):
+        self.gold.enable = False
+        self.check_all(("دیگر فروخته نمی‌شود",), "recharge_service_1:{account}")
+
+    def test_without_it_the_four_reminders_are_unchanged(self):
+        for case, renews, switch in (("not turned on", False, 1), ("off", True, 0)):
+            with self.subTest(case):
+                set_setting(self.db, auto_renew.SETTING, switch)
+                accounts = self.four(renews)
+                self.run_jobs()
+                title = html.escape("<My {x}>")
+                expected = [
+                    messages.EXPIRE_TIME_NOTIFICATION.format(
+                        service_title=title, account_email=accounts[0].email, days=3
+                    ),
+                    EXPIRE_TIME_LAST_DAY_NOTIFICATION.format(
+                        service_title=title, account_email=accounts[1].email
+                    ),
+                ] + [
+                    messages.USED_TRAFFIC_NOTIFICATION.format(
+                        admin_id=config.TELEGRAM_ADMIN_USER_NAME,
+                        account_email=account.email,
+                        service_title=title,
+                        used_traffic_percent=percent,
+                    )
+                    for account, percent in zip(accounts[2:], (80, 95))
+                ]
+                self.assertEqual(
+                    self.sent(accounts),
+                    [
+                        (text, f"recharge_service_1:{account.id}")
+                        for text, account in zip(expected, accounts)
+                    ],
+                )
+                for account in accounts:
+                    account.enable = False
+                self.db.commit()
 
 
 if __name__ == "__main__":

@@ -8,7 +8,9 @@ from src.accounts.models import Account
 from src.auto_message.audience import Match, matches
 from src.auto_message.models import AutoMessageSend
 from src.auto_message.schemas import AutoMessageKind as K
+from src.commerce import auto_renew
 from src.commerce.schemas import OrderStatus
+from src.config_setting.service import set_setting
 from src.notification.models import Notification
 from src.notification.schemas import NotificationStatus, NotificationType
 from tests.auto_message_db import AutoMessageTestCase
@@ -109,6 +111,14 @@ class TestRenewEarly(Base):
         found = self.found(K.renew_early)
         self.assertEqual([m.account_id for m in found], [sooner.id, later.id])
         self.assertEqual(len({m.occasion for m in found}), 2)
+
+    def test_renew_early_leaves_out_automatic_renewal_only_while_it_works(self):
+        renews, _ = self.one(auto_renew_service_id=1, auto_renew_price=100)
+        other, _ = self.one(3 * D)
+        set_setting(self.db, auto_renew.SETTING, 1)
+        self.assertEqual(self.ids(K.renew_early), [other.id])
+        set_setting(self.db, auto_renew.SETTING, 0)
+        self.assertEqual(self.ids(K.renew_early), [renews.id, other.id])
 
     def reminder(self, account, age):
         self.db.add(

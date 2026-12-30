@@ -170,6 +170,15 @@ AUTO_RENEW_PRICE_UP = "🔁 تمدید خودکار انجام نشد و خام�
 AUTO_RENEW_NOT_SOLD = "🔁 تمدید خودکار انجام نشد و خاموش شد، چون بسته {plan} دیگر فروخته نمی‌شود.\n\nلطفاً با دکمه زیر بسته دیگری انتخاب کنید."
 AUTO_RENEW_TOO_SOON = "🔁 این بسته کمتر از یک روز پیش شروع شده بود، بنابراین بدون تأیید شما دوباره خریده نشد.\n\nاگر می‌خواهید سرویس ادامه پیدا کند، آن را با دکمه زیر تمدید کنید."
 
+# the reminders before a service ends, with automatic renewal on: a lead and one of the others
+AUTO_RENEW_LEAD_DAYS = "⏰ کمتر از {days} روز تا پایان اعتبار سرویس {service_title} شما با شناسه {account_email} باقی مانده است.\n\n"
+AUTO_RENEW_LEAD_DATA = "📊 شما بیش از {percent} درصد از حجم سرویس {service_title} با شناسه {account_email} را مصرف کرده‌اید.\n\n"
+AUTO_RENEW_WILL = "🔁 تمدید خودکار روشن است. وقتی سرویس تمام شود، بسته {plan} به مبلغ <b>{price} تومان</b> از موجودی شما خریده می‌شود، اگر موجودی شما در آن زمان کافی باشد."
+AUTO_RENEW_WILL_LOW = "🔁 تمدید خودکار روشن است، اما موجودی شما برای بسته {plan} کافی نیست. برای اینکه سرویس قطع نشود، <b>{missing} تومان</b> به موجودی خود اضافه کنید."
+AUTO_RENEW_WILL_PRICE = "🔁 قیمت بسته {plan} از {accepted} به <b>{price} تومان</b> تغییر کرده است. تا قیمت جدید را تأیید نکنید، تمدید خودکار انجام نمی‌شود."
+AUTO_RENEW_WILL_NOT = "🔁 بسته {plan} دیگر فروخته نمی‌شود، بنابراین تمدید خودکار انجام نمی‌شود. لطفاً بسته دیگری انتخاب کنید."
+BTN_AUTO_RENEW = "🔁 تمدید خودکار"
+
 REMOVAL_WARNING_NOTIFICATION = """
 ⚠️ سرویس {service_title} شما با شناسه {account_email} غیرفعال است و به‌زودی، حداقل یک روز دیگر، برای همیشه حذف می‌شود.
 
