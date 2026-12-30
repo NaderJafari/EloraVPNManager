@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import NamedTuple, Optional
+from typing import NamedTuple, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -19,6 +19,7 @@ from src.commerce.schemas import OrderCreate, OrderStatus
 from src.commerce.service import create_order, get_reserved_order, get_service
 from src.config_setting.service import get_setting
 from src.logger import logger
+from src.users.models import User
 
 SETTING = "AUTO_RENEW_ENABLED"  # 1 = on; anything else, or missing = off
 REPEAT_LIMIT = timedelta(hours=24)
@@ -152,6 +153,31 @@ def has_ended(account: Account) -> bool:
     if account.expired_at and account.expired_at <= datetime.utcnow():
         return True
     return (account.used_traffic or 0) >= (account.data_limit or 0) > 0
+
+
+def waiting(db: Session, chat_id: int) -> Optional[Tuple[int, int]]:
+    """(service_id, account_id) of this customer's ended service that ended first
+    and could be renewed now."""
+    if not enabled(db):
+        return None
+    accounts = (
+        db.query(Account)
+        .join(Account.user)
+        .filter(
+            User.telegram_chat_id == chat_id,
+            Account.enable.is_(False),
+            Account.disabled_by_ban.is_(False),
+        )
+        .order_by(Account.expired_at)
+        .all()
+    )
+    for account in accounts:
+        # one turned off early, by an operator or a refund, has not ended
+        if has_ended(account):
+            found = check(db, account)
+            if found is not None and found.state == State.ready:
+                return found.service.id, account.id
+    return None
 
 
 def _started_lately(db: Session, account_id: int) -> bool:

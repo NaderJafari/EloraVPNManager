@@ -1399,6 +1399,11 @@ def _completion_notice(db: Session, db_order: Order, db_user: User, title: str):
             (messages.ORDER_COMPLETE_GUIDE_BUTTON, "help_links"),
             (messages.ORDER_COMPLETE_DETAIL_BUTTON, f"account_detail:{account.id}"),
         ]
+        # lazy: auto_renew imports this module
+        from src.commerce import auto_renew
+
+        if account.auto_renew_service_id is None and auto_renew.can_offer(db, account):
+            buttons.append((messages.BTN_AUTO_RENEW, f"auto_renew:{account.id}"))
         keyboard = [[{"text": t, "callback_data": c}] for t, c in buttons]
         return message, keyboard
     except Exception:

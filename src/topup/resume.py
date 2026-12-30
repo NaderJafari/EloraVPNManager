@@ -29,10 +29,19 @@ def forget(db: Session, chat_id: int) -> None:
 
 
 def buttons(db: Session, chat_id: int) -> Optional[List[List[Button]]]:
-    """The "continue purchase" button, or None. It carries no price: that is checked on tap."""
+    """The "continue purchase" button, or the renewal that waits for money, or None.
+    It carries no price: that is checked on tap."""
     row = flow.get_step(db, chat_id, ROLE)
     if row is None:
-        return None
+        # lazy: commerce.service imports this module
+        from src import messages
+        from src.commerce import auto_renew
+
+        found = auto_renew.waiting(db, chat_id)
+        if found is None:
+            return None
+        token = f"{BUY_PREFIX}{found[0]}:{found[1]}"
+        return [[Button(messages.RENEW_SERVICE_BUTTON, token)]]
     plan = row.payload
     token = f"{BUY_PREFIX}{plan['service_id']}:{plan['account_id']}"
     return [[Button(CONTINUE_PURCHASE, token)]]
