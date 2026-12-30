@@ -308,8 +308,10 @@ def package_smaller(db: Session, service_id: int) -> List[Account]:
     return accounts
 
 
-def switched_on(db: Session, account: Account) -> None:
+def switched_on(db: Session, account: Account) -> bool:
     """An operator turned a service on. One that has ended would be charged within a
-    minute, perhaps long after its end. The caller commits."""
-    if account.auto_renew_service_id is not None and has_ended(account):
-        _clear(db, account, "operator")
+    minute, perhaps long after its end. True: renewal is off now. The caller commits."""
+    if account.auto_renew_service_id is None or not has_ended(account):
+        return False
+    _clear(db, account, "operator")
+    return True

@@ -21,6 +21,7 @@ from src.database import SESSION_OPTIONS
 from src.hosts.models import HostZone
 from src.jobs import account_jobs, notification_jobs, order_jobs
 from src.messages import (
+    AUTO_RENEW_OFF_BY_OPERATOR,
     EXPIRE_TIME_LAST_DAY_NOTIFICATION,
     USER_NOTIFICATION_ACCOUNT_EXPIRED_RESERVE,
 )
@@ -379,14 +380,31 @@ class ReviewTest(AutoRenewCase):
                     .first()
                 )
                 self.assertEqual(row.details, {"reason": "operator"})
+                self.assertEqual(
+                    self.last_text(),
+                    AUTO_RENEW_OFF_BY_OPERATOR.format(
+                        service_title="&lt;My service&gt;"
+                    ),
+                )
                 self.review()
                 self.assert_not_charged()
                 self.assertFalse(self.account.enable)
                 self.assertEqual(self.reasons(), [])
-                self.assertEqual(len(self.notices()), n + 1)
+                self.assertEqual(len(self.notices()), 2 * (n + 1))
                 self.assertEqual(
                     self.last_button(), f"recharge_service_1:{self.account.id}"
                 )
+
+    def test_a_message_that_fails_keeps_the_edit(self):
+        self.account.enable = False
+        self.end(self.account)
+        with patch.object(
+            router, "create_notification", side_effect=RuntimeError
+        ) as told:
+            self.save(enable=True)
+        told.assert_called_once()
+        self.assertTrue(self.account.enable)
+        self.assertIsNone(self.account.auto_renew_service_id)
 
     def test_the_edit_and_the_turn_off_are_saved_together(self):
         self.account.enable = False
@@ -410,6 +428,7 @@ class ReviewTest(AutoRenewCase):
                 self.end(self.account)
                 self.save(**fields)
                 self.assertEqual(self.account.auto_renew_service_id, self.gold.id)
+        self.assertEqual(self.notices(), [])
 
     # ---- it changes while the job buys -----------------------------------
 

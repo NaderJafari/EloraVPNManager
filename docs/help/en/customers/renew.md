@@ -81,13 +81,13 @@ If your service ended while you were banned, it is not renewed when the ban is l
 
 If you or support buy a different package for this service, automatic renewal turns off when that package starts. You get no separate message about it. Turn it on again if you want it for the new package. Canceling a reserve does not turn it off.
 
-If the shop makes your package smaller (fewer days, less data or fewer devices), automatic renewal turns off and you get a message. Nothing is taken. If you want the package as it is now, turn it on again in the page of the service.
+If the shop makes your package smaller (fewer days, less data or fewer devices), automatic renewal turns off and you get a message. If you want the package as it is now, turn it on again in the page of the service.
 
 ### Turn it off
 
 In the page of the service, press «🔁 تمدید خودکار: روشن» (automatic renewal: on), then «خاموش شود» (turn it off). The bot answers «✅ تمدید خودکار این سرویس خاموش شد» (automatic renewal of this service is off).
 
-Support can also turn it off, and then you get a message. It also turns off when support switches a service that has ended on again without more time or data. You then get only the usual message that the service ended. Only you can turn it on.
+Support can also turn it off. It also turns off when support switches a service that has ended on again without more time or data. You get a message each time. Only you can turn it on.
 
 ## Check that it worked
 

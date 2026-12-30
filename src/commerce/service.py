@@ -459,10 +459,10 @@ def create_service(db: Session, service: ServiceCreate):
 
 
 def _is_smaller(db_service: Service, modify: ServiceCreate) -> bool:
-    # 0 or NULL is unlimited
-    return any(
+    # 0 or NULL is unlimited for the two limits, but 0 days ends at once
+    return (modify.duration or 0) < (db_service.duration or 0) or any(
         0 < (getattr(modify, name) or 0) < (getattr(db_service, name) or math.inf)
-        for name in ("duration", "data_limit", "ip_limit")
+        for name in ("data_limit", "ip_limit")
     )
 
 
@@ -471,7 +471,7 @@ def update_service(db: Session, db_service: Service, modify: ServiceCreate):
     notices = []
     if _is_smaller(db_service, modify):
         # not at the top: both import this module
-        from src.commerce.auto_renew import package_smaller
+        from src.commerce.auto_renew import enabled, package_smaller
         from src.telegram.user import captions
 
         notices = [
@@ -486,6 +486,8 @@ def update_service(db: Session, db_service: Service, modify: ServiceCreate):
             )
             for account in package_smaller(db, db_service.id)
         ]
+        if not enabled(db):
+            notices = []  # the bot has no button to turn it on again
     db_service.host_zones = []
 
     for host_zone_id in modify.host_zone_ids:

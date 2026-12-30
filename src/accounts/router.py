@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 import src.accounts.service as service
 import src.users.service as user_service
 from src import config, messages
+from src.accounts.models import Account
 from src.accounts.schemas import (
     AccountCreate,
     AccountResponse,
@@ -291,6 +292,32 @@ def add_account(
     return db_account
 
 
+def _tell_renewal_off(db: Session, db_account: Account) -> None:
+    # here: src.telegram imports the app, which imports this router
+    from src.telegram.user import captions
+
+    try:
+        create_notification(
+            db=db,
+            db_user=db_account.user,
+            notification=NotificationCreate(
+                user_id=db_account.user_id,
+                approve=True,
+                message=messages.AUTO_RENEW_OFF_BY_OPERATOR.format(
+                    service_title=html.escape(
+                        db_account.service_title or captions.NO_NAME
+                    )
+                ),
+                level=0,
+                type=NotificationType.account,
+            ),
+        )
+    except Exception as error:
+        # it is off already; no traceback, SQLAlchemy errors echo the message
+        logger.error(f"notification not saved: {type(error).__name__}")
+        db.rollback()
+
+
 @router.put("/accounts/{account_id}", tags=["Account"], response_model=AccountResponse)
 def modify_account(
     account_id: int,
@@ -313,6 +340,7 @@ def modify_account(
     if after["service_title"] is None:  # update_account keeps the old one
         del after["service_title"]
     changes = diff("account", snapshot("account", db_account), after)
+    renewal_off = False
     if take(changes, "enable"):
         record(
             db,
@@ -326,7 +354,7 @@ def modify_account(
             # update_account saves these two again, together with the rest
             db_account.expired_at = account.expired_at
             db_account.data_limit = account.data_limit
-            auto_renew.switched_on(db, db_account)
+            renewal_off = auto_renew.switched_on(db, db_account)
     if changes:
         record(
             db,
@@ -336,9 +364,12 @@ def modify_account(
             summary=f"Account {db_account.email} edited",
             details=changes,
         )
-    return service.update_account(
+    service.update_account(
         db=db, db_account=db_account, modify=account, db_host_zone=db_host_zone
     )
+    if renewal_off:
+        _tell_renewal_off(db, db_account)
+    return db_account
 
 
 @router.delete(
@@ -356,29 +387,7 @@ def turn_off_auto_renew(
         raise HTTPException(status_code=404, detail="Account not found")
 
     if auto_renew.turn_off(db, db_account, "operator"):
-        # here: src.telegram imports the app, which imports this router
-        from src.telegram.user import captions
-
-        try:
-            create_notification(
-                db=db,
-                db_user=db_account.user,
-                notification=NotificationCreate(
-                    user_id=db_account.user_id,
-                    approve=True,
-                    message=messages.AUTO_RENEW_OFF_BY_OPERATOR.format(
-                        service_title=html.escape(
-                            db_account.service_title or captions.NO_NAME
-                        )
-                    ),
-                    level=0,
-                    type=NotificationType.account,
-                ),
-            )
-        except Exception as error:
-            # it is off already; no traceback, SQLAlchemy errors echo the message
-            logger.error(f"notification not saved: {type(error).__name__}")
-            db.rollback()
+        _tell_renewal_off(db, db_account)
     return db_account
 
 

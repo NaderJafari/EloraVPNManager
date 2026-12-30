@@ -43,7 +43,7 @@ At the top of the list, **New account** makes an account by hand. Press a row to
 ## Rules and limits
 
 - An account made here has no order and costs the customer nothing. To sell, create an order.
-- The system turns an account off when its time or traffic ends. More days or more traffic in **Edit** does not turn it on again: turn **Active** on in the same form, use **Add time**, or sell a renewal. If you turn **Active** on without more time or traffic, the account turns off again within a minute, and [automatic renewal](settings.md) turns off for it.
+- The system turns an account off when its time or traffic ends. More days or more traffic in **Edit** does not turn it on again: turn **Active** on in the same form, use **Add time**, or sell a renewal. If you turn **Active** on without more time or traffic, the account turns off again within a minute, and [automatic renewal](settings.md) turns off for it. The customer gets a message if they had it on.
 - Changes reach the servers within a minute or two.
 - When you turn a host or an inbound off, its accounts are turned off there only. They stay **Active** here and work on the other hosts and inbounds of the zone. See [Hosts](hosts.md).
 - A new **IP limit** on an existing account is saved in the panel, but it does not reach the servers until the link is replaced or the zone changes.

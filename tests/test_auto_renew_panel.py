@@ -8,9 +8,11 @@ from fastapi import HTTPException
 from src.accounts import router
 from src.accounts.schemas import AccountModify, AccountResponse
 from src.activity.models import ActivityLog
+from src.commerce import auto_renew
 from src.commerce import router as commerce_router
 from src.commerce import service as commerce_service
 from src.commerce.schemas import ServiceModify
+from src.config_setting.service import set_setting
 from src.notification.models import Notification
 from tests.test_auto_renew import AutoRenewCase
 
@@ -93,7 +95,8 @@ class AutoRenewPanelTest(AutoRenewCase):
         self.on(self.account)
         fields = ("name", "duration", "data_limit", "ip_limit", "price", "discount")
         body = {name: getattr(self.gold, name) for name in fields}
-        body["data_limit"] = body["data_limit"] or 0  # NULL in old rows
+        for name in ("duration", "data_limit"):
+            body[name] = body[name] or 0  # NULL in old rows
         body.update(after, host_zone_ids=[])
         return commerce_router.modify_service(
             self.gold.id, ServiceModify(**body), db=self.db, admin=None
@@ -107,7 +110,7 @@ class AutoRenewPanelTest(AutoRenewCase):
         for n, (before, after) in enumerate(
             (
                 ({"duration": 30}, {"duration": 20}),
-                ({"duration": 0}, {"duration": 30}),
+                ({"duration": 30}, {"duration": 0}),  # it would end at once
                 ({"data_limit": 100}, {"data_limit": 50, "duration": 90}),
                 ({"data_limit": None}, {"data_limit": 50}),
                 ({"ip_limit": 2}, {"ip_limit": 1}),
@@ -126,13 +129,26 @@ class AutoRenewPanelTest(AutoRenewCase):
                     [r.details for r in rows], [{"reason": "package smaller"}] * n
                 )
                 self.assertEqual(len(self.sent()), n)
-                for part in ("&lt;Gold&gt;", "&lt;Home&gt;", "مبلغی کم نشده"):
+                for part in ("&lt;Gold&gt;", "&lt;Home&gt;"):
                     self.assertIn(part, self.sent()[-1])
+                # a purchase just before the edit may have taken money
+                self.assertNotIn("مبلغی کم نشده", self.sent()[-1])
+
+    def test_with_the_switch_off_a_smaller_package_sends_nothing(self):
+        set_setting(self.db, auto_renew.SETTING, 0)
+        self.edit_package({}, {"duration": 1})
+        self.assertEqual(self.setting(), (None, None))
+        rows = self.db.query(ActivityLog).filter(
+            ActivityLog.action == "account.auto_renew_off"
+        )
+        self.assertEqual([r.details for r in rows], [{"reason": "package smaller"}])
+        self.assertEqual(self.sent(), [])
 
     def test_a_package_that_is_not_smaller_keeps_it_on(self):
         for before, after in (
             ({"duration": 30}, {"duration": 60}),
-            ({"duration": 30}, {"duration": 0}),
+            ({"duration": 0}, {"duration": 30}),
+            ({"duration": None}, {"duration": 0}),
             ({"data_limit": 100}, {"data_limit": 0}),
             ({"data_limit": None}, {"data_limit": 0}),
             ({"ip_limit": 1}, {"ip_limit": None}),
