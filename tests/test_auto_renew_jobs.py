@@ -296,26 +296,38 @@ class ReviewTest(AutoRenewCase):
             self.db.commit()
             return charge(db, account)
 
-        self.end(self.account)
         with patch.object(auto_renew, "charge", side_effect=changed_first):
             self.review()
         self.assert_not_charged()
         self.assertFalse(self.account.enable)
 
     def test_turned_off_after_the_job_loaded_it(self):
+        self.end(self.account)
         self.review_after(enable=False)
         self.assertEqual(self.reasons(), [])
         self.assertEqual(self.last_text(), self.todays_text(self.account))
 
     def test_renewal_turned_off_after_the_job_loaded_it(self):
+        self.end(self.account)
         self.review_after(auto_renew_service_id=None, auto_renew_price=None)
         self.assertEqual(self.reasons(), [])
         self.assertEqual(self.last_text(), self.todays_text(self.account))
 
     def test_a_lower_price_accepted_after_the_job_loaded_it(self):
+        self.end(self.account)
         self.review_after(auto_renew_price=300)
         self.assertEqual(self.reasons(), [{"reason": "price_up"}])
         self.assertIn("300", self.last_text())
+
+    def test_extended_after_the_job_loaded_it(self):
+        self.end(self.account)
+        self.review_after(expired_at=datetime.utcnow() + timedelta(days=5))
+        self.assertEqual(self.reasons(), [])
+
+    def test_data_reset_after_the_job_loaded_it(self):
+        self.account.data_limit = self.account.used_traffic = 100
+        self.review_after(used_traffic=0)
+        self.assertEqual(self.reasons(), [])
 
     # ---- it has no part in it --------------------------------------------
 

@@ -147,6 +147,13 @@ def check(db: Session, account: Account) -> Optional[Check]:
     return Check(state, service, price, accepted, missing)
 
 
+def has_ended(account: Account) -> bool:
+    """Its time or its data is over, by the clock of the review job."""
+    if account.expired_at and account.expired_at <= datetime.utcnow():
+        return True
+    return (account.used_traffic or 0) >= (account.data_limit or 0) > 0
+
+
 def _started_lately(db: Session, account_id: int) -> bool:
     """Any order, not only the newest: a reserve starts long after it was created."""
     return (
@@ -202,7 +209,7 @@ def charge(db: Session, account: Account) -> Optional[Check]:
             # the job read it earlier. Locked until the order is saved, so a refund or
             # a turn-off comes before the purchase or after it, never in between
             db.refresh(account, with_for_update={"key_share": True})
-            if not account.enable:
+            if not account.enable or not has_ended(account):
                 return None
         result = check(db, account)
         if result is not None and result.state == State.ready:
