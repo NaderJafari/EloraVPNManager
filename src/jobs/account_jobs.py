@@ -693,6 +693,7 @@ def _apply_or_lift_ban(db, account: Account, banned_users: Dict[int, User]) -> b
     """Turn a banned customer's service off (marked), or back on once the ban is lifted.
 
     Returns True when the service is banned and the expiry checks must not run.
+    Turning it back on is not committed here: the caller saves it.
     """
     user = account.user
     if user is not None and user.banned:
@@ -722,11 +723,13 @@ def _apply_or_lift_ban(db, account: Account, banned_users: Dict[int, User]) -> b
             summary=f"Account {account.email} enabled",
             details={"reason": "ban lifted"},
         )
-        update_account_status(db=db, db_account=account, enable=True)
+        account.enable = True
+        account.modified_at = datetime.utcnow()
     return False
 
 
 def _review_account(db, account: Account, now: float, banned_users: Dict[int, User]):
+    marked = account.disabled_by_ban
     if _apply_or_lift_ban(db, account, banned_users):
         return
 
@@ -734,9 +737,20 @@ def _review_account(db, account: Account, now: float, banned_users: Dict[int, Us
     if account.expired_at:
         account_expire_time = account.expired_at.timestamp()
 
-    if (0 < account_expire_time <= now) and account.enable:
+    time_over = 0 < account_expire_time <= now
+    data_over = (account.used_traffic or 0) >= (account.data_limit or 0) > 0
+
+    renewal = None
+    # one that ended during a ban is saved as on and off at once, and never charged
+    if (time_over or data_over) and account.enable and not marked:
         # before the service is turned off: a stop in between leaves a paid order
         renewal = auto_renew.charge(db, account)
+        if renewal is None and not (account.enable and auto_renew.has_ended(account)):
+            # extended, refunded or turned off since the job read it
+            db.rollback()
+            return
+
+    if time_over and account.enable:
         logger.info("Account has been expired due to expired time.")
         logger.info(f"Account id: {account.id}")
         logger.info(f"Account email: {account.email}")
@@ -761,8 +775,7 @@ def _review_account(db, account: Account, now: float, banned_users: Dict[int, Us
             keyboard=keyboard,
         )
 
-    elif account.used_traffic >= account.data_limit > 0 and account.enable:
-        renewal = auto_renew.charge(db, account)  # first, as above
+    elif data_over and account.enable:
         logger.info("Account has been expired due to exceeded Data limit usage.")
         logger.info(f"Account id: {account.id}")
         logger.info(f"Account email: {account.email}")
@@ -790,6 +803,9 @@ def _review_account(db, account: Account, now: float, banned_users: Dict[int, Us
             keyboard=keyboard,
         )
 
+    elif marked:
+        db.commit()  # the ban is lifted
+
 
 def review_accounts():
     now = datetime.utcnow().timestamp()
@@ -799,7 +815,14 @@ def review_accounts():
         banned_users: Dict[int, User] = {}  # one note per customer, not per service
         # ids only: the rows are loaded one by one, so a deleted row cannot
         # break the error log (its id is already known)
-        account_ids = [row.id for row in get_accounts(db=db, return_with_count=False)]
+        account_ids = [
+            row.id
+            for row in sorted(
+                get_accounts(db=db, return_with_count=False),
+                # the one that ended first is renewed first from a shared balance
+                key=lambda row: (row.expired_at or datetime.max, row.id),
+            )
+        ]
         for account_id in account_ids:
             try:
                 account = (

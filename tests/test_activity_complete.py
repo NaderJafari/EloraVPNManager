@@ -68,6 +68,7 @@ ROUTES = {
         "account.edited",
         "account.enabled",
         "account.disabled",
+        "account.auto_renew_off",
     ),
     ("DELETE", "/api/accounts/{account_id}"): ("account.deleted",),
     ("DELETE", "/api/accounts/{account_id}/auto_renew"): ("account.auto_renew_off",),
@@ -91,7 +92,10 @@ ROUTES = {
     ("POST", "/api/orders/{order_id}/refund"): ("order.refunded", "account.disabled"),
     ("POST", "/api/orders/{order_id}/cancel"): ("order.canceled",),
     ("POST", "/api/services/"): ("service.created",),
-    ("PUT", "/api/services/{service_id}"): ("service.edited",),
+    ("PUT", "/api/services/{service_id}"): (
+        "service.edited",
+        "account.auto_renew_off",
+    ),
     ("DELETE", "/api/services/{service_id}"): ("service.deleted",),
     ("POST", "/api/payments/"): ("payment.created", "payment.paid"),
     ("POST", "/api/payments/with-order"): (

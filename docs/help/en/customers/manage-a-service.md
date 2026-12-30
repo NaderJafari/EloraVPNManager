@@ -38,7 +38,7 @@ The old link stops working after a few minutes, on your own devices too. The new
 
 ## Automatic renewal
 
-The button «🔁 تمدید خودکار» (automatic renewal) in the page of a service says «روشن» (on) or «خاموش» (off). Press it to change this. Read [Renew or reserve](renew.md) first: it says when money is taken from your balance.
+The button «🔁 تمدید خودکار» (automatic renewal) in the page of a service says «روشن» (on) or «خاموش» (off). Press it to open the page where you turn it on or off. Read [Renew or reserve](renew.md) first: it says when money is taken from your balance.
 
 ## See your history
 

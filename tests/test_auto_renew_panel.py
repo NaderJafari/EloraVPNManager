@@ -8,6 +8,9 @@ from fastapi import HTTPException
 from src.accounts import router
 from src.accounts.schemas import AccountModify, AccountResponse
 from src.activity.models import ActivityLog
+from src.commerce import router as commerce_router
+from src.commerce import service as commerce_service
+from src.commerce.schemas import ServiceModify
 from src.notification.models import Notification
 from tests.test_auto_renew import AutoRenewCase
 
@@ -80,6 +83,92 @@ class AutoRenewPanelTest(AutoRenewCase):
                 self.account.id, AccountModify(**body), db=self.db, admin=None
             )
             self.assertEqual(self.setting(), (self.gold.id, 400), sent)
+
+    # ---- an operator edits the package -----------------------------------
+
+    def edit_package(self, before, after):
+        """`before` is what the package had when the customer agreed to it."""
+        for name, value in before.items():
+            setattr(self.gold, name, value)
+        self.on(self.account)
+        fields = ("name", "duration", "data_limit", "ip_limit", "price", "discount")
+        body = {name: getattr(self.gold, name) for name in fields}
+        body["data_limit"] = body["data_limit"] or 0  # NULL in old rows
+        body.update(after, host_zone_ids=[])
+        return commerce_router.modify_service(
+            self.gold.id, ServiceModify(**body), db=self.db, admin=None
+        )
+
+    def test_a_smaller_package_turns_it_off_and_tells_the_customer(self):
+        self.gold.name = "<Gold>"
+        self.account.service_title = "<Home>"
+        self.db.commit()
+        modified = self.account.modified_at
+        for n, (before, after) in enumerate(
+            (
+                ({"duration": 30}, {"duration": 20}),
+                ({"duration": 0}, {"duration": 30}),
+                ({"data_limit": 100}, {"data_limit": 50, "duration": 90}),
+                ({"data_limit": None}, {"data_limit": 50}),
+                ({"ip_limit": 2}, {"ip_limit": 1}),
+                ({"ip_limit": 0}, {"ip_limit": 5}),
+            ),
+            1,
+        ):
+            with self.subTest(before=before, after=after):
+                self.edit_package(before, after)
+                self.assertEqual(self.setting(), (None, None))
+                self.assertEqual(self.account.modified_at, modified)
+                rows = self.db.query(ActivityLog).filter(
+                    ActivityLog.action == "account.auto_renew_off"
+                )
+                self.assertEqual(
+                    [r.details for r in rows], [{"reason": "package smaller"}] * n
+                )
+                self.assertEqual(len(self.sent()), n)
+                for part in ("&lt;Gold&gt;", "&lt;Home&gt;", "مبلغی کم نشده"):
+                    self.assertIn(part, self.sent()[-1])
+
+    def test_a_package_that_is_not_smaller_keeps_it_on(self):
+        for before, after in (
+            ({"duration": 30}, {"duration": 60}),
+            ({"duration": 30}, {"duration": 0}),
+            ({"data_limit": 100}, {"data_limit": 0}),
+            ({"data_limit": None}, {"data_limit": 0}),
+            ({"ip_limit": 1}, {"ip_limit": None}),
+            ({}, {"name": "Platinum", "price": 900}),
+        ):
+            with self.subTest(before=before, after=after):
+                self.edit_package(before, after)
+                self.assertEqual(self.setting(), (self.gold.id, 400))
+        self.assertEqual(self.sent(), [])
+
+    def test_a_smaller_package_changes_only_its_own_customers(self):
+        other = self.make_account("other")
+        other.auto_renew_service_id, other.auto_renew_price = self.silver.id, 300
+        self.make_account("none")
+        self.edit_package({}, {"duration": 1})
+        self.db.refresh(other)
+        self.assertEqual(other.auto_renew_service_id, self.silver.id)
+        self.assertEqual(len(self.sent()), 1)
+
+    def test_the_smaller_package_and_the_turn_off_are_saved_together(self):
+        with patch.object(
+            commerce_service, "_record_service", side_effect=RuntimeError
+        ):
+            with self.assertRaises(RuntimeError):
+                self.edit_package({}, {"duration": 1})
+        self.db.rollback()
+        self.assertEqual(self.setting(), (self.gold.id, 400))
+
+    def test_a_message_that_fails_keeps_the_edit(self):
+        self.on(self.make_account("second"))
+        with patch.object(
+            commerce_service, "create_notification", side_effect=RuntimeError
+        ) as told:
+            answer = self.edit_package({}, {"duration": 1})
+        self.assertEqual((answer.duration, told.call_count), (1, 2))
+        self.assertEqual(self.setting(), (None, None))
 
 
 if __name__ == "__main__":

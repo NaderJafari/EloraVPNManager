@@ -8,6 +8,8 @@ from unittest.mock import patch
 from sqlalchemy.orm import sessionmaker
 
 from src import config
+from src.accounts import router
+from src.accounts.schemas import AccountModify
 from src.activity.models import ActivityLog
 from src.commerce import auto_renew
 from src.commerce.exc import NoEnoughBalanceError
@@ -258,6 +260,157 @@ class ReviewTest(AutoRenewCase):
         self.assertIn(BOUGHT, first)
         self.assertIn("<b>300 تومان</b>", second)
 
+    def test_the_service_that_ended_first_gets_the_money(self):
+        # the opposite order of the ids; self.account has no end date and is last
+        later = self.ready(self.make_account("later"))
+        first = self.ready(self.make_account("first"))
+        self.account.data_limit = self.account.used_traffic = 100
+        self.end(later)
+        first.expired_at = later.expired_at - timedelta(minutes=4)
+        self.set_balance(400)
+        self.review()
+        self.assertEqual((self.paid_orders(), self.balance()), (1, 0))
+        self.assertIsNotNone(get_reserved_order(self.db, first.id))
+        for notice, account in zip(self.notices(), (first, later, self.account)):
+            self.assertIn(account.email, notice.message)
+
+    # ---- after a ban -----------------------------------------------------
+
+    def review_banned(self, banned):
+        self.user.banned = banned
+        self.db.commit()
+        self.job.expire_all()  # each run of the job has a new session
+        self.review()
+
+    def test_a_service_that_ended_during_a_ban_asks(self):
+        for n, fields in enumerate(
+            (
+                {"expired_at": datetime.utcnow() - timedelta(days=2)},
+                {"data_limit": 100, "used_traffic": 100},
+            )
+        ):
+            with self.subTest(fields):
+                account = self.ready(self.make_account(f"banned{n}"))
+                self.review_banned(True)
+                self.assertTrue(account.disabled_by_ban)
+                for name, value in fields.items():
+                    setattr(account, name, value)
+                self.review_banned(False)
+                self.review()  # and not one run later
+                self.assert_not_charged()
+                self.assertEqual(
+                    (account.enable, account.disabled_by_ban), (False,) * 2
+                )
+                self.assertEqual(self.actions().count("account.expired"), n + 1)
+                self.assertIn(account.email, self.last_text())
+                self.assertEqual(self.last_button(), f"recharge_service_1:{account.id}")
+                self.assertEqual(account.auto_renew_service_id, self.gold.id)
+                self.assertEqual(self.reasons(), [])
+
+    def test_a_stop_while_a_ban_is_lifted_charges_nothing_later(self):
+        self.review_banned(True)
+        self.end(self.account)
+        record = account_jobs.record
+
+        def stop(db, action, **fields):
+            if action == "account.expired":
+                raise RuntimeError
+            record(db, action, **fields)
+
+        with patch.object(account_jobs, "record", side_effect=stop):
+            self.review_banned(False)
+        self.review()
+        self.assert_not_charged()
+        self.assertFalse(self.account.enable)
+        self.assertEqual(self.last_text(), self.todays_text(self.account))
+
+    def test_a_service_that_ends_after_the_ban_renews(self):
+        self.review_banned(True)
+        self.assertFalse(self.account.enable)
+        self.review_banned(False)
+        self.assertTrue(self.account.enable)
+        self.assert_not_charged()
+        self.end(self.account)
+        self.review()
+        self.assertEqual((self.paid_orders(), self.balance()), (1, 600))
+
+    # ---- an operator edits the account -----------------------------------
+
+    def save(self, **fields):
+        """The edit form of the panel, which sends the whole account."""
+        account = self.account
+        body = AccountModify(
+            id=account.id,
+            user_id=account.user_id,
+            host_zone_id=account.host_zone_id,
+            uuid=account.uuid,
+            email=account.email,
+            **{
+                "enable": account.enable,
+                "expired_at": account.expired_at,
+                "data_limit": account.data_limit,
+                **fields,
+            },
+        )
+        router.modify_account(account.id, body, db=self.db, admin=None)
+        self.db.rollback()
+
+    def test_an_ended_service_switched_on_by_an_operator_asks(self):
+        for n, fields in enumerate(
+            (
+                {},
+                {
+                    "expired_at": datetime.utcnow() + timedelta(days=5),
+                    "data_limit": 100,
+                },
+            )
+        ):
+            with self.subTest(fields):
+                self.on(self.account)
+                self.account.enable, self.account.used_traffic = False, 100
+                self.end(self.account)
+                self.save(enable=True, **fields)
+                self.assertTrue(self.account.enable)
+                self.assertIsNone(self.account.auto_renew_service_id)
+                row = (
+                    self.db.query(ActivityLog)
+                    .filter(ActivityLog.action == "account.auto_renew_off")
+                    .order_by(ActivityLog.id.desc())
+                    .first()
+                )
+                self.assertEqual(row.details, {"reason": "operator"})
+                self.review()
+                self.assert_not_charged()
+                self.assertFalse(self.account.enable)
+                self.assertEqual(self.reasons(), [])
+                self.assertEqual(len(self.notices()), n + 1)
+                self.assertEqual(
+                    self.last_button(), f"recharge_service_1:{self.account.id}"
+                )
+
+    def test_the_edit_and_the_turn_off_are_saved_together(self):
+        self.account.enable = False
+        self.end(self.account)
+        with patch.object(router.service, "update_account", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                self.save(enable=True)
+        self.db.rollback()
+        self.assertEqual(self.account.auto_renew_service_id, self.gold.id)
+        self.assertEqual(self.actions(), [])
+
+    def test_other_edits_keep_it_on(self):
+        future = datetime.utcnow() + timedelta(days=5)
+        for enable, fields in (
+            (False, {"enable": True, "expired_at": future}),
+            (True, {"user_title": "x"}),
+            (False, {"user_title": "y"}),
+        ):
+            with self.subTest(fields):
+                self.account.enable = enable
+                self.end(self.account)
+                self.save(**fields)
+                self.assertEqual(self.account.auto_renew_service_id, self.gold.id)
+
     # ---- it changes while the job buys -----------------------------------
 
     def review_with(self, meanwhile):
@@ -303,35 +456,38 @@ class ReviewTest(AutoRenewCase):
         with patch.object(auto_renew, "charge", side_effect=changed_first):
             self.review()
         self.assert_not_charged()
-        self.assertFalse(self.account.enable)
 
     def test_turned_off_after_the_job_loaded_it(self):
         self.end(self.account)
         self.review_after(enable=False)
-        self.assertEqual(self.reasons(), [])
-        self.assertEqual(self.last_text(), self.todays_text(self.account))
+        self.assertFalse(self.account.enable)
+        self.assertEqual((self.notices(), self.actions()), ([], []))
 
     def test_renewal_turned_off_after_the_job_loaded_it(self):
         self.end(self.account)
         self.review_after(auto_renew_service_id=None, auto_renew_price=None)
+        self.assertFalse(self.account.enable)
         self.assertEqual(self.reasons(), [])
         self.assertEqual(self.last_text(), self.todays_text(self.account))
 
     def test_a_lower_price_accepted_after_the_job_loaded_it(self):
         self.end(self.account)
         self.review_after(auto_renew_price=300)
+        self.assertFalse(self.account.enable)
         self.assertEqual(self.reasons(), [{"reason": "price_up"}])
         self.assertIn("300", self.last_text())
 
     def test_extended_after_the_job_loaded_it(self):
         self.end(self.account)
         self.review_after(expired_at=datetime.utcnow() + timedelta(days=5))
-        self.assertEqual(self.reasons(), [])
+        self.assertTrue(self.account.enable)
+        self.assertEqual((self.notices(), self.actions()), ([], []))
 
     def test_data_reset_after_the_job_loaded_it(self):
         self.account.data_limit = self.account.used_traffic = 100
         self.review_after(used_traffic=0)
-        self.assertEqual(self.reasons(), [])
+        self.assertTrue(self.account.enable)
+        self.assertEqual((self.notices(), self.actions()), ([], []))
 
     # ---- it has no part in it --------------------------------------------
 
@@ -400,6 +556,50 @@ class ReviewTest(AutoRenewCase):
                 self.assertEqual(self.last_button(), f"recharge_service_1:{account.id}")
                 self.assertEqual(self.reasons()[n:], [{"reason": "error"}])
                 self.assertEqual(account.auto_renew_service_id, self.gold.id)
+
+    def test_an_error_after_the_purchase_is_saved_is_no_failure(self):
+        def buy(*args, **kwargs):
+            create_order(*args, **kwargs)
+            raise RuntimeError
+
+        self.end(self.account)
+        with patch.object(auto_renew, "create_order", side_effect=buy):
+            self.review()
+        self.assertEqual((self.paid_orders(), self.balance()), (1, 600))
+        self.assertFalse(self.account.enable)
+        self.assertEqual((self.actions().count(RENEWED), self.reasons()), (1, []))
+        self.assertEqual(
+            self.last_text(),
+            self.todays_text(self.account, USER_NOTIFICATION_ACCOUNT_EXPIRED_RESERVE),
+        )
+
+    def test_an_error_that_cannot_be_looked_into_is_a_failure(self):
+        self.end(self.account)
+        with patch.object(auto_renew, "create_order", side_effect=RuntimeError):
+            with patch.object(
+                auto_renew, "get_reserved_order", side_effect=(None, RuntimeError)
+            ) as looked:
+                self.review()
+        self.assertEqual(looked.call_count, 2)
+        self.assert_not_charged()
+        self.assertFalse(self.account.enable)
+        self.assertEqual(self.reasons(), [{"reason": "error"}])
+
+    def test_the_turn_off_and_its_reason_are_saved_together(self):
+        record = auto_renew.record
+
+        def fail(db, action, **fields):
+            if action == FAILED:
+                raise RuntimeError
+            record(db, action, **fields)
+
+        self.gold.price = 600
+        self.end(self.account)
+        with patch.object(auto_renew, "record", side_effect=fail):
+            self.review()
+        self.assertEqual(self.account.auto_renew_service_id, self.gold.id)
+        self.assertNotIn("account.auto_renew_off", self.actions())
+        self.assertEqual(self.reasons(), [{"reason": "error"}])
 
 
 class ReminderTest(AutoRenewCase):

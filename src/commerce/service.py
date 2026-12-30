@@ -458,8 +458,34 @@ def create_service(db: Session, service: ServiceCreate):
     return db_service
 
 
+def _is_smaller(db_service: Service, modify: ServiceCreate) -> bool:
+    # 0 or NULL is unlimited
+    return any(
+        0 < (getattr(modify, name) or 0) < (getattr(db_service, name) or math.inf)
+        for name in ("duration", "data_limit", "ip_limit")
+    )
+
+
 def update_service(db: Session, db_service: Service, modify: ServiceCreate):
     before = snapshot("service", db_service)
+    notices = []
+    if _is_smaller(db_service, modify):
+        # not at the top: both import this module
+        from src.commerce.auto_renew import package_smaller
+        from src.telegram.user import captions
+
+        notices = [
+            (
+                account.user,
+                messages.AUTO_RENEW_PACKAGE_SMALLER.format(
+                    plan=html.escape(db_service.name or captions.NO_NAME),
+                    service_title=html.escape(
+                        account.service_title or captions.NO_NAME
+                    ),
+                ),
+            )
+            for account in package_smaller(db, db_service.id)
+        ]
     db_service.host_zones = []
 
     for host_zone_id in modify.host_zone_ids:
@@ -479,6 +505,8 @@ def update_service(db: Session, db_service: Service, modify: ServiceCreate):
     if changes:
         _record_service(db, "service.edited", db_service, changes)
     db.commit()
+    for db_user, message in notices:
+        _send_notification(db, db_user, message, NotificationType.account)
     db.refresh(db_service)
 
     return db_service

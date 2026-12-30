@@ -23,11 +23,11 @@ A customer can renew before the end. Because the account is still on, the order 
 
 A customer with a reserve gets no reminders, because there is nothing to buy.
 
-With [automatic renewal](../reference/settings.md) on, the panel buys the same package from the customer's balance when the account ends, if there is no reserve, the price has not gone up and the balance covers it. The reminders then say what will happen.
+If [automatic renewal](../reference/settings.md) is on and the customer has turned it on for this account, the panel buys the same package from their balance when the account ends, if there is no reserve, the package is still sold, its price has not gone up and the balance covers it. The reminders then say what will happen.
 
 ## What a ban does
 
-A ban turns the services off and marks them. When the ban is lifted, only the marked services are turned on again. A reserve does not start during a ban, and a banned customer's accounts are not removed automatically.
+A ban turns the services off and marks them. When the ban is lifted, only the marked services are turned on again. A reserve does not start during a ban, and a banned customer's accounts are not removed automatically. An account that ended during the ban turns off again at once. It is not renewed automatically: the customer gets the usual message that the service ended.
 
 ## Test accounts
 

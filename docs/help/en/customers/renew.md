@@ -52,8 +52,8 @@ Nothing is taken when you turn it on. When the time or the data of the service e
 
 - You never pay more than the price you accepted. If the package is cheaper at that time, you pay the lower price. Discount codes are not used.
 - If the service has a reserve, the reserve starts and nothing is bought. If the reserve is the same package, automatic renewal stays on for later. If it is a different package, automatic renewal turns off when the reserve starts.
-- All your services use the same balance. The one that ends first is normally renewed first. If two end at almost the same time, you cannot choose which.
-- The usual reminders before the end tell you what will happen, and how much to add if your balance is too low.
+- All your services use the same balance. The one that ends first is renewed first.
+- The usual reminders before the end tell you what will happen, and how much to add if your balance is too low. A reminder can say the package will be bought although it started less than 24 hours ago; then the bot asks you instead.
 
 ### If it does not renew
 
@@ -75,15 +75,19 @@ If a reminder says the price went up and the service is still on, you can accept
 
 If the shop's support turned your service off, it is not renewed.
 
-### Another package
+If your service ended while you were banned, it is not renewed when the ban is lifted. You get the usual message that the service ended. Renew with its button. Automatic renewal stays on.
+
+### Another package, or a smaller one
 
 If you or support buy a different package for this service, automatic renewal turns off when that package starts. You get no separate message about it. Turn it on again if you want it for the new package. Canceling a reserve does not turn it off.
 
+If the shop makes your package smaller (fewer days, less data or fewer devices), automatic renewal turns off and you get a message. Nothing is taken. If you want the package as it is now, turn it on again in the page of the service.
+
 ### Turn it off
 
-In the page of the service, press «🔁 تمدید خودکار: روشن» (automatic renewal: on), then «خاموش شود» (turn it off). The bot answers «✅ تمدید خودکار این سرویس خاموش شد».
+In the page of the service, press «🔁 تمدید خودکار: روشن» (automatic renewal: on), then «خاموش شود» (turn it off). The bot answers «✅ تمدید خودکار این سرویس خاموش شد» (automatic renewal of this service is off).
 
-Support can also turn it off, and then you get a message. Only you can turn it on.
+Support can also turn it off, and then you get a message. It also turns off when support switches a service that has ended on again without more time or data. You then get only the usual message that the service ended. Only you can turn it on.
 
 ## Check that it worked
 

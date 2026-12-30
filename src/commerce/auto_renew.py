@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import NamedTuple, Optional, Tuple
+from typing import List, NamedTuple, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -247,7 +247,7 @@ def charge(db: Session, account: Account) -> Optional[Check]:
             return result
         reason = result.state.value
         if result.state in (State.price_up, State.not_sold):
-            turn_off(db, account, reason)
+            _clear(db, account, reason)
         record(
             db,
             "account.auto_renew_failed",
@@ -264,8 +264,13 @@ def charge(db: Session, account: Account) -> Optional[Check]:
     except Exception as error:
         db.rollback()
         logger.error(
-            f"Automatic renewal failed for account {account_id}: {type(error).__name__}"
+            f"Automatic renewal: error for account {account_id}: {type(error).__name__}"
         )
+        try:
+            if get_reserved_order(db, account_id):
+                return None  # the purchase was saved before the error
+        except Exception:
+            db.rollback()  # leave the session usable
         record_now(
             "account.auto_renew_failed",
             db=db,
@@ -285,3 +290,26 @@ def package_changed(db: Session, account_id: int, service_id: Optional[int]) -> 
     account = db.get(Account, account_id)
     if account and account.auto_renew_service_id not in (None, service_id):
         _clear(db, account, "package changed")
+
+
+def package_smaller(db: Session, service_id: int) -> List[Account]:
+    """These customers agreed to more than the package gives now. The caller commits."""
+    accounts = (
+        db.query(Account)
+        .filter(Account.auto_renew_service_id == service_id)
+        .order_by(Account.id)
+        # as in charge(): the purchase comes before this or not at all
+        .populate_existing()
+        .with_for_update(key_share=True)
+        .all()
+    )
+    for account in accounts:
+        _clear(db, account, "package smaller")
+    return accounts
+
+
+def switched_on(db: Session, account: Account) -> None:
+    """An operator turned a service on. One that has ended would be charged within a
+    minute, perhaps long after its end. The caller commits."""
+    if account.auto_renew_service_id is not None and has_ended(account):
+        _clear(db, account, "operator")

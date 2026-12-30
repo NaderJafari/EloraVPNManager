@@ -70,9 +70,12 @@ With it off, nothing renews automatically, the bot shows no automatic renewal bu
 - A reserve is used first. Nothing is bought then.
 - Adding money never renews by itself. An approved receipt top-up can carry a renew button. **Add or take money** sends none.
 - Test accounts, banned customers and accounts that are off before they end are not renewed.
-- Services of one customer share one balance. The job runs every minute, so the service that ends first is normally renewed first. When two end in the same run, the order is not fixed.
+- Services of one customer share one balance. The service that ended first is renewed first. When several end in the same run of the job, the earliest end date goes first, and accounts without an end date go last.
+- A service that ended during a ban is not renewed when the ban is lifted. The customer gets the usual message that the service ended, and renewal stays on.
+- When you turn **Active** on for an account that has ended, without a later end date or more data, renewal turns off and nothing is charged. The customer gets the usual message that the service ended.
 - If a package for the service started less than 24 hours before the service ended, it is not bought. The customer is asked instead, and renewal stays on.
 - When a different package is delivered for the service, renewal turns off. The customer gets no separate message.
+- When you make a [service](services.md) smaller (fewer days, less data or a lower IP limit), renewal turns off for every customer who had it on for that service. Each of them gets a message and can turn it on again. A higher price is checked when the service ends. A lower price, a new name or a bigger package changes nothing.
 
 ### Reasons in the Activity Log
 
@@ -86,7 +89,7 @@ The [Activity Log](activity-log.md) entry **Automatic renewal not done** has the
 | `too_soon` | The 24-hour rule | On |
 | `error` | Something went wrong. The customer gets the usual message that the service ended | On |
 
-An entry **Automatic renewal turned off** has the reason `customer`, `operator`, `price_up`, `not_sold` or `package changed`.
+An entry **Automatic renewal turned off** has the reason `customer`, `operator`, `price_up`, `not_sold`, `package changed` or `package smaller`. `operator` is also the reason when an admin turned an ended account on again.
 
 ## Invite Friends
 

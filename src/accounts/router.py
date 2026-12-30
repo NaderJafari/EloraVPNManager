@@ -322,6 +322,11 @@ def modify_account(
             summary=f"Account {db_account.email} "
             + ("enabled" if account.enable else "disabled"),
         )
+        if account.enable:
+            # update_account saves these two again, together with the rest
+            db_account.expired_at = account.expired_at
+            db_account.data_limit = account.data_limit
+            auto_renew.switched_on(db, db_account)
     if changes:
         record(
             db,
