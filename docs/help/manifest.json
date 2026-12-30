@@ -616,7 +616,8 @@
       },
       "covers": [
         "src/telegram/user/purchase.py",
-        "src/telegram/user/user_handlers.py"
+        "src/telegram/user/user_handlers.py",
+        "src/telegram/user/auto_renew_handlers.py"
       ]
     },
     {

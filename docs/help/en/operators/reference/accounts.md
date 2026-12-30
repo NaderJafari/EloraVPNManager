@@ -24,6 +24,7 @@ At the top of the list, **New account** makes an account by hand. Press a row to
 - **Usage** shows download and upload by hour or by day. **Download image** saves a Persian table for the customer. On a phone the button is **Share image**.
 - **Copy link** copies the subscription link.
 - **Reset traffic** sets the used traffic to 0. It does not turn an account on that is off.
+- **Turn off automatic renewal** is shown when the customer turned renewal on. The customer gets a message. Only the customer can turn it on again. The page of the account then also shows **Automatic renewal** with the price the customer accepted, also while the [setting](settings.md) is off.
 - **Delete** removes the account for good. The customer's link stops working and no money is returned.
 
 ## Fields

@@ -7,7 +7,7 @@ Work that Elora does by itself, and how often. The times are the defaults. You c
 | Work | How often | Setting |
 |---|---|---|
 | Deliver paid orders | Every minute | `PROCESS_PAID_ORDERS_INTERVAL`, `ENABLE_ORDER_JOBS` |
-| Turn off accounts whose time or data ended, and start the reserve | Every minute | `REVIEW_ACCOUNTS_INTERVAL` |
+| Turn off accounts whose time or data ended, start the reserve, and buy the package first for [automatic renewal](settings.md) | Every minute | `REVIEW_ACCOUNTS_INTERVAL` |
 | Put new and changed accounts on the servers | Every minute | `SYNC_ACCOUNTS_INTERVAL` |
 | Turn accounts on again, correct their keys, change their flow and remove those of another zone on the servers | Every minute | `REVIEW_ACCOUNTS_INTERVAL` |
 | Turn off the accounts of hosts and inbounds that you turned off, if it is not done yet | Every minute | `REVIEW_ACCOUNTS_INTERVAL` |

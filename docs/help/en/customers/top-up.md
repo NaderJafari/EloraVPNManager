@@ -26,6 +26,8 @@ There is no fixed time for the check. After you have sent the receipt, press «�
 
 If you came from buying a service, the message can have a «🛍 ادامه خرید» (continue the purchase) button. Press it to finish buying.
 
+If a service ended and automatic renewal could not renew it because your balance was too low, the message can have a button to renew it. Nothing is bought until you press it and confirm. See [Renew or reserve](renew.md).
+
 ## Cancel a request
 
 1. Press «💰 افزایش موجودی». The bot shows your open request.

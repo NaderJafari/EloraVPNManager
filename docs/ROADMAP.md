@@ -46,6 +46,14 @@ Spec: [Merged inbounds and host setup](superpowers/specs/2026-12-24-merged-inbou
 | 6 | All 14 x-ui types: WireGuard, AmneziaWG, HTTP, Mixed, Tunnel, TUN | - | Approved |
 | 7 | Old table and columns dropped; live checks | - | Approved |
 
+## Automatic renewal
+
+Spec: [Automatic renewal](superpowers/specs/2026-12-30-automatic-renewal-design.md). Plan: [implementation plan](superpowers/plans/2026-12-30-automatic-renewal.md)
+
+| Phase | Outcome | Findings | Status |
+|---|---|---|---|
+| 1 | A customer turns on renewal from the balance, once for each service | - | Built, not merged. Off until the owner turns it on |
+
 ## Docker and full CI/CD
 
 Spec: [Docker and full CI/CD](superpowers/specs/2026-12-24-docker-cicd-design.md). Plan: [implementation plan](superpowers/plans/2026-12-24-docker-cicd.md)
