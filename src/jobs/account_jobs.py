@@ -14,6 +14,7 @@ from src.accounts.service import (
     remove_account,
     get_account_by_email,
 )
+from src.commerce import auto_renew
 from src.commerce.service import get_reserved_order
 from src.database import GetDB
 from src.hosts.service import get_host
@@ -52,6 +53,7 @@ from src.messages import (
     REMOVAL_WARNING_NOTIFICATION,
     USER_NOTIFICATION_ACCOUNT_EXPIRED_RESERVE,
 )
+from src.notification.auto_renew import ended
 from src.notification.models import Notification
 from src.notification.schemas import (
     NotificationCreate,
@@ -671,6 +673,12 @@ def _expired_keyboard(db, account: Account):
     return None if get_reserved_order(db, account.id) else renew_keyboard(account)
 
 
+def _end_notice(db, account: Account, renewal: Optional[auto_renew.Check], due: str):
+    if renewal is not None:
+        return ended(account, renewal, due)
+    return _expired_message(db, account, due), _expired_keyboard(db, account)
+
+
 def _mark_ban(db, account: Account, banned: bool, still) -> bool:
     """Set the ban mark only if the row is `still` as it was read: a refund may
     have turned the service off for good since."""
@@ -727,6 +735,8 @@ def _review_account(db, account: Account, now: float, banned_users: Dict[int, Us
         account_expire_time = account.expired_at.timestamp()
 
     if (0 < account_expire_time <= now) and account.enable:
+        # before the service is turned off: a stop in between leaves a paid order
+        renewal = auto_renew.charge(db, account)
         logger.info("Account has been expired due to expired time.")
         logger.info(f"Account id: {account.id}")
         logger.info(f"Account email: {account.email}")
@@ -742,15 +752,17 @@ def _review_account(db, account: Account, now: float, banned_users: Dict[int, Us
         )
         update_account_status(db=db, db_account=account, enable=False)
 
+        message, keyboard = _end_notice(db, account, renewal, captions.EXPIRE_TIME)
         _send_notification(
             db=db,
             db_user=account.user,
-            message=_expired_message(db, account, captions.EXPIRE_TIME),
+            message=message,
             type_=NotificationType.account,
-            keyboard=_expired_keyboard(db, account),
+            keyboard=keyboard,
         )
 
     elif account.used_traffic >= account.data_limit > 0 and account.enable:
+        renewal = auto_renew.charge(db, account)  # first, as above
         logger.info("Account has been expired due to exceeded Data limit usage.")
         logger.info(f"Account id: {account.id}")
         logger.info(f"Account email: {account.email}")
@@ -767,12 +779,15 @@ def _review_account(db, account: Account, now: float, banned_users: Dict[int, Us
         )
         update_account_status(db=db, db_account=account, enable=False)
 
+        message, keyboard = _end_notice(
+            db, account, renewal, captions.EXCEEDED_DATA_LIMIT
+        )
         _send_notification(
             db=db,
             db_user=account.user,
-            message=_expired_message(db, account, captions.EXCEEDED_DATA_LIMIT),
+            message=message,
             type_=NotificationType.account,
-            keyboard=_expired_keyboard(db, account),
+            keyboard=keyboard,
         )
 
 

@@ -1,6 +1,6 @@
 """Automatic renewal: the same package bought from the balance when a service ends."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from enum import Enum
 from typing import NamedTuple, Optional
 
@@ -8,11 +8,17 @@ from sqlalchemy.orm import Session
 
 from src import config
 from src.accounts.models import Account
-from src.activity.service import record
+from src.activity.service import record, record_now
+from src.commerce.exc import (
+    NoEnoughBalanceError,
+    PriceChangedError,
+    ReserveAlreadyExistsError,
+)
 from src.commerce.models import Order, Service
-from src.commerce.schemas import OrderStatus
-from src.commerce.service import get_reserved_order, get_service
+from src.commerce.schemas import OrderCreate, OrderStatus
+from src.commerce.service import create_order, get_reserved_order, get_service
 from src.config_setting.service import get_setting
+from src.logger import logger
 
 SETTING = "AUTO_RENEW_ENABLED"  # 1 = on; anything else, or missing = off
 REPEAT_LIMIT = timedelta(hours=24)
@@ -139,6 +145,98 @@ def check(db: Session, account: Account) -> Optional[Check]:
     else:
         state = State.ready
     return Check(state, service, price, accepted, missing)
+
+
+def _started_lately(db: Session, account_id: int) -> bool:
+    """Any order, not only the newest: a reserve starts long after it was created."""
+    return (
+        db.query(Order.id)
+        .filter(
+            Order.account_id == account_id,
+            Order.status == OrderStatus.completed,
+            Order.delivery_started_at > datetime.utcnow() - REPEAT_LIMIT,
+        )
+        .first()
+        is not None
+    )
+
+
+def _buy(db: Session, account: Account, found: Check) -> Optional[Check]:
+    # saved, or rolled back, together with the order
+    record(
+        db,
+        "account.auto_renewed",
+        user_id=account.user_id,
+        account_id=account.id,
+        summary=f"Account {account.email} renewed automatically",
+        details={"service_id": found.service.id, "price": found.price},
+    )
+    try:
+        create_order(
+            db,
+            account.user,
+            OrderCreate(user_id=account.user_id, status=OrderStatus.paid),
+            db_account=account,
+            db_service=found.service,
+            max_payable=found.accepted,
+        )
+    except (NoEnoughBalanceError, PriceChangedError):
+        # it changed since the check: say what is true now
+        again = check(db, account)
+        if again is not None and again.state == State.ready:
+            raise
+        return again
+    return found._replace(state=State.renewed)
+
+
+def charge(db: Session, account: Account) -> Optional[Check]:
+    """Buy the package of a service that ends, if that is agreed and possible.
+
+    None: automatic renewal has no part in it, send the usual message. Never raises:
+    an error here must not keep an ended service on.
+    """
+    # a rollback expires the account, and the error below still needs these
+    account_id, user_id = account.id, account.user_id
+    try:
+        result = check(db, account)
+        if result is not None and result.state == State.ready:
+            if _started_lately(db, account_id):
+                result = result._replace(state=State.too_soon)
+            else:
+                result = _buy(db, account, result)
+        if result is None or result.state == State.renewed:
+            return result
+        reason = result.state.value
+        if result.state in (State.price_up, State.not_sold):
+            turn_off(db, account, reason)
+        record(
+            db,
+            "account.auto_renew_failed",
+            user_id=user_id,
+            account_id=account_id,
+            result="failed",
+            summary=f"Account {account.email} not renewed automatically",
+            details={"reason": reason},
+        )
+        db.commit()
+        return result
+    except ReserveAlreadyExistsError:
+        return None
+    except Exception as error:
+        db.rollback()
+        logger.error(
+            f"Automatic renewal failed for account {account_id}: {type(error).__name__}"
+        )
+        record_now(
+            "account.auto_renew_failed",
+            db=db,
+            user_id=user_id,
+            account_id=account_id,
+            result="failed",
+            summary=f"Account {account_id} not renewed automatically",
+            details={"reason": "error"},
+        )
+        return None
 
 
 def package_changed(db: Session, account_id: int, service_id: Optional[int]) -> None:
