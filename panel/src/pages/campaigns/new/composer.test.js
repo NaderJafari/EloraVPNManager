@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import HttpService from 'components/httpService';
+import { rowsToKeyboard } from '../keyboardBuilder';
 import NewCampaign, { campaignSchema, startOf } from './index';
 
 jest.mock('components/httpService', () => ({ __esModule: true, default: jest.fn() }));
@@ -19,6 +20,16 @@ describe('campaignSchema', () => {
     expect((await problem({ message: '{discount_code}' }))[0]).toBe('message');
     expect(await problem({ discount_offer_id: 4, message: '{discount_code}' })).toBeNull();
     const rows = [[{ text: 'Use', action: 'use_code' }]];
+    expect((await problem({ rows }))[0]).toBe('rows');
+  });
+
+  test('a copy of an invite campaign keeps its share button', async () => {
+    const url = 'https://t.me/share/url?url=%7Binvite_link%7D&text=Come';
+    const keyboard = [[{ text: 'Share', url }]];
+    const copy = startOf({ name: 'Invite', segment: 'all', message: '{invite_link}', keyboard });
+    expect(await problem(copy)).toBeNull();
+    expect(rowsToKeyboard(copy.rows)).toEqual(keyboard);
+    const rows = [[{ text: '{invite_link}', action: 'main_menu' }]];
     expect((await problem({ rows }))[0]).toBe('rows');
   });
 

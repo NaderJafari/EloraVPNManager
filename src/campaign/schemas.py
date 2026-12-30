@@ -3,7 +3,7 @@ import re
 from datetime import datetime
 from enum import Enum
 from typing import Dict, List, Optional
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from pydantic import BaseModel, Field, root_validator, validator
 
@@ -44,6 +44,11 @@ MAX_URL_LENGTH = 2048
 CODE_PLACEHOLDER = "{discount_code}"
 CODE_MAX = 32
 USE_CODE_DATA = "dc:use:" + CODE_PLACEHOLDER
+LINK_PLACEHOLDER = "{invite_link}"
+# room kept in a message: a 32 character bot name and a 12 digit user id
+LINK_MAX = 64
+# the longest invite link: a 32 character bot name and a 19 digit user id
+LONGEST_INVITE_LINK = f"https://t.me/{'x' * 32}?start={'9' * 19}"
 ROW_LIMIT = 8
 BUTTON_LIMIT = 100
 ALLOWED_LINK_SCHEMES = ("http", "https", "tg")
@@ -59,6 +64,17 @@ def visible_length(text: str) -> int:
     """
     stripped = html.unescape(_TAG_RE.sub("", text))
     return len(stripped.encode("utf-16-le")) // 2
+
+
+def fill_link_url(url: str, link: str) -> str:
+    """Put the invite link into the address of a button, encoded as one value.
+
+    The place is written {invite_link}, or percent-encoded in a share address.
+    """
+    encoded = quote(link, safe="")
+    return url.replace(LINK_PLACEHOLDER, encoded).replace(
+        quote(LINK_PLACEHOLDER, safe=""), encoded
+    )
 
 
 def _check_url(value: Optional[str], schemes, label: str) -> Optional[str]:
@@ -77,9 +93,20 @@ class CampaignButton(BaseModel):
     url: Optional[str] = None
     callback_data: Optional[str] = None
 
+    @validator("text")
+    def _no_link_in_text(cls, value):
+        if LINK_PLACEHOLDER in value:
+            raise ValueError(f"{LINK_PLACEHOLDER} is not allowed in a button text")
+        return value
+
     @validator("url")
     def _url_scheme(cls, value):
-        return _check_url(value, ALLOWED_LINK_SCHEMES, "url")
+        if value is not None:
+            # check the length as it will be sent
+            _check_url(
+                fill_link_url(value, LONGEST_INVITE_LINK), ALLOWED_LINK_SCHEMES, "url"
+            )
+        return value
 
     @validator("callback_data")
     def _callback_bytes(cls, value):
@@ -146,15 +173,17 @@ class CampaignContent(BaseModel):
         message = values["message"]
         placeholders = message.count(PLACEHOLDER)
         codes = message.count(CODE_PLACEHOLDER)
+        link_room = message.count(LINK_PLACEHOLDER) * (LINK_MAX - len(LINK_PLACEHOLDER))
         raw_after_escape = (
             len(message)
             + placeholders * (ESCAPED_NAME_MAX - len(PLACEHOLDER))
             + codes * (CODE_MAX - len(CODE_PLACEHOLDER))
+            + link_room
         )
         if raw_after_escape > TEXT_LIMIT:
             raise ValueError(f"message is longer than {TEXT_LIMIT} characters")
         limit = CAPTION_LIMIT if values.get("photo_url") else TEXT_LIMIT
-        limit -= placeholders * NAME_UNITS + codes * CODE_MAX
+        limit -= placeholders * NAME_UNITS + codes * CODE_MAX + link_room
         if visible_length(message) > limit:
             raise ValueError(f"message is longer than {limit} visible characters")
         return values

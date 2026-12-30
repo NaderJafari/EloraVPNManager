@@ -25,5 +25,6 @@ describe('campaignFormat', () => {
     expect(limitFor({ hasPhoto: true, placeholders: 2 })).toBe(896);
     expect(limitFor({ codes: 1 })).toBe(4064);
     expect(limitFor({ placeholders: 1, codes: 2 })).toBe(3968);
+    expect(limitFor({ links: 1 })).toBe(4045);
   });
 });

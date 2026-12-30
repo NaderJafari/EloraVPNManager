@@ -11,7 +11,7 @@ import { unsure } from 'ui/errors';
 import { Button, Note, notify, Segments } from 'ui/kit';
 import { FormProblem } from 'ui/Panel';
 import { useTitle } from 'ui/title';
-import { CODE_TOKEN, countCodes, limitFor, needsDays } from '../campaignFormat';
+import { CODE_TOKEN, LINK_TOKEN, countCodes, limitFor, needsDays } from '../campaignFormat';
 import { keyboardToRows, rowsError, rowsToKeyboard, usesCode } from '../keyboardBuilder';
 import { visibleLength } from '../telegramHtml';
 import { Audience, audienceOf } from './Audience';
@@ -51,7 +51,8 @@ const lengthOf = ({ message, photo_url: photo }) => ({
   limit: limitFor({
     hasPhoto: Boolean(photo),
     placeholders: message.split(NAME_TOKEN).length - 1,
-    codes: countCodes(message)
+    codes: countCodes(message),
+    links: message.split(LINK_TOKEN).length - 1
   })
 });
 
@@ -217,7 +218,7 @@ const Composer = ({ form, sending, onClose }) => {
           <MessageField
             name="message"
             area={area}
-            tokens={offerId === null ? [NAME_TOKEN] : [NAME_TOKEN, CODE_TOKEN]}
+            tokens={[NAME_TOKEN, LINK_TOKEN, ...(offerId === null ? [] : [CODE_TOKEN])]}
             {...lengthOf(values)}
           />
           <TextField

@@ -1,4 +1,5 @@
 import { m } from 'ui/i18n';
+import { LINK_TOKEN } from './campaignFormat';
 import { isAllowedLink } from './telegramHtml';
 
 export const MAX_PER_ROW = 8;
@@ -81,6 +82,7 @@ export const canAddButton = (rows, rowIndex) =>
 export const buttonError = ({ text, action, serviceId, url, unknown }) => {
   const length = (text || '').trim().length;
   if (length < 1 || length > 64) return m('Button text must be 1 to 64 characters.');
+  if (text.includes(LINK_TOKEN)) return m('The invite link cannot be in the text of a button.');
   if (unknown) return m('This button has an unknown action, pick a new one.');
   if (action === 'buy_service' && !serviceId) return m('Pick a service for this button.');
   if (action === 'link' && !isAllowedLink(url)) {

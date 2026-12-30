@@ -33,11 +33,13 @@ export const deliveryEstimate = (count, perMinute = 60) => {
 
 // Telegram limits: 4096 for text, 1024 for a photo caption. Each {first_name}
 // can be a 32-character name, 64 UTF-16 units, so every placeholder keeps 64 back.
-// Each {discount_code} keeps 32 back, the longest code.
-export const limitFor = ({ hasPhoto = false, placeholders = 0, codes = 0 } = {}) => {
+// Each {discount_code} keeps 32 back, the longest code. Each {invite_link} becomes
+// up to 64 characters: 51 more than the 13 that are counted already.
+export const limitFor = ({ hasPhoto = false, placeholders = 0, codes = 0, links = 0 } = {}) => {
   const base = hasPhoto ? 1024 : 4096;
-  return base - placeholders * 64 - codes * 32;
+  return base - placeholders * 64 - codes * 32 - links * 51;
 };
 
 export const CODE_TOKEN = '{discount_code}';
+export const LINK_TOKEN = '{invite_link}';
 export const countCodes = (text) => text.split(CODE_TOKEN).length - 1;

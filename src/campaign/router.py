@@ -12,11 +12,7 @@ from src.campaign.schemas import (
     CampaignsResponse,
     SegmentCountRequest,
 )
-from src.campaign.invite import (
-    InviteNotConfiguredError,
-    bot_user_name,
-    create_invite_campaign,
-)
+from src.campaign.invite import InviteNotConfiguredError, bot_user_name
 from src.campaign.segments import count_recipients
 from src.campaign.service import (
     DiscountOfferUnusable,
@@ -25,6 +21,7 @@ from src.campaign.service import (
     campaign_counts,
     cancel_campaign,
     create_campaign,
+    create_invite_campaign,
     list_campaigns,
     send_test,
     to_response,
@@ -66,7 +63,11 @@ def create(
 ):
     try:
         campaign = create_campaign(db, data, admin_username=admin.username)
-    except (EmptySegmentError, DiscountOfferUnusable) as error:
+    except (
+        EmptySegmentError,
+        DiscountOfferUnusable,
+        InviteNotConfiguredError,
+    ) as error:
         raise HTTPException(status_code=400, detail=error.message())
     except DuplicateCampaignError as error:
         raise HTTPException(status_code=409, detail=error.message())
