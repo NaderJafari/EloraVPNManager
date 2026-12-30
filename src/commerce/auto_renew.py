@@ -198,6 +198,12 @@ def charge(db: Session, account: Account) -> Optional[Check]:
     # a rollback expires the account, and the error below still needs these
     account_id, user_id = account.id, account.user_id
     try:
+        if account.auto_renew_service_id is not None:
+            # the job read it earlier. Locked until the order is saved, so a refund or
+            # a turn-off comes before the purchase or after it, never in between
+            db.refresh(account, with_for_update={"key_share": True})
+            if not account.enable:
+                return None
         result = check(db, account)
         if result is not None and result.state == State.ready:
             if _started_lately(db, account_id):

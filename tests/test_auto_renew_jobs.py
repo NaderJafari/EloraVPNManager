@@ -285,6 +285,38 @@ class ReviewTest(AutoRenewCase):
             self.todays_text(self.account, USER_NOTIFICATION_ACCOUNT_EXPIRED_RESERVE),
         )
 
+    def review_after(self, **changed):
+        """Another session changes the account after the job has loaded it."""
+        charge = auto_renew.charge
+
+        def changed_first(db, account):
+            for name, value in changed.items():
+                self.assertNotEqual(getattr(account, name), value)
+                setattr(self.account, name, value)
+            self.db.commit()
+            return charge(db, account)
+
+        self.end(self.account)
+        with patch.object(auto_renew, "charge", side_effect=changed_first):
+            self.review()
+        self.assert_not_charged()
+        self.assertFalse(self.account.enable)
+
+    def test_turned_off_after_the_job_loaded_it(self):
+        self.review_after(enable=False)
+        self.assertEqual(self.reasons(), [])
+        self.assertEqual(self.last_text(), self.todays_text(self.account))
+
+    def test_renewal_turned_off_after_the_job_loaded_it(self):
+        self.review_after(auto_renew_service_id=None, auto_renew_price=None)
+        self.assertEqual(self.reasons(), [])
+        self.assertEqual(self.last_text(), self.todays_text(self.account))
+
+    def test_a_lower_price_accepted_after_the_job_loaded_it(self):
+        self.review_after(auto_renew_price=300)
+        self.assertEqual(self.reasons(), [{"reason": "price_up"}])
+        self.assertIn("300", self.last_text())
+
     # ---- it has no part in it --------------------------------------------
 
     def test_a_reserve_is_used_first(self):
