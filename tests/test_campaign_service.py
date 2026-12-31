@@ -166,7 +166,10 @@ from src.campaign.service import (  # noqa: E402
     send_test,
     to_response,
 )
-from src.notification.schemas import NotificationStatus  # noqa: E402
+from src.notification.schemas import (  # noqa: E402
+    UNREACHABLE_DETAIL,
+    NotificationStatus,
+)
 from src.notification.service import get_notifications  # noqa: E402
 from src.users.models import User  # noqa: E402
 from src.campaign.segments import count_recipients  # noqa: E402
@@ -294,6 +297,15 @@ class TestCampaignService(unittest.TestCase):
         self.assertEqual(counts[busy.id]["sent"], 1)
         self.assertEqual(counts[busy.id]["failed"], 1)
         self.assertGreater(counts[busy.id]["pending"], 0)
+        self.assertEqual(counts[busy.id]["unreachable"], 0)
+        self.db.query(Notification).filter(Notification.campaign_id == busy.id).update(
+            {"details": UNREACHABLE_DETAIL}, synchronize_session=False
+        )
+        # only the failed one of them counts
+        counts = campaign_counts(self.db, [busy.id, done.id])
+        self.assertEqual(
+            (counts[busy.id]["failed"], counts[busy.id]["unreachable"]), (1, 1)
+        )
         self.assertEqual(
             to_response(busy, counts[busy.id]).status, CampaignStatus.sending
         )

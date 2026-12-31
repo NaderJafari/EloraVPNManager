@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker
 
 from src.accounts.models import Account
 from src.campaign.schemas import CampaignSegment
-from src.campaign.segments import count_recipients, recipients_query
+from src.campaign.segments import count_recipients, count_unreachable, recipients_query
 from src.commerce.models import Order
 from src.commerce.schemas import OrderStatus
 from src.discount.models import DiscountCode, DiscountOffer, DiscountUse
@@ -194,6 +194,29 @@ class TestCampaignSegments(unittest.TestCase):
                     count_recipients(self.db, segment, days),
                     recipients_query(self.db, segment, days).count(),
                 )
+
+    def test_unreachable_customers_are_left_out_and_counted(self):
+        for segment, days in (
+            (CampaignSegment.all, None),
+            (CampaignSegment.has_balance, None),
+        ):
+            with self.subTest(segment=segment):
+                before = recipients_query(self.db, segment, days).all()
+                self.assertEqual(count_unreachable(self.db, segment, days), 0)
+                before[0].telegram_unreachable_at = NOW
+                self.db.commit()
+                self.assertEqual(
+                    count_recipients(self.db, segment, days), len(before) - 1
+                )
+                self.assertEqual(count_unreachable(self.db, segment, days), 1)
+                before[0].telegram_unreachable_at = None
+                self.db.commit()
+
+    def test_banned_customers_are_not_counted_as_unreachable(self):
+        user = self._user("gone", banned=True)
+        user.telegram_unreachable_at = NOW
+        self.db.commit()
+        self.assertEqual(count_unreachable(self.db, CampaignSegment.all, None), 0)
 
 
 if __name__ == "__main__":

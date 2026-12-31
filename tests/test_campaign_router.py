@@ -56,6 +56,23 @@ class TestCampaignRouter(unittest.TestCase):
         ]:
             self.assertIn(path, paths)
 
+    def test_preview_counts_the_customers_left_out(self):
+        self.db.add(
+            User(
+                username="gone",
+                telegram_chat_id=901,
+                enable=True,
+                banned=False,
+                telegram_unreachable_at=datetime(2026, 1, 1),
+            )
+        )
+        self.db.commit()
+        data = SegmentCountRequest(segment=CampaignSegment.all)
+        self.assertEqual(
+            router.preview_count(data, db=self.db, admin=self.admin),
+            {"count": 1, "unreachable": 1},
+        )
+
     def test_unknown_campaign_is_404(self):
         with self.assertRaises(HTTPException) as get_ctx:
             router.get_campaign(999, db=self.db, admin=self.admin)

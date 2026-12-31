@@ -23,13 +23,18 @@ def _has_purchase(since: Optional[datetime] = None):
     return exists().where(*conditions)
 
 
-def reachable_condition():
+def _allowed_condition():
     """Boolean over User: enabled, not banned, and has a Telegram chat."""
     return and_(
         User.enable.is_(True),
         User.banned.is_(False),
         User.telegram_chat_id.isnot(None),
     )
+
+
+def reachable_condition():
+    """Boolean over User: allowed to get messages, and Telegram delivers them."""
+    return and_(_allowed_condition(), User.telegram_unreachable_at.is_(None))
 
 
 def segment_condition(segment: CampaignSegment, days: Optional[int], now: datetime):
@@ -68,13 +73,29 @@ def recipients_query(
     days: Optional[int],
     now: Optional[datetime] = None,
 ) -> Query:
-    now = now or datetime.utcnow()
     query = db.query(User).filter(reachable_condition())
-    condition = segment_condition(segment, days, now)
-    if condition is not None:
-        query = query.filter(condition)
-    return query
+    return _in_segment(query, segment, days, now)
+
+
+def _in_segment(
+    query: Query,
+    segment: CampaignSegment,
+    days: Optional[int],
+    now: Optional[datetime] = None,
+) -> Query:
+    condition = segment_condition(segment, days, now or datetime.utcnow())
+    return query if condition is None else query.filter(condition)
 
 
 def count_recipients(db: Session, segment: CampaignSegment, days: Optional[int]) -> int:
     return recipients_query(db, segment, days).count()
+
+
+def count_unreachable(
+    db: Session, segment: CampaignSegment, days: Optional[int]
+) -> int:
+    """Customers of the segment that a campaign leaves out."""
+    query = db.query(User).filter(
+        _allowed_condition(), User.telegram_unreachable_at.isnot(None)
+    )
+    return _in_segment(query, segment, days).count()

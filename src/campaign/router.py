@@ -13,7 +13,7 @@ from src.campaign.schemas import (
     SegmentCountRequest,
 )
 from src.campaign.invite import InviteNotConfiguredError, bot_user_name
-from src.campaign.segments import count_recipients
+from src.campaign.segments import count_recipients, count_unreachable
 from src.campaign.service import (
     DiscountOfferUnusable,
     DuplicateCampaignError,
@@ -42,7 +42,10 @@ def preview_count(
     db: Session = Depends(get_db),
     admin: Admin = Depends(Admin.get_current),
 ):
-    return {"count": count_recipients(db, data.segment, data.segment_days)}
+    return {
+        "count": count_recipients(db, data.segment, data.segment_days),
+        "unreachable": count_unreachable(db, data.segment, data.segment_days),
+    }
 
 
 @campaign_router.post("/campaigns/test_send", tags=["Campaign"])
@@ -115,6 +118,7 @@ def _fresh_response(campaign: Campaign) -> CampaignResponse:
         "sent": 0,
         "pending": campaign.total_recipients,
         "failed": 0,
+        "unreachable": 0,
         "canceled": 0,
     }
     return to_response(campaign, counts)

@@ -185,6 +185,17 @@ class ResultTest(ActivityCase):
         self.assertEqual((row.actor_type, row.actor_name), ("customer", str(CHAT)))
         self.assertLess(row.created_at - before, timedelta(seconds=30))
 
+    def test_a_customer_who_writes_can_be_reached_again(self):
+        user = self.db.get(User, 1)
+        user.telegram_unreachable_at = datetime(2026, 1, 1)
+        self.db.commit()
+        self.send("hello", chat_type="group")
+        self.db.refresh(user)
+        self.assertIsNotNone(user.telegram_unreachable_at)
+        self.send("/help")
+        self.db.refresh(user)
+        self.assertIsNone(user.telegram_unreachable_at)
+
     def test_the_admin(self):
         self.send("/help", chat_id=ADMIN)
         row = self.row()

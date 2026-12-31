@@ -48,6 +48,8 @@ class User(Base):
     last_name = Column(String(128), index=True, nullable=True)
     description = Column(String(4000), nullable=True)
     telegram_chat_id = Column(BigInteger, unique=True, nullable=True)
+    # since when Telegram refuses messages to this chat; empty when it delivers
+    telegram_unreachable_at = Column(DateTime, nullable=True)
     telegram_username = Column(String(128), index=True, unique=True, nullable=True)
     phone_number = Column(String(128), index=True, unique=True, nullable=True)
     email_address = Column(String(128), index=True, unique=True, nullable=True)

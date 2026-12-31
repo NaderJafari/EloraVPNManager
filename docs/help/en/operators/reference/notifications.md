@@ -17,7 +17,7 @@ A notification is one message to one customer in the bot. The **Notifications** 
 |---|---|
 | **Pending** | Waiting to be sent |
 | **Sent** | Telegram accepted it |
-| **Failed** | It could not be delivered, for example because the customer blocked the bot |
+| **Failed** | It could not be delivered, for example because the customer blocked the bot. Its page then shows **Cannot be reached in Telegram** |
 | **Canceled** | It will not be sent |
 
 The tabs at the top filter by status. **Filters** has **Type**, **Approval**, **Customer** and **Campaign number**. When you come from the failed messages of a campaign, only that campaign is shown.

@@ -30,6 +30,7 @@
   "No free test service is set up": "سرویس تست رایگان تنظیم نشده است",
   "Placeholders cannot be used inside a tag": "جای‌نگهدار را نمی‌شود داخل تگ گذاشت",
   "Bot username is missing or invalid": "نام کاربری ربات خالی یا نادرست است",
+  "Cannot be reached in Telegram": "در تلگرام در دسترس نیست",
   "Campaign not found": "کمپین پیدا نشد",
   "callback_data must be at most 64 bytes": "دادهٔ دکمه باید حداکثر ۶۴ بایت باشد",
   "a button needs exactly one of url or callback_data": "هر دکمه فقط یکی از لینک یا عمل را می‌گیرد",
