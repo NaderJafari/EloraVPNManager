@@ -207,6 +207,36 @@ class OrderPay(BaseModel):
     _utc = validator("paid_at", allow_reuse=True)(naive_utc)
 
 
+class SettledOrder(BaseModel):
+    order_id: int
+    amount: int = Field(..., gt=0)
+
+
+class DebtSettle(BaseModel):
+    """`orders` is what the admin saw; if it is different now, nothing is saved."""
+
+    orders: List[SettledOrder] = Field(..., min_items=1)
+    payment_account_id: Optional[int] = None
+    method: PaymentMethod = PaymentMethod.money_order
+
+
+class SettlementOrder(SettledOrder):
+    service_name: Optional[str]
+    charged_at: Optional[datetime]
+    price: int
+
+
+class SettlementPreview(BaseModel):
+    debt: int
+    without_order: int  # owed for something else than an order
+    orders: List[SettlementOrder]
+
+
+class SettlementResponse(BaseModel):
+    settled: int
+    payments: int
+
+
 class OrderComplete(BaseModel):
     account_id: int
 

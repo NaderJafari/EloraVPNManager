@@ -108,6 +108,7 @@ ROUTES = {
         "payment.unverified",
     ),
     ("POST", "/api/payments/{payment_id}/reverse"): ("payment.reversed",),
+    ("POST", "/api/users/{user_id}/settlement"): ("payment.paid",),
     ("POST", "/api/transactions/"): ("balance.adjusted", "balance.bonus"),
     ("POST", "/api/notifications/bulk_send"): ("notification.created",),
     ("POST", "/api/notifications/"): ("notification.created",),
