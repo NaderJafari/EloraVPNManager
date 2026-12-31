@@ -43,6 +43,7 @@ const SettleDebt = ({ user, onClose }) => {
   const title = t('Settle debt');
   const url = `users/${user.id}/settlement`;
   const { data, failed, reload } = useGet(url);
+  const waiting = useGet('payments', { user_id: user.id, status: 'PENDING', limit: 1 }).data;
   if (!data)
     return (
       <Panel title={title} onClose={onClose}>
@@ -86,6 +87,13 @@ const SettleDebt = ({ user, onClose }) => {
               'Use this only when the customer has really paid. Each payment gets the day of its order, so past months in the money report change.'
             )}
           </Note>
+          {waiting?.total > 0 && (
+            <Note red>
+              {t(
+                'A payment of this customer still waits for approval. If it is for this debt, approve it instead, or the money counts twice.'
+              )}
+            </Note>
+          )}
           <Orders orders={orders} />
         </>
       ) : (

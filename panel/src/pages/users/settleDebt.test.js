@@ -23,14 +23,14 @@ const PLAN = {
   ]
 };
 
-const serve = (plan, post = jest.fn().mockResolvedValue({ data: {} })) => {
+const serve = (plan, post = jest.fn().mockResolvedValue({ data: {} }), waiting = 0) => {
   const plans = [].concat(plan);
   const get = jest.fn((url) => {
     if (url.endsWith('/settlement'))
       return Promise.resolve({ data: plans.length > 1 ? plans.shift() : plans[0] });
     if (url === 'users')
       return Promise.resolve({ data: { users: [USER, { id: 8, balance: 0 }], total: 2 } });
-    return Promise.resolve({ data: { payment_accounts: [] } });
+    return Promise.resolve({ data: { payment_accounts: [], total: waiting } });
   });
   HttpService.mockReturnValue({ get, post });
   return post;
@@ -71,6 +71,12 @@ test('a debt that changed meanwhile: the window stays, with the reason and the n
   userEvent.click(screen.getByRole('button', { name: 'Record the payments' }));
   await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
   expect(post.mock.calls[1][1].orders).toEqual([{ order_id: 3, amount: 77 }]);
+});
+
+test('warns when a payment of the customer still waits for approval', async () => {
+  serve(PLAN, undefined, 1);
+  render(<SettleDebt user={USER} onClose={jest.fn()} />);
+  expect(await screen.findByText(/still waits for approval/)).toBeInTheDocument();
 });
 
 test('without an unpaid order there is nothing to confirm', async () => {

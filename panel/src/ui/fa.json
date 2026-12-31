@@ -1,4 +1,5 @@
 {
+  "A payment of this customer still waits for approval. If it is for this debt, approve it instead, or the money counts twice.": "یک پرداخت این مشتری هنوز در انتظار تأیید است. اگر برای همین بدهی است، همان را تأیید کنید؛ وگرنه پول دو بار حساب می‌شود.",
   "At most 400 characters.": "حداکثر ۴۰۰ نویسه.",
   "A web address or a Telegram file ID": "نشانی وب یا شناسهٔ فایل تلگرام",
   "The debt is settled.": "بدهی تسویه شد.",

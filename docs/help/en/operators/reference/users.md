@@ -54,7 +54,8 @@ Use it when a customer bought on credit and has now paid all of it. The window s
 - Money that was taken by hand has no order. It stays as debt, and the window shows how much.
 - The customer gets one message, and the **Activity Log** keeps the real day and the admin.
 - If the debt changed while the window was open, nothing is recorded and the window shows the new amounts. Check them and press again.
-- For a part of the debt, record a normal payment instead. To undo, reverse each payment on its own page.
+- For a part of the debt, record a normal payment instead. To undo, reverse each payment on its own page. The reversal counts on the day you do it, so the past month stays changed.
+- A red note appears when a payment of the customer still waits for approval. If it is for this debt, approve it instead, or the money counts twice.
 
 ## Fields
 
