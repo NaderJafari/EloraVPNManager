@@ -241,6 +241,8 @@ def process_pending_notifications():
                     # rate limited: leave the rest pending for the next run
                     break
 
+                if db_notification.details == UNREACHABLE_DETAIL:
+                    db_notification.details = None  # from an earlier try
                 if result == utils.SEND_UNREACHABLE:
                     set_reachable(db, db_user.telegram_chat_id, False)
                     # a removal warning keeps its marker here

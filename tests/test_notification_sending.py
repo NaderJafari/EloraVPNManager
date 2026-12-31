@@ -124,8 +124,11 @@ class TestNotificationSending(unittest.TestCase):
         self.assertIsNone(other.telegram_unreachable_at)
 
         self.send_text.return_value = SEND_OK
-        self._notification(user, datetime(2026, 1, 3))
+        plain.status = NotificationStatus.pending  # an admin tries it again
+        self.db.commit()
         notification_jobs.process_pending_notifications()
+        self.assertEqual(self._status(plain), NotificationStatus.sent)
+        self.assertIsNone(plain.details)
         self.db.refresh(user)
         self.assertIsNone(user.telegram_unreachable_at)
 
