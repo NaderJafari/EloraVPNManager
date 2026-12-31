@@ -205,6 +205,14 @@ class DuplicateRequestError(EloraApplicationError, Exception):
         super().__init__(self._message)
 
 
+class DebtChangedError(EloraApplicationError, Exception):
+    """The unpaid orders are not the ones the admin saw"""
+
+    def __init__(self):
+        self._message = "The debt changed. Check the new amounts and confirm again"
+        super().__init__(self._message)
+
+
 class HasHistoryError(EloraApplicationError, Exception):
     """The row is part of the books, so it can be disabled but not deleted"""
 

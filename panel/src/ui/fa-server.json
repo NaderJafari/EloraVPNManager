@@ -373,5 +373,7 @@
   "Link deleted": "لینک حذف شد",
   "Link copied": "لینک کپی شد",
   "Link switched to x-ui": "لینک پیرو x-ui شد",
-  "Link id": "شمارهٔ لینک"
+  "Link id": "شمارهٔ لینک",
+  "Debt settled": "تسویهٔ بدهی",
+  "The debt changed. Check the new amounts and confirm again": "بدهی تغییر کرده است. مبلغ‌های تازه را ببینید و دوباره تأیید کنید"
 }

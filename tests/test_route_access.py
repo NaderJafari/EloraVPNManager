@@ -112,6 +112,8 @@ ANY_ADMIN = {
     "DELETE /api/users/{user_id}",
     "GET /api/users/{user_id}",
     "PUT /api/users/{user_id}",
+    "GET /api/users/{user_id}/settlement",
+    "POST /api/users/{user_id}/settlement",
     "GET /api/users/{user_id}/statement",
 }
 

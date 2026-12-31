@@ -31,6 +31,11 @@ PAYMENT_REVERSED_NOTIFICATION = """
 💰 موجودی حساب: <code>{balance}</code> تومان
 """
 
+DEBT_SETTLED_NOTIFICATION = """
+✅ بدهی شما به مبلغ <code>{amount}</code> تومان تسویه شد.
+💰 موجودی حساب: <code>{balance}</code> تومان
+"""
+
 PAYMENT_REVERSED_CHANGE = """
 ➖ برداشت از موجودی حساب: <code>{amount}</code> تومان
 """
