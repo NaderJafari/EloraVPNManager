@@ -48,6 +48,7 @@ The service is delivered within about a minute. There is no online payment. Cust
 - A customer is registered when they first press Start. A customer who opens an invite link is counted for the person who invited them only then.
 - A customer with **Force join channel** must be a member of your channel before the bot answers.
 - A banned customer gets a short note for everything except support.
+- A customer who blocked the bot gets no campaigns. After they open the bot again and write or press a button, they get them again.
 - A customer has only one open top-up at a time, and one reserve for each service.
 - The free test can be taken again after 3 days by default. It is delivered like any other order.
 - An amount the customer starts to enter is forgotten after 15 minutes. The bot waits 24 hours for the receipt. «انصراف» (cancel) leaves the step.

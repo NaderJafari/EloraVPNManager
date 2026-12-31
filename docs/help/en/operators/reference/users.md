@@ -60,6 +60,7 @@ At the top of the list, **New user** adds a customer and **Message several users
 ## Rules and limits
 
 - To stop a customer, use **Banned**, not **Enabled**.
+- Campaigns and auto messages also leave out a customer who blocked the bot or deleted their Telegram account, until the customer uses the bot again.
 - Two customers cannot share the same username, chat ID, phone number or Telegram username. The panel then says «User already exists». A field you leave empty causes no conflict.
 - The balance cannot be edited here. Record a payment, or use **Add or take money**.
 - A customer with orders, payments or transactions cannot be deleted. Deleting any other customer also deletes their accounts and cannot be undone.

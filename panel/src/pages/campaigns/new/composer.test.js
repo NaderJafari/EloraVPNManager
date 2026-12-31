@@ -52,7 +52,9 @@ test('sends after counting the people again', async () => {
     Promise.resolve({ data: url === 'services' ? { services: [] } : { discounts: [OFFER] } })
   );
   const post = jest.fn((url) =>
-    Promise.resolve({ data: url === 'campaigns/preview_count' ? { count: 12, unreachable: 7 } : {} })
+    Promise.resolve({
+      data: url === 'campaigns/preview_count' ? { count: 12, unreachable: 7 } : {}
+    })
   );
   HttpService.mockReturnValue({ get, post });
   render(
