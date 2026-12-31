@@ -44,6 +44,7 @@ The tabs at the top filter by status. **Filters** has **Type**, **Approval**, **
 
 - Messages go out about every minute, up to 60 at a time. These are the default values of the server.
 - System messages go out before campaign messages.
+- With [automatic renewal](settings.md) on for a service, its reminders and end message say whether it will renew, or why it did not.
 - Deleting or editing a sent message does not change what the customer has already received.
 - If Telegram is busy, the message stays pending and is tried again. A failed message is not tried again by itself.
 - A customer who has never opened the bot cannot receive a message.

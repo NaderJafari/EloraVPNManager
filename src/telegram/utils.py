@@ -3,7 +3,7 @@ import html
 import random
 import string
 import threading
-from typing import List, Optional
+from typing import List, NamedTuple, Optional
 
 import humanize as humanize
 import requests
@@ -14,6 +14,7 @@ from telebot import types
 from telebot.apihelper import ApiException, ApiTelegramException
 
 import src.accounts.service as account_service
+import src.commerce.auto_renew as auto_renew
 import src.commerce.service as commerce_service
 import src.users.service as user_service
 from src.referral.service import invited_count, register_referral
@@ -639,18 +640,101 @@ def get_account(account_id: int):
 def get_own_account(telegram_user, account_id) -> Optional[Account]:
     """The account, only if it belongs to the caller. Button data can be forged."""
     with GetDB() as db:
-        db_user = user_service.get_user_by_telegram_chat_id(
-            db=db, telegram_chat_id=telegram_user.id
-        )
-        db_account = None
-        if str(account_id).isdecimal() and len(str(account_id)) < 19:
-            db_account = account_service.get_account(db, account_id=int(account_id))
+        return _own_account(db, telegram_user, account_id)
 
-        if db_user and db_account and db_account.user_id == db_user.id:
-            return db_account
+
+def _own_account(db, telegram_user, account_id) -> Optional[Account]:
+    db_user = user_service.get_user_by_telegram_chat_id(
+        db=db, telegram_chat_id=telegram_user.id
+    )
+    db_account = None
+    if str(account_id).isdecimal() and len(str(account_id)) < 19:
+        db_account = account_service.get_account(db, account_id=int(account_id))
+
+    if db_user and db_account and db_account.user_id == db_user.id:
+        return db_account
 
     logger.warning(f"User {telegram_user.id} asked for account {account_id!r}")
     return None
+
+
+def auto_renew_state(telegram_user, account_id: int) -> Optional[bool]:
+    """True on, False can be offered, None no button."""
+    with GetDB() as db:
+        account = _own_account(db, telegram_user, account_id)
+        if account is None or account.is_test or not auto_renew.enabled(db):
+            return None
+        if account.auto_renew_service_id is not None:
+            return True
+        return False if auto_renew.can_offer(db, account) else None
+
+
+class AutoRenewView(NamedTuple):
+    on: bool
+    offer: bool
+    state: Optional[auto_renew.State]  # of the stored package
+    service_title: Optional[str]
+    charged: bool  # the next three are what will be bought, else the last package
+    service_id: Optional[int]
+    plan: Optional[str]
+    price: int
+    balance: int
+
+
+def auto_renew_view(telegram_user, account_id: int) -> Optional[AutoRenewView]:
+    with GetDB() as db:
+        account = _own_account(db, telegram_user, account_id)
+        if account is None:
+            return None
+        check = auto_renew.check(db, account)
+        offer = auto_renew.can_offer(db, account)
+        stored = account.auto_renew_service_id
+        state = check and check.state
+        if check is None and stored is not None and auto_renew.enabled(db):
+            # check() is silent while a reserve waits, but the page still needs this
+            kept = commerce_service.get_service(db, stored)
+            if kept is None or not kept.enable:
+                state = auto_renew.State.not_sold
+        # the job charges the stored package, also when another was bought last
+        buys = (auto_renew.State.ready, auto_renew.State.low)
+        if account.enable and state in buys:
+            service, charged = check.service, True
+        else:
+            service = auto_renew.last_package(db, account.id)
+            charged = (
+                offer
+                and stored == service.id
+                and auto_renew.price_of(service) <= account.auto_renew_price
+            )
+        return AutoRenewView(
+            on=stored is not None,
+            offer=offer,
+            state=state,
+            service_title=account.service_title,
+            charged=charged,
+            service_id=service and service.id,
+            plan=service and service.name,
+            price=auto_renew.price_of(service) if service else 0,
+            balance=account.user.balance or 0,
+        )
+
+
+def turn_on_own_auto_renew(
+    telegram_user, account_id: int, service_id: int, price: int
+) -> bool:
+    with GetDB() as db:
+        account = _own_account(db, telegram_user, account_id)
+        return bool(account) and auto_renew.turn_on(db, account, service_id, price)
+
+
+def turn_off_own_auto_renew(telegram_user, account_id: int) -> bool:
+    """False only when the service is not the caller's."""
+    with GetDB() as db:
+        account = _own_account(db, telegram_user, account_id)
+        if account is None:
+            return False
+        auto_renew.turn_off(db, account, "customer")
+        return True
 
 
 def replace_account_uuid(account_id: int, uuid_prefix: str) -> Optional[str]:

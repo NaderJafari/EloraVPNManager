@@ -9,6 +9,7 @@ from sqlalchemy import create_engine
 
 import src.activity.models as activity_models
 import src.commerce.models as commerce_models
+import src.config_setting.models as config_setting_models
 import src.topup.audit as audit_models
 import src.topup.flow as flow_models
 import src.users.models as user_models
@@ -25,6 +26,7 @@ TOPUP_TABLES = [
     flow_models.FlowState.__table__,
     audit_models.BonusAuditLog.__table__,
     activity_models.ActivityLog.__table__,
+    config_setting_models.ConfigSetting.__table__,
 ]
 
 

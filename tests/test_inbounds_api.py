@@ -12,6 +12,7 @@ import src.hosts.service as host_service
 import src.inbounds.router as router
 from src.activity.models import ActivityLog
 from src.accounts.models import Account
+from src.commerce.models import Service
 from src.admins.schemas import Admin
 from src.database import Base
 from src.hosts.models import Host, HostZone
@@ -65,6 +66,7 @@ class InboundsApiCase(unittest.TestCase):
             HostZone,
             Host,
             User,
+            Service,
             Account,
             Inbound,
             InboundAddress,

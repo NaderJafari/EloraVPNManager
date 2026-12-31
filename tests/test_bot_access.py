@@ -17,6 +17,7 @@ from src.accounts.models import Account
 from src.activity.models import ActivityLog
 from src.commerce import router as commerce_router
 from src.commerce.schemas import PaymentCreate
+from src.config_setting.models import ConfigSetting
 from src.database import Base
 from src.telegram import utils
 from tests.topup_db import make_engine
@@ -59,7 +60,13 @@ class BotAccessTest(unittest.TestCase):
     def setUp(self):
         engine = create_engine("sqlite:///:memory:")
         Base.metadata.create_all(
-            engine, tables=[User.__table__, Account.__table__, ActivityLog.__table__]
+            engine,
+            tables=[
+                User.__table__,
+                Account.__table__,
+                ActivityLog.__table__,
+                ConfigSetting.__table__,
+            ],
         )
         self.db = sessionmaker(bind=engine)()
         for uid in (1, 2):

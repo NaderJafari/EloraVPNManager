@@ -37,6 +37,7 @@ ANY_ADMIN = {
     "DELETE /api/accounts/{account_id}",
     "GET /api/accounts/{account_id}",
     "PUT /api/accounts/{account_id}",
+    "DELETE /api/accounts/{account_id}/auto_renew",
     "POST /api/accounts/{account_id}/reset_traffic",
     "GET /api/accounts/{account_id}/used_traffic",
     "GET /api/admin/me",

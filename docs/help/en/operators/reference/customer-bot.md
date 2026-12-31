@@ -29,6 +29,9 @@ It shows the status, the plan, the reserve, the end date, the time and data left
 | «↩️ لغو بسته رزرو» (cancel the reserve) | Cancels the reserve and returns its price to the balance |
 | «🔗 تعویض لینک اشتراک» (replace the link) | Makes a new link. The old link and every device that uses it stop working |
 | «✏️ تغییر نام سرویس» (rename) | Gives the service a name of 1 to 40 characters |
+| «🔁 تمدید خودکار» (automatic renewal), with «روشن» (on) or «خاموش» (off) | Turns automatic renewal on or off. Shown only when the [setting](settings.md) is on, never for a test account. To turn it on, the service must be on and its last package still sold |
+
+The message that a purchase is ready can also have a «🔁 تمدید خودکار» button. Reminders and end messages of a service with automatic renewal on have their own texts and buttons. See [Settings](settings.md).
 
 ## Buying
 

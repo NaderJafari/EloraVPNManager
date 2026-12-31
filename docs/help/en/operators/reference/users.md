@@ -36,6 +36,7 @@ At the top of the list, **New user** adds a customer and **Message several users
 - The Telegram username at the top opens the chat with the customer. The chat ID is beside it.
 - **Edit** changes the fields below.
 - **Renew**, **Sell a reserve** and **Copy link** stand beside each account of the customer.
+- **Automatic renewal** in the **Time left** column of an account means that the customer turned it on. It is shown also while the [setting](settings.md) is off.
 - **Statement** lists every change of the balance.
 - **New order** sells a plan to this customer.
 - **New account** makes an account without an order. No money is taken.

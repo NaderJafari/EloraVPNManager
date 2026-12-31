@@ -100,7 +100,8 @@ const Accounts = ({ accounts, orders, onSell }) => {
                 {account.data_limit > 0 && <Bar percent={account.used_traffic_percent} />}
               </td>
               <td data-label={t('Time left')}>
-                {!account.enable && <Chip>{t('Off')}</Chip>} {timeLeft(account).text}
+                {!account.enable && <Chip>{t('Off')}</Chip>} {timeLeft(account).text}{' '}
+                {account.auto_renew_service_id != null && <Chip>{t('Automatic renewal')}</Chip>}
               </td>
               <td data-label={t('Zone')}>
                 <bdi>{zones.find(({ id }) => id === account.host_zone_id)?.name}</bdi>

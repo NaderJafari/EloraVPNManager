@@ -19,6 +19,7 @@ from src.accounts.models import Account
 from src.auto_message.models import AutoMessage, AutoMessageSend
 from src.auto_message.schemas import AutoMessageKind
 from src.campaign.segments import reachable_condition
+from src.commerce import auto_renew
 from src.commerce.models import Order
 from src.commerce.schemas import OrderStatus
 from src.discount.rules import PURCHASE_STATUSES, past_purchase
@@ -75,6 +76,10 @@ def _no_purchase():
 
 
 def _renew_early(db: Session, days: int, now: datetime) -> List[Match]:
+    # these are renewed from the balance, so there is nothing to renew early
+    not_renewing = (
+        [Account.auto_renew_service_id.is_(None)] if auto_renew.enabled(db) else []
+    )
     rows = (
         db.query(
             Account.id,
@@ -85,6 +90,7 @@ def _renew_early(db: Session, days: int, now: datetime) -> List[Match]:
         )
         .join(User, User.id == Account.user_id)
         .filter(
+            *not_renewing,
             reachable_condition(),
             active_account_condition(now),
             Account.expired_at > now,

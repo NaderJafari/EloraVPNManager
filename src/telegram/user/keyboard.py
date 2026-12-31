@@ -3,7 +3,7 @@ from urllib.parse import urlsplit
 
 from telebot import types  # noqa
 
-from src import config
+from src import config, messages as texts
 from src.accounts.models import Account
 from src.telegram import utils
 from src.telegram.user import captions, discount_messages, messages
@@ -203,7 +203,11 @@ class BotUserKeyboard:
         return keyboard
 
     @staticmethod
-    def my_account(account: Account, has_reserved_service: bool = False):
+    def my_account(
+        account: Account,
+        has_reserved_service: bool = False,
+        auto_renew: Optional[bool] = None,
+    ):
         keyboard = types.InlineKeyboardMarkup()
 
         keyboard.add(
@@ -229,6 +233,16 @@ class BotUserKeyboard:
                 types.InlineKeyboardButton(
                     text=messages.BTN_CANCEL_RESERVE,
                     callback_data=f"cancel_reserve:{account.id}",
+                )
+            )
+
+        if auto_renew is not None:
+            keyboard.add(
+                types.InlineKeyboardButton(
+                    text=texts.AUTO_RENEW_BUTTON.format(
+                        state="روشن" if auto_renew else "خاموش"
+                    ),
+                    callback_data=f"auto_renew:{account.id}",
                 )
             )
 

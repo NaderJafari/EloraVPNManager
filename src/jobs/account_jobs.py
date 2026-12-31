@@ -14,6 +14,7 @@ from src.accounts.service import (
     remove_account,
     get_account_by_email,
 )
+from src.commerce import auto_renew
 from src.commerce.service import get_reserved_order
 from src.database import GetDB
 from src.hosts.service import get_host
@@ -52,6 +53,7 @@ from src.messages import (
     REMOVAL_WARNING_NOTIFICATION,
     USER_NOTIFICATION_ACCOUNT_EXPIRED_RESERVE,
 )
+from src.notification.auto_renew import ended
 from src.notification.models import Notification
 from src.notification.schemas import (
     NotificationCreate,
@@ -671,6 +673,12 @@ def _expired_keyboard(db, account: Account):
     return None if get_reserved_order(db, account.id) else renew_keyboard(account)
 
 
+def _end_notice(db, account: Account, renewal: Optional[auto_renew.Check], due: str):
+    if renewal is not None:
+        return ended(account, renewal, due)
+    return _expired_message(db, account, due), _expired_keyboard(db, account)
+
+
 def _mark_ban(db, account: Account, banned: bool, still) -> bool:
     """Set the ban mark only if the row is `still` as it was read: a refund may
     have turned the service off for good since."""
@@ -685,6 +693,7 @@ def _apply_or_lift_ban(db, account: Account, banned_users: Dict[int, User]) -> b
     """Turn a banned customer's service off (marked), or back on once the ban is lifted.
 
     Returns True when the service is banned and the expiry checks must not run.
+    Turning it back on is not committed here: the caller saves it.
     """
     user = account.user
     if user is not None and user.banned:
@@ -714,11 +723,13 @@ def _apply_or_lift_ban(db, account: Account, banned_users: Dict[int, User]) -> b
             summary=f"Account {account.email} enabled",
             details={"reason": "ban lifted"},
         )
-        update_account_status(db=db, db_account=account, enable=True)
+        account.enable = True
+        account.modified_at = datetime.utcnow()
     return False
 
 
 def _review_account(db, account: Account, now: float, banned_users: Dict[int, User]):
+    marked = account.disabled_by_ban
     if _apply_or_lift_ban(db, account, banned_users):
         return
 
@@ -726,7 +737,20 @@ def _review_account(db, account: Account, now: float, banned_users: Dict[int, Us
     if account.expired_at:
         account_expire_time = account.expired_at.timestamp()
 
-    if (0 < account_expire_time <= now) and account.enable:
+    time_over = 0 < account_expire_time <= now
+    data_over = (account.used_traffic or 0) >= (account.data_limit or 0) > 0
+
+    renewal = None
+    # one that ended during a ban is saved as on and off at once, and never charged
+    if (time_over or data_over) and account.enable and not marked:
+        # before the service is turned off: a stop in between leaves a paid order
+        renewal = auto_renew.charge(db, account)
+        if renewal is None and not (account.enable and auto_renew.has_ended(account)):
+            # extended, refunded or turned off since the job read it
+            db.rollback()
+            return
+
+    if time_over and account.enable:
         logger.info("Account has been expired due to expired time.")
         logger.info(f"Account id: {account.id}")
         logger.info(f"Account email: {account.email}")
@@ -742,15 +766,16 @@ def _review_account(db, account: Account, now: float, banned_users: Dict[int, Us
         )
         update_account_status(db=db, db_account=account, enable=False)
 
+        message, keyboard = _end_notice(db, account, renewal, captions.EXPIRE_TIME)
         _send_notification(
             db=db,
             db_user=account.user,
-            message=_expired_message(db, account, captions.EXPIRE_TIME),
+            message=message,
             type_=NotificationType.account,
-            keyboard=_expired_keyboard(db, account),
+            keyboard=keyboard,
         )
 
-    elif account.used_traffic >= account.data_limit > 0 and account.enable:
+    elif data_over and account.enable:
         logger.info("Account has been expired due to exceeded Data limit usage.")
         logger.info(f"Account id: {account.id}")
         logger.info(f"Account email: {account.email}")
@@ -767,13 +792,19 @@ def _review_account(db, account: Account, now: float, banned_users: Dict[int, Us
         )
         update_account_status(db=db, db_account=account, enable=False)
 
+        message, keyboard = _end_notice(
+            db, account, renewal, captions.EXCEEDED_DATA_LIMIT
+        )
         _send_notification(
             db=db,
             db_user=account.user,
-            message=_expired_message(db, account, captions.EXCEEDED_DATA_LIMIT),
+            message=message,
             type_=NotificationType.account,
-            keyboard=_expired_keyboard(db, account),
+            keyboard=keyboard,
         )
+
+    elif marked:
+        db.commit()  # the ban is lifted
 
 
 def review_accounts():
@@ -784,7 +815,14 @@ def review_accounts():
         banned_users: Dict[int, User] = {}  # one note per customer, not per service
         # ids only: the rows are loaded one by one, so a deleted row cannot
         # break the error log (its id is already known)
-        account_ids = [row.id for row in get_accounts(db=db, return_with_count=False)]
+        account_ids = [
+            row.id
+            for row in sorted(
+                get_accounts(db=db, return_with_count=False),
+                # the one that ended first is renewed first from a shared balance
+                key=lambda row: (row.expired_at or datetime.max, row.id),
+            )
+        ]
         for account_id in account_ids:
             try:
                 account = (
