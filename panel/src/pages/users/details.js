@@ -22,6 +22,7 @@ import { Loaded } from 'ui/Record';
 import { useZones } from 'ui/pickers';
 import { useTitle } from 'ui/title';
 import { UserState } from './list';
+import SettleDebt, { SettleButton } from './SettleDebt';
 import UserForm from './UserForm';
 
 const SHOWN = 4;
@@ -201,6 +202,7 @@ const Details = ({ user }) => {
         </Button>
         <Button onClick={() => setOpen('account')}>{t('New account')}</Button>
         <Button onClick={() => setOpen('money')}>{t('Add or take money')}</Button>
+        <SettleButton user={user} onClick={() => setOpen('settle')} />
         <Button onClick={() => setOpen('message')}>{t('Send notification')}</Button>
         <Button to={`/users/${user.id}/statement`}>{t('Statement')}</Button>
         <Button onClick={() => setOpen('edit')}>{t('Edit')}</Button>
@@ -290,6 +292,7 @@ const Details = ({ user }) => {
       )}
       {open === 'account' && <AccountForm customer={user} onClose={close} />}
       {open === 'money' && <TransactionForm customer={user} onClose={close} />}
+      {open === 'settle' && <SettleDebt user={user} onClose={close} />}
       {open === 'message' && <NotificationForm customer={user} onClose={close} />}
       {open === 'edit' && <UserForm user={user} onClose={close} />}
       {open === 'delete' && (
