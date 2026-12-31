@@ -140,7 +140,7 @@ def check(db: Session, account: Account) -> Optional[Check]:
         state = State.not_sold
     elif price > accepted:
         state = State.price_up
-    elif price > (account.user.balance or 0):
+    elif price and price > (account.user.balance or 0):  # free needs no balance
         state = State.low
         missing = price - (account.user.balance or 0)
     else:

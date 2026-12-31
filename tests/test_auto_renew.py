@@ -183,6 +183,9 @@ class AutoRenewTest(AutoRenewCase):
         found = self.check_after(User, self.user.id, balance=150)
         self.assertEqual((found.state, found.missing), (State.low, 250))
 
+        found = self.check_after(User, self.user.id, balance=-150)
+        self.assertEqual((found.state, found.missing), (State.low, 550))
+
         found = self.check_after(Service, self.gold.id, price=600)
         self.assertEqual(
             (found.state, found.price, found.accepted), (State.price_up, 500, 400)

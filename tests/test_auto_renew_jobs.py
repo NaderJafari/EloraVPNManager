@@ -148,6 +148,17 @@ class ReviewTest(AutoRenewCase):
         self.review()
         self.assertEqual((self.paid_orders(), self.balance()), (1, 700))
 
+    def test_a_free_package_renews_with_a_balance_below_zero(self):
+        self.gold.discount = self.gold.price
+        self.on(self.account, price=0)
+        self.set_balance(-150)
+        self.end(self.account)
+        self.review()
+        order = get_reserved_order(self.db, self.account.id)
+        self.assertEqual((order.service_id, order_price(order)), (self.gold.id, 0))
+        self.assertEqual((self.paid_orders(), self.balance()), (1, -150))
+        self.assertEqual(self.reasons(), [])
+
     def test_a_topup_during_the_run_counts(self):
         self.set_balance(0)
         loaded = self.job.get(User, self.user.id)
