@@ -41,7 +41,7 @@ The service is delivered within about a minute. There is no online payment. Cust
 
 ## The history
 
-«📜 سوابق حساب» (account history) in the profile shows the last 10 balance changes, orders and payments. A rejected payment shows your reason.
+«📜 سوابق حساب» (account history) in the profile shows the last 10 balance changes, orders and payments. A rejected payment shows your reason. When you use **Settle debt**, the customer gets one message with the amount and the new balance, and the payments stand here on the days of their orders.
 
 ## Rules and limits
 
