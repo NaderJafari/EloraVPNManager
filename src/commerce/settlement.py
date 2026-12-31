@@ -7,7 +7,7 @@ of the charge it pays. The payment row and the activity log keep the real day.
 from datetime import datetime
 from typing import List, Optional
 
-from sqlalchemy import case, func
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from src import messages
@@ -61,6 +61,8 @@ def _taken_by_hand(db: Session, user_id: int) -> List[dict]:
             Transaction.order_id.is_(None),
             Transaction.payment_id.is_(None),
             Transaction.reverses_transaction_id.is_(None),
+            # an old payment may have lost its record; it is still a payment
+            or_(Transaction.amount < 0, Transaction.type != TransactionType.payment),
         )
         .order_by(Transaction.id.desc())
         .all()

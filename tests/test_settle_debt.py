@@ -137,6 +137,12 @@ class WhichOrdersTest(SettleCase):
         self.book(50, month(3))
         self.assertEqual(self.owed(), ([(1, 100)], 0))
 
+    def test_an_old_payment_without_its_record_is_not_money_given_by_hand(self):
+        self.book(50, month(1), TransactionType.payment)
+        self.sale(1, 100, month(2))
+        self.book(-20, month(3))
+        self.assertEqual(self.owed(), ([(1, 50)], 20))
+
     def test_the_order_of_a_reversed_payment_is_unpaid_again(self):
         self.sale(1, 100, month(1))
         payment = self.top_up(100, month(1), order_id=1)
