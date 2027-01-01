@@ -13,6 +13,7 @@ from telebot.custom_filters import IsReplyFilter
 from telebot.types import ForceReply
 
 from src import config
+from src import messages as texts
 from src.activity.bot import failed, refused
 from src.activity.service import record_now
 from src.campaign.invite import bot_user_name
@@ -1157,7 +1158,9 @@ def account_detail(call: types.CallbackQuery):
             ),
             chat_id=telegram_user.id,
             reply_markup=BotUserKeyboard.my_account(
-                account=account, has_reserved_service=has_reserved_service
+                account=account,
+                has_reserved_service=has_reserved_service,
+                auto_renew=utils.auto_renew_state(telegram_user, account.id),
             ),
             parse_mode="html",
         )
@@ -1193,17 +1196,20 @@ def cancel_reserve_ask(call: types.CallbackQuery):
         return _reserve_alert(call, messages.CANCEL_RESERVE_STARTING)
 
     service = utils.get_service(order.service_id) if order.service_id else None
+    text = messages.CANCEL_RESERVE_ASK.format(
+        plan=html.escape(
+            (service.name if service else None)
+            or account.service_title
+            or captions.NO_NAME
+        ),
+        amount=f"{utils.get_reserve_refund(order):,}",
+    )
+    if utils.auto_renew_state(call.from_user, account.id):
+        text += texts.AUTO_RENEW_STAYS_ON
     bot.edit_message_text(
         message_id=call.message.message_id,
         chat_id=call.from_user.id,
-        text=messages.CANCEL_RESERVE_ASK.format(
-            plan=html.escape(
-                (service.name if service else None)
-                or account.service_title
-                or captions.NO_NAME
-            ),
-            amount=f"{utils.get_reserve_refund(order):,}",
-        ),
+        text=text,
         reply_markup=BotUserKeyboard.cancel_reserve_confirm(account.id, order.id),
         parse_mode="html",
     )

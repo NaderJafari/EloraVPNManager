@@ -27,6 +27,7 @@ The tabs show only enabled or only disabled plans.
 - When a plan has several zones, a renewal stays in the zone of the account if the plan still has that zone, even when the zone is full. Otherwise the account moves to a random zone of the plan with free room. A new account also goes to a random zone with free room.
 - A plan with orders cannot be deleted. Turn off **Enabled** instead.
 - A new price or duration applies to new orders. Orders that already exist keep theirs. There is one exception: a new account gets the data size the plan has when the order is delivered.
+- Fewer days, less data or a lower IP limit turns off [automatic renewal](settings.md) for every customer who had it on for this plan. While the setting is on, each of them gets a message. For the data and the IP limit 0 means unlimited, so a change from 0 to a number also counts.
 - If the discount is larger than the price, the plan is free.
 - The bot offers at most 20 enabled plans, the shortest ones first. The free test counts as one of the 20.
 

@@ -30,6 +30,8 @@ Each of these adds at least one transaction. Transactions are never changed or d
 
 A balance below zero is a debt. It happens only when an admin allows it on an order, takes money by hand, or reverses a payment that was already spent. In the bot a customer can only buy what the balance covers.
 
+When the customer has paid everything, press **Settle debt** in the list of users or on the page of the customer. It records one payment for each unpaid order, on the day of that order.
+
 ## An example with invented numbers
 
 1. Sara sends 500,000 and an admin approves it. The balance is 500,000.

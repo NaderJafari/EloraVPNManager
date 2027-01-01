@@ -35,6 +35,7 @@ Each message also shows how many customers match now, and for the last 30 days a
 - The rules of the offer count too. A customer who cannot use the code gets no message.
 - A customer who blocked the bot or deleted their Telegram account gets no message, until they use the bot again.
 - **Renew early** is sent at most once in 7 days for each service. That customer does not also get the ordinary three-day reminder for the same end date.
+- While [automatic renewal](settings.md) is on, **Renew early** skips every service whose customer turned it on, also when the balance is too low.
 - **Test to paid** is sent once to each customer, and only for tests that ended in the last 30 days. It needs a free test service in the settings.
 - **Win back** is sent at most 3 times after the last purchase.
 - **Test to paid** and **Win back** are sent every hour from 10:00 to 21:00, Tehran time. **Renew early** goes with the expiry reminders, by default every 3 hours, day and night.

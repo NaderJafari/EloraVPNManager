@@ -36,6 +36,10 @@ Do this when someone else has your link. The service must be on.
 
 The old link stops working after a few minutes, on your own devices too. The new link can also take a few minutes to connect. Your data and time do not change.
 
+## Automatic renewal
+
+The button «🔁 تمدید خودکار» (automatic renewal) in the page of a service says «روشن» (on) or «خاموش» (off). Press it to open the page where you turn it on or off. Read [Renew or reserve](renew.md) first: it says when money is taken from your balance.
+
 ## See your history
 
 1. Press «👤 پروفایل من» (my profile), then «📜 سوابق حساب» (account history). It opens with your balance changes.

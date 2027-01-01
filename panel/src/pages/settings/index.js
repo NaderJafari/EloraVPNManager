@@ -9,6 +9,7 @@ import { Loaded } from 'ui/Record';
 import { Tabs } from 'ui/Tabs';
 import AccountsTab from './accounts';
 import ActivityLog from './ActivityLog';
+import AutoRenew from './AutoRenew';
 import Basic from './Basic';
 import Certificate from './Certificate';
 import InviteFriends from './InviteFriends';
@@ -18,6 +19,7 @@ const TABS = [
   ['/settings', m('Basic')],
   ['/settings?tab=commerce', m('Payment accounts')],
   ['/settings?tab=telegram', m('Telegram Bot')],
+  ['/settings?tab=renewal', m('Automatic renewal')],
   ['/settings?tab=invite', m('Invite Friends')],
   ['/settings?tab=activity', m('Activity Log')],
   ['/settings?tab=ssl', m('SSL')]
@@ -120,6 +122,11 @@ const Settings = () => {
         </div>
       )}
       {current === '/settings?tab=commerce' && <AccountsTab />}
+      {current === '/settings?tab=renewal' && (
+        <div className="narrow">
+          <AutoRenew />
+        </div>
+      )}
       {current === '/settings?tab=activity' && (
         <div className="narrow">
           <ActivityLog />

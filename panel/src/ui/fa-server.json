@@ -148,7 +148,11 @@
   "Account id": "شمارهٔ اکانت",
   "Account link replaced": "لینک اکانت عوض شد",
   "Account renamed": "نام اکانت عوض شد",
+  "Account renewed automatically": "اکانت خودکار تمدید شد",
   "Account traffic reset": "مصرف اکانت صفر شد",
+  "Automatic renewal not done": "تمدید خودکار انجام نشد",
+  "Automatic renewal turned on": "تمدید خودکار روشن شد",
+  "Automatic renewal turned off": "تمدید خودکار خاموش شد",
   "Admin signed in": "مدیر وارد شد",
   "Alerted": "هشدار داده شد",
   "Alpn": "ALPN",
@@ -370,5 +374,7 @@
   "Link deleted": "لینک حذف شد",
   "Link copied": "لینک کپی شد",
   "Link switched to x-ui": "لینک پیرو x-ui شد",
-  "Link id": "شمارهٔ لینک"
+  "Link id": "شمارهٔ لینک",
+  "Debt settled": "تسویهٔ بدهی",
+  "The debt changed. Check the new amounts and confirm again": "بدهی تغییر کرده است. مبلغ‌های تازه را ببینید و دوباره تأیید کنید"
 }

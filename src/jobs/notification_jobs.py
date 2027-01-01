@@ -13,8 +13,10 @@ from src.accounts.service import (
 )
 from src.auto_message import service as auto_service
 from src.auto_message.schemas import AutoMessageKind
+from src.commerce import auto_renew
 from src.commerce.service import get_reserved_order
 from src.database import GetDB
+from src.notification.auto_renew import reminder
 from src.notification.schemas import (
     UNREACHABLE_DETAIL,
     NotificationUsedTrafficLevel,
@@ -75,24 +77,39 @@ def percent_used_traffic_notification_job(min_percent: int, max_percent: int):
 
                 # a paid reserve renews it; not recorded, so a later cancel brings it back
                 if count == 0 and not get_reserved_order(db, account.id):
+                    service_title = html.escape(
+                        account.service_title or captions.NO_NAME
+                    )
+                    renewal = auto_renew.check(db, account)
+                    if renewal is not None:
+                        message, keyboard = reminder(
+                            account,
+                            renewal,
+                            common_messages.AUTO_RENEW_LEAD_DATA.format(
+                                percent=min_percent,
+                                service_title=service_title,
+                                account_email=account.email,
+                            ),
+                        )
+                    else:
+                        message = messages.USED_TRAFFIC_NOTIFICATION.format(
+                            admin_id=config.TELEGRAM_ADMIN_USER_NAME,
+                            account_email=account.email,
+                            service_title=service_title,
+                            used_traffic_percent=min_percent,
+                        )
+                        keyboard = renew_keyboard(account)
                     db_notification = create_notification(
                         db=db,
                         db_user=account.user,
                         db_account=account,
                         notification=NotificationCreate(
                             user_id=account.user.id,
-                            message=messages.USED_TRAFFIC_NOTIFICATION.format(
-                                admin_id=config.TELEGRAM_ADMIN_USER_NAME,
-                                account_email=account.email,
-                                service_title=html.escape(
-                                    account.service_title or captions.NO_NAME
-                                ),
-                                used_traffic_percent=min_percent,
-                            ),
+                            message=message,
                             level=level.value,
                             approve=True,
                             type=NotificationType.used_traffic,
-                            keyboard=renew_keyboard(account),
+                            keyboard=keyboard,
                         ),
                     )
                     # utils.send_approval_message(account, db_notification)
@@ -154,7 +171,19 @@ def days_to_expire_notification_job(
                     service_title = html.escape(
                         account.service_title or captions.NO_NAME
                     )
-                    if last_day:
+                    keyboard = renew_keyboard(account)
+                    renewal = auto_renew.check(db, account)
+                    if renewal is not None:
+                        message, keyboard = reminder(
+                            account,
+                            renewal,
+                            common_messages.AUTO_RENEW_LEAD_DAYS.format(
+                                days="یک" if last_day else max_days,
+                                service_title=service_title,
+                                account_email=account.email,
+                            ),
+                        )
+                    elif last_day:
                         message = (
                             common_messages.EXPIRE_TIME_LAST_DAY_NOTIFICATION.format(
                                 service_title=service_title, account_email=account.email
@@ -176,7 +205,7 @@ def days_to_expire_notification_job(
                             approve=True,
                             level=level.value,
                             type=NotificationType.expire_time,
-                            keyboard=renew_keyboard(account),
+                            keyboard=keyboard,
                         ),
                     )
 

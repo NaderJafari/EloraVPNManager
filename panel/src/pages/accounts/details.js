@@ -74,6 +74,8 @@ const Details = ({ account }) => {
   const orders = useGet('orders', { account_id: account.id, sort: '-created' }).data?.orders;
   const zone = useZones().find(({ id }) => id === account.host_zone_id);
   const reserve = orders?.find(waitsAsReserve);
+  // not the price: 0 is one, and a deleted service leaves it behind
+  const renews = account.auto_renew_service_id != null;
 
   const remove = () =>
     HttpService()
@@ -90,6 +92,10 @@ const Details = ({ account }) => {
         notify(t('The used traffic is 0 again.'));
         refreshAll();
       });
+  const stopRenewal = () =>
+    HttpService()
+      .delete(`accounts/${account.id}/auto_renew`)
+      .then(() => refreshAll());
 
   return (
     <>
@@ -126,6 +132,9 @@ const Details = ({ account }) => {
             <Button to={`/accounts/${account.id}/usage`}>{t('Usage')}</Button>
             <Button onClick={() => setOpen('edit')}>{t('Edit')}</Button>
             <Button onClick={() => setOpen('reset')}>{t('Reset traffic')}</Button>
+            {renews && (
+              <Button onClick={() => setOpen('renewal')}>{t('Turn off automatic renewal')}</Button>
+            )}
             <Button kind="del" onClick={() => setOpen('delete')}>
               {t('Delete')}
             </Button>
@@ -169,6 +178,7 @@ const Details = ({ account }) => {
                 ],
                 [t('Started'), when(account.started_at)],
                 [t('Ends'), when(account.expired_at)],
+                renews && [t('Automatic renewal'), num(account.auto_renew_price)],
                 [t('Created'), when(account.created_at)],
                 [t('Changed'), when(account.modified_at)]
               ]}
@@ -181,6 +191,16 @@ const Details = ({ account }) => {
       {open === 'reset' && (
         <Confirm title={t('Reset traffic')} ok={t('Reset traffic')} run={reset} onClose={close}>
           {t('The used traffic of this account goes back to 0. The end date does not change.')}
+        </Confirm>
+      )}
+      {open === 'renewal' && (
+        <Confirm
+          title={t('Turn off automatic renewal')}
+          ok={t('Turn off automatic renewal')}
+          run={stopRenewal}
+          onClose={close}
+        >
+          {t('The customer gets a message. Only the customer can turn it on again.')}
         </Confirm>
       )}
       {open === 'delete' && (

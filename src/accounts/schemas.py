@@ -102,6 +102,9 @@ class AccountResponse(AccountBase):
     subscription_url: str
     # these columns allow NULL; AccountInput checks what is written
     data_limit: Optional[int] = None
+    # not in AccountBase: the panel sends whole accounts back, and only the bot turns it on
+    auto_renew_service_id: Optional[int] = None
+    auto_renew_price: Optional[int] = None
 
     @property
     def is_test(self) -> bool:

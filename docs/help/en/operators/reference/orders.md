@@ -60,6 +60,7 @@ The tabs filter by status. The search box finds an order by its ID, customer, ac
 - A refund turns the service off. It stays as it is only if it is already off, or if a later order runs on it. If the account has a reserve, the reserve then starts. The order keeps the status **Completed**.
 - To return money and keep the service on, use an adjustment on the **Transactions** page.
 - Orders cannot be deleted.
+- [Automatic renewal](settings.md) makes an ordinary paid order for the account, paid from the balance.
 
 ## Related pages
 

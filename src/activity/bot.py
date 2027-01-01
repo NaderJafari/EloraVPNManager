@@ -43,6 +43,9 @@ BUTTONS: Dict[str, Tuple[str, ...]] = {
     "replace_link_ok": _ACCOUNT,
     "account_detail": _ACCOUNT,
     "cancel_reserve": _ACCOUNT,
+    "auto_renew": _ACCOUNT,
+    "auto_renew_off": _ACCOUNT,
+    "auto_renew_ok": ("account_id", "service_id", "price"),
     "dc:renew": _ACCOUNT,
     "buy_service_step_1": _SERVICE_ACCOUNT,
     "buy_service_step_2": _SERVICE_ACCOUNT,
@@ -108,7 +111,7 @@ def _describe_button(data: Optional[str]) -> Tuple[str, str, dict]:
         number = _number(text)
         if number is not None:
             (fields if meaning in COLUMNS else details)[meaning] = number
-            summary += f", {meaning[:-3].replace('_', ' ')} {number}"
+            summary += f", {meaning.removesuffix('_id').replace('_', ' ')} {number}"
     return "bot.button", summary, {**fields, "details": details}
 
 

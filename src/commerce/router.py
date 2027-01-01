@@ -49,6 +49,9 @@ from src.commerce.schemas import (
     TransactionResponse,
     ManualTransactionCreate,
     ReasonRequest,
+    DebtSettle,
+    SettlementPreview,
+    SettlementResponse,
     CorrectionPreview,
     TransactionsResponse,
     TransactionType,
@@ -59,6 +62,7 @@ from src.commerce.schemas import (
     PaymentAccountsResponse,
     PaymentAccountCreate,
 )
+from src.commerce.settlement import get_settlement, settle_debt
 from src.database import get_db
 from src.exc import EloraApplicationError
 from src.utils.dates import naive_utc
@@ -882,6 +886,60 @@ def get_user_statement(
         raise HTTPException(status_code=404, detail="User not found")
 
     return get_statement(db, db_user, *_report_period(start_date, end_date))
+
+
+@transaction_router.get(
+    "/users/{user_id}/settlement",
+    tags=["Transaction"],
+    response_model=SettlementPreview,
+)
+def preview_settle_debt(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.get_current),
+):
+    """The orders the customer's debt belongs to, and what is unpaid on each."""
+    db_user = user_service.get_user(db, user_id)
+    if not db_user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    return get_settlement(db, db_user)
+
+
+@transaction_router.post(
+    "/users/{user_id}/settlement",
+    tags=["Transaction"],
+    response_model=SettlementResponse,
+)
+def settle_user_debt(
+    user_id: int,
+    payload: DebtSettle,
+    db: Session = Depends(get_db),
+    admin: Admin = Depends(Admin.get_current),
+):
+    """Record one payment for each unpaid order, on the day the order was charged."""
+    db_user = user_service.get_user(db, user_id)
+    if not db_user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    db_payment_account = None
+    if payload.payment_account_id:
+        db_payment_account = commerce_service.get_payment_account(
+            db, payload.payment_account_id
+        )
+        if not db_payment_account:
+            raise HTTPException(status_code=404, detail="Payment account not found")
+
+    try:
+        return settle_debt(
+            db=db,
+            db_user=db_user,
+            data=payload,
+            db_payment_account=db_payment_account,
+            admin=admin.username,
+        )
+    except EloraApplicationError as error:
+        raise HTTPException(status_code=409, detail=error.message())
 
 
 @transaction_router.get(

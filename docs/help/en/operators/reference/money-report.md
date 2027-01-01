@@ -30,7 +30,7 @@ A dash under **By** means that the customer, the system, or an admin from before
 
 ## Rules and limits
 
-- An amount counts on the day it was booked in the panel, not on the day the customer paid.
+- An amount counts on the day it was booked in the panel, not on the day the customer paid. Only the payments of **Settle debt** count on the day of their order, so they change past months.
 - A reversed payment lowers **Received** on the day of the reversal. The day it was first booked stays as it was.
 - Days are Tehran days for every admin, so everyone sees the same totals. The times in the statement follow the time zone in your profile.
 - A warning at the top means that a balance does not match the transactions of that customer. The report uses the transactions. Open the statement to see the difference.

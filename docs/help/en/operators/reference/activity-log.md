@@ -24,6 +24,8 @@ There are three tabs:
 | **Bot activity** | Every message and every button press in the customer bot |
 | **All** | Both |
 
+[Automatic renewal](settings.md) writes four events: **Automatic renewal turned on**, **Automatic renewal turned off**, **Account renewed automatically** and **Automatic renewal not done**. Open a turned off or not done entry to see its reason. **Automatic renewal not done** is always **Failed**, also for a low balance.
+
 ## Actions
 
 - **Search.** Type one or more words. An entry is found when each of your words is the start of a word in its description, its reason, or the name or Telegram username of the customer. Persian and English digits count as the same, and so do the Persian and Arabic forms of a letter. Write an amount with or without commas.

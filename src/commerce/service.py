@@ -458,8 +458,36 @@ def create_service(db: Session, service: ServiceCreate):
     return db_service
 
 
+def _is_smaller(db_service: Service, modify: ServiceCreate) -> bool:
+    # 0 or NULL is unlimited for the two limits, but 0 days ends at once
+    return (modify.duration or 0) < (db_service.duration or 0) or any(
+        0 < (getattr(modify, name) or 0) < (getattr(db_service, name) or math.inf)
+        for name in ("data_limit", "ip_limit")
+    )
+
+
 def update_service(db: Session, db_service: Service, modify: ServiceCreate):
     before = snapshot("service", db_service)
+    notices = []
+    if _is_smaller(db_service, modify):
+        # not at the top: both import this module
+        from src.commerce.auto_renew import enabled, package_smaller
+        from src.telegram.user import captions
+
+        notices = [
+            (
+                account.user,
+                messages.AUTO_RENEW_PACKAGE_SMALLER.format(
+                    plan=html.escape(db_service.name or captions.NO_NAME),
+                    service_title=html.escape(
+                        account.service_title or captions.NO_NAME
+                    ),
+                ),
+            )
+            for account in package_smaller(db, db_service.id)
+        ]
+        if not enabled(db):
+            notices = []  # the bot has no button to turn it on again
     db_service.host_zones = []
 
     for host_zone_id in modify.host_zone_ids:
@@ -479,6 +507,8 @@ def update_service(db: Session, db_service: Service, modify: ServiceCreate):
     if changes:
         _record_service(db, "service.edited", db_service, changes)
     db.commit()
+    for db_user, message in notices:
+        _send_notification(db, db_user, message, NotificationType.account)
     db.refresh(db_service)
 
     return db_service
@@ -854,6 +884,10 @@ def complete_order(
         account_id=account_id,
         details={"by_hand": by_hand},
     )
+    # not at the top: auto_renew imports this module
+    from src.commerce.auto_renew import package_changed
+
+    package_changed(db, account_id, db_order.service_id)
     db.commit()
     if by_hand:
         logger.info(f"Order {db_order.id} completed by {admin or 'unknown'}")
@@ -1395,6 +1429,11 @@ def _completion_notice(db: Session, db_order: Order, db_user: User, title: str):
             (messages.ORDER_COMPLETE_GUIDE_BUTTON, "help_links"),
             (messages.ORDER_COMPLETE_DETAIL_BUTTON, f"account_detail:{account.id}"),
         ]
+        # lazy: auto_renew imports this module
+        from src.commerce import auto_renew
+
+        if account.auto_renew_service_id is None and auto_renew.can_offer(db, account):
+            buttons.append((messages.BTN_AUTO_RENEW, f"auto_renew:{account.id}"))
         keyboard = [[{"text": t, "callback_data": c}] for t, c in buttons]
         return message, keyboard
     except Exception:
