@@ -232,6 +232,8 @@ def update_user(db: Session, db_user: User, modify: UserModify):
     db_user.first_name = modify.first_name
     db_user.last_name = modify.last_name
     db_user.description = modify.description
+    if db_user.telegram_chat_id != modify.telegram_chat_id:
+        db_user.telegram_unreachable_at = None  # it was about the old chat
     db_user.telegram_chat_id = modify.telegram_chat_id
     db_user.telegram_username = modify.telegram_username
     db_user.phone_number = modify.phone_number

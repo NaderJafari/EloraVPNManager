@@ -18,6 +18,7 @@ from src.commerce.service import get_reserved_order
 from src.database import GetDB
 from src.notification.auto_renew import reminder
 from src.notification.schemas import (
+    UNREACHABLE_DETAIL,
     NotificationUsedTrafficLevel,
     NotificationCreate,
     NotificationType,
@@ -34,6 +35,7 @@ from src.notification.service import (
 from src.telegram import utils
 from src.telegram.user import captions, messages
 from src.telegram.user.keyboard import BotUserKeyboard
+from src.users.reachable import set_reachable
 from src.users.service import get_user
 from src.utils.telebot import KeyboardFactory
 
@@ -268,7 +270,16 @@ def process_pending_notifications():
                     # rate limited: leave the rest pending for the next run
                     break
 
-                if result == utils.SEND_FAILED:
+                if db_notification.details == UNREACHABLE_DETAIL:
+                    db_notification.details = None  # from an earlier try
+                if result == utils.SEND_UNREACHABLE:
+                    set_reachable(db, db_user.telegram_chat_id, False)
+                    # a removal warning keeps its marker here
+                    db_notification.details = (
+                        db_notification.details or UNREACHABLE_DETAIL
+                    )
+
+                if result in (utils.SEND_FAILED, utils.SEND_UNREACHABLE):
                     update_status(
                         db=db,
                         db_notification=db_notification,
@@ -277,6 +288,7 @@ def process_pending_notifications():
                     )
                     continue
 
+                set_reachable(db, db_user.telegram_chat_id, True)
                 update_status(
                     db=db,
                     db_notification=db_notification,

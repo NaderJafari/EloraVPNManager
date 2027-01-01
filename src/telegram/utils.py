@@ -119,6 +119,7 @@ def service_detail(account):
 SEND_OK = "ok"
 SEND_RETRY = "retry"
 SEND_FAILED = "failed"
+SEND_UNREACHABLE = "unreachable"
 
 
 def _send_result(error: Exception) -> str:
@@ -129,6 +130,10 @@ def _send_result(error: Exception) -> str:
         code = getattr(error, "error_code", None) or getattr(
             error.result, "status_code", None
         )
+        # Telegram's own answer only: a proxy's 403 page says nothing about the customer
+        if isinstance(error, ApiTelegramException) and code == 403:
+            # blocked the bot, deleted the account, or never opened this bot
+            return SEND_UNREACHABLE
         # rate limited, or Telegram is down. A rare duplicate beats a lost message
         return SEND_RETRY if code in (429, 502, 503) else SEND_FAILED
     # a read timeout may come after Telegram accepted the message: don't resend

@@ -76,7 +76,7 @@ const Details = ({ notification }) => {
                 [t('Level'), num(notification.level)],
                 notification.details && [
                   t('Details'),
-                  <bdi key="details">{notification.details}</bdi>
+                  <bdi key="details">{t(notification.details)}</bdi>
                 ],
                 [t('Created'), when(notification.created_at)],
                 [t('Changed'), when(notification.modified_at)]

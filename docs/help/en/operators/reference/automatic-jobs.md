@@ -45,6 +45,7 @@ An invite reward is counted in points. One point is 1,000 Toman by default (`CLU
 ## Rules and limits
 
 - The work runs inside the panel. When the panel is stopped, nothing is delivered, ended or sent. After a start it goes on where it was.
+- When Telegram says that a customer blocked the bot or deleted their account, the job that sends messages remembers it. Campaigns and auto messages then leave that customer out. Reminders and order messages are still tried.
 - A restart begins the waiting times again. If you restart every few hours, the slow jobs may never run.
 - A server that does not answer is tried again in the next round. Only for turning off a host or an inbound does Elora wait longer after each try, up to an hour.
 - When Elora puts accounts on the servers, it also reads the inbounds of each server, and the address of the node for an inbound on a 3x-ui node. Links that follow x-ui get the new values then, and customers on WireGuard and AmneziaWG get the address that x-ui chose for them. On HTTP, Mixed, Tunnel and TUN Elora only reads the inbound: they have no accounts of customers. While an inbound is missing in 3x-ui, or has another type there, Elora leaves its customers alone.

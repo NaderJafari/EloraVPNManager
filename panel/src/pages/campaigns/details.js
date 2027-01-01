@@ -16,7 +16,7 @@ import Preview from './new/Preview';
 const Details = ({ campaign }) => {
   const [canceling, setCanceling] = useState(false);
   const { id, counts, status } = campaign;
-  const { sent = 0, pending = 0, failed = 0, canceled = 0 } = counts || {};
+  const { sent = 0, pending = 0, failed = 0, canceled = 0, unreachable = 0 } = counts || {};
   const offerId = campaign.discount_offer_id;
   const offer = useGet(offerId ? `discounts/${offerId}` : null).data;
   useTitle(campaign.name);
@@ -75,6 +75,7 @@ const Details = ({ campaign }) => {
                 [t('Sent'), num(sent)],
                 [t('Waiting to be sent'), num(pending)],
                 [t('Failed'), num(failed)],
+                unreachable > 0 && [t('Failed: cannot be reached'), num(unreachable)],
                 [t('Canceled'), num(canceled)],
                 offerId && [
                   t('Discount offer'),

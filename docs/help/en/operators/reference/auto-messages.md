@@ -33,6 +33,7 @@ Each message also shows how many customers match now, and for the last 30 days a
 - To turn a message on, its offer must be active or scheduled.
 - If the offer is later paused, ended or used up, the message stays on but sends nothing. The page tells you why.
 - The rules of the offer count too. A customer who cannot use the code gets no message.
+- A customer who blocked the bot or deleted their Telegram account gets no message, until they use the bot again.
 - **Renew early** is sent at most once in 7 days for each service. That customer does not also get the ordinary three-day reminder for the same end date.
 - While [automatic renewal](settings.md) is on, **Renew early** skips every service whose customer turned it on, also when the balance is too low.
 - **Test to paid** is sent once to each customer, and only for tests that ended in the last 30 days. It needs a free test service in the settings.

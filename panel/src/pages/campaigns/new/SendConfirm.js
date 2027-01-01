@@ -6,7 +6,7 @@ import { t } from 'ui/i18n';
 import { Button, Note, notifyError } from 'ui/kit';
 import { parseServerTime } from 'utils';
 import { deliveryEstimate, segmentLabel } from '../campaignFormat';
-import { countAudience } from './Audience';
+import { countAudience, LeftOut } from './Audience';
 
 const OfferWarnings = ({ offer, people }) => {
   const left = offer.max_uses ? Math.max(0, offer.max_uses - (offer.uses || 0)) : null;
@@ -37,7 +37,7 @@ const SendConfirm = ({ values, offer, send, onClose }) => {
   const load = useCallback(() => {
     setCount({});
     countAudience(values)
-      .then((people) => setCount({ people }))
+      .then(setCount)
       .catch(() => setCount({ failed: true }));
   }, [values]);
   useEffect(load, [load]);
@@ -64,6 +64,7 @@ const SendConfirm = ({ values, offer, send, onClose }) => {
           </p>
         )}
         {people === 0 && <p>{t('No users match this audience. Pick another one.')}</p>}
+        <LeftOut unreachable={count.unreachable} />
         {people > 0 && (
           <>
             {offer && <OfferWarnings offer={offer} people={people} />}

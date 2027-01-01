@@ -12,12 +12,13 @@ from src.jobs import notification_jobs
 from src.notification.models import Notification
 from src.notification import service as notification_service
 from src.notification.schemas import (
+    UNREACHABLE_DETAIL,
     NotificationModify,
     NotificationStatus,
     NotificationType,
 )
 from src.telegram import utils
-from src.telegram.utils import SEND_FAILED, SEND_OK, SEND_RETRY
+from src.telegram.utils import SEND_FAILED, SEND_OK, SEND_RETRY, SEND_UNREACHABLE
 
 # captured before setUp patches the same module attribute
 real_send_message_to_user = utils.send_message_to_user
@@ -101,6 +102,44 @@ class TestNotificationSending(unittest.TestCase):
 
         self.assertEqual(self._status(n), NotificationStatus.failed)
 
+    def test_unreachable_customer_is_remembered_until_a_message_arrives(self):
+        user, other = self.users[0], self.users[1]
+        edited = user.modified_at
+        self.send_text.return_value = SEND_UNREACHABLE
+        plain = self._notification(user, datetime(2026, 1, 1))
+        warning = self._notification(user, datetime(2026, 1, 2))
+        warning.details = "marker"
+        self.db.commit()
+
+        notification_jobs.process_pending_notifications()
+
+        for row in (plain, warning):
+            self.assertEqual(self._status(row), NotificationStatus.failed)
+        self.assertEqual(plain.details, UNREACHABLE_DETAIL)
+        self.assertEqual(warning.details, "marker")
+        self.db.refresh(user)
+        self.db.refresh(other)
+        self.assertIsNotNone(user.telegram_unreachable_at)
+        self.assertEqual(user.modified_at, edited)
+        self.assertIsNone(other.telegram_unreachable_at)
+
+        self.send_text.return_value = SEND_OK
+        plain.status = NotificationStatus.pending  # an admin tries it again
+        self.db.commit()
+        notification_jobs.process_pending_notifications()
+        self.assertEqual(self._status(plain), NotificationStatus.sent)
+        self.assertIsNone(plain.details)
+        self.db.refresh(user)
+        self.assertIsNone(user.telegram_unreachable_at)
+
+    def test_another_failure_says_nothing_about_the_customer(self):
+        self.send_text.return_value = SEND_FAILED
+        row = self._notification(self.users[0], datetime(2026, 1, 1))
+        notification_jobs.process_pending_notifications()
+        self.db.refresh(self.users[0])
+        self.assertIsNone(self.users[0].telegram_unreachable_at)
+        self.assertIsNone(row.details)
+
     def test_ok_send_marks_sent(self):
         n = self._notification(self.users[0], datetime(2026, 1, 1), send_to_admin=True)
 
@@ -181,12 +220,13 @@ class TestNotificationSending(unittest.TestCase):
 
         cases = [
             (api_error(429), SEND_RETRY),
-            (api_error(403), SEND_FAILED),
+            (api_error(403), SEND_UNREACHABLE),
             (api_error(500), SEND_FAILED),  # may be this one message: don't block
             (api_error(502), SEND_RETRY),
             (gateway_page(502), SEND_RETRY),
             (gateway_page(503), SEND_RETRY),
             (gateway_page(404), SEND_FAILED),
+            (gateway_page(403), SEND_FAILED),  # a proxy's page, not Telegram
             (requests.exceptions.ConnectionError(), SEND_RETRY),
             (requests.exceptions.Timeout(), SEND_RETRY),
             (requests.exceptions.ConnectTimeout(), SEND_RETRY),

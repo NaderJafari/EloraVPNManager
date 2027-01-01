@@ -12,6 +12,7 @@ from src.activity.service import record_now
 from src.database import GetDB
 from src.logger import logger
 from src.topup.flow import get_step
+from src.users.reachable import set_reachable
 
 _ACCOUNT = ("account_id",)
 _SERVICE_ACCOUNT = ("service_id", "account_id")
@@ -159,6 +160,19 @@ def _step(chat_id: int) -> Optional[str]:
         return None
 
 
+def _came_back(message) -> None:
+    """A customer who writes or taps in the private chat gets campaigns again."""
+    try:
+        chat = getattr(message, "message", message).chat
+        if chat.type != "private":
+            return
+        with GetDB() as db:
+            set_reachable(db, chat.id, True)
+            db.commit()
+    except Exception as error:
+        logger.error(f"activity: not marked reachable: {type(error).__name__}")
+
+
 class BotActivity(BaseMiddleware):
     """Nothing here may raise: TeleBot would then not run the handler."""
 
@@ -169,6 +183,7 @@ class BotActivity(BaseMiddleware):
         self.admin_name = admin_name  # None for a customer
 
     def pre_process(self, message, data):
+        _came_back(message)
         try:
             update = _Update(datetime.utcnow())
             _update.set(update)

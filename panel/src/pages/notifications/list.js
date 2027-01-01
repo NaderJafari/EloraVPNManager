@@ -83,7 +83,7 @@ export const notificationList = {
     { head: m('Status'), cell: ({ status }) => <Status value={status} /> },
     { head: m('Approved'), cell: ({ approve }) => (approve ? t('Yes') : t('No')) },
     { head: m('Type'), cell: ({ type }) => typeName(type) },
-    { head: m('Details'), cell: ({ details }) => <bdi>{details}</bdi> },
+    { head: m('Details'), cell: ({ details }) => <bdi>{details && t(details)}</bdi> },
     { head: m('Modified'), cell: ({ modified_at: at }) => when(at) }
   ]
 };

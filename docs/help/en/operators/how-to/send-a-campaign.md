@@ -24,7 +24,7 @@ On the **Campaigns** page the status is **Sending** and the number under **Sent*
 ## If something goes wrong
 
 - **You see a mistake while it is sending.** Open the campaign and press **Cancel campaign**. Messages that are not sent yet are stopped. The others stay with the customers.
-- **Some messages failed.** Press the failed number. Most often those customers have blocked the bot.
+- **Some messages failed.** Press the failed number. Most often those customers have blocked the bot or deleted their Telegram account. The next campaign leaves them out.
 - **The number does not move.** Another campaign may be ahead of it, or the sending job is off on the server.
 - **The campaign is refused as already sending.** The same campaign was sent a few minutes ago. Check the list before you send again.
 

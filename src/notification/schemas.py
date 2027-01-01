@@ -12,6 +12,10 @@ class NotificationEngine(str, Enum):
     sms = "sms"
 
 
+# why a message failed, in `details`: campaigns count these apart
+UNREACHABLE_DETAIL = "Cannot be reached in Telegram"
+
+
 class NotificationStatus(str, Enum):
     pending = "pending"
     canceled = "canceled"

@@ -3,7 +3,7 @@ from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
 import requests
-from sqlalchemy import exists, func
+from sqlalchemy import case, exists, func
 from sqlalchemy.orm import Session
 from telebot.apihelper import ApiTelegramException
 
@@ -32,13 +32,18 @@ from src.discount.models import DiscountCode, DiscountOffer
 from src.discount.schemas import OfferKind, OfferStatus
 from src.exc import EloraApplicationError
 from src.notification.models import Notification
-from src.notification.schemas import NotificationStatus, NotificationType
+from src.notification.schemas import (
+    UNREACHABLE_DETAIL,
+    NotificationStatus,
+    NotificationType,
+)
 from src.referral.settings import load_settings, share_url
 from src.telegram import utils
 from src.users.models import User
 from src.utils.telebot import KeyboardFactory
 
-COUNT_KEYS = ("sent", "pending", "failed", "canceled")
+# "unreachable" is a part of "failed"
+COUNT_KEYS = ("sent", "pending", "failed", "canceled", "unreachable")
 
 
 class EmptySegmentError(EloraApplicationError):
@@ -296,13 +301,16 @@ def campaign_counts(db: Session, campaign_ids: List[int]) -> Dict[int, Dict[str,
             Notification.campaign_id,
             Notification.status,
             func.count(Notification.id),
+            func.count(case((Notification.details == UNREACHABLE_DETAIL, 1))),
         )
         .filter(Notification.campaign_id.in_(campaign_ids))
         .group_by(Notification.campaign_id, Notification.status)
         .all()
     )
-    for campaign_id, status, count in rows:
+    for campaign_id, status, count, unreachable in rows:
         result[campaign_id][getattr(status, "value", status)] = count
+        if status == NotificationStatus.failed:
+            result[campaign_id]["unreachable"] = unreachable
     return result
 
 

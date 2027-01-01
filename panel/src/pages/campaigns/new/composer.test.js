@@ -52,7 +52,9 @@ test('sends after counting the people again', async () => {
     Promise.resolve({ data: url === 'services' ? { services: [] } : { discounts: [OFFER] } })
   );
   const post = jest.fn((url) =>
-    Promise.resolve({ data: url === 'campaigns/preview_count' ? { count: 12 } : {} })
+    Promise.resolve({
+      data: url === 'campaigns/preview_count' ? { count: 12, unreachable: 7 } : {}
+    })
   );
   HttpService.mockReturnValue({ get, post });
   render(
@@ -69,6 +71,7 @@ test('sends after counting the people again', async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send campaign' }));
   });
   const send = await screen.findByRole('button', { name: 'Send to 12 people', hidden: true });
+  expect(screen.getAllByText(/^7 more are left out/).length).toBeGreaterThan(0);
   expect(screen.getByText('The offer has 1 uses left for 12 recipients.')).toBeInTheDocument();
   expect(post).not.toHaveBeenCalledWith('campaigns', expect.anything());
 

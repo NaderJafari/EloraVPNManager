@@ -27,6 +27,8 @@ The list refreshes by itself every 30 seconds.
 
 Only customers who are enabled, not banned and have opened the bot are counted.
 
+Customers who cannot be reached are left out. A customer cannot be reached after blocking the bot or deleting their Telegram account. Elora learns this from Telegram when a message to them fails. As soon as they write to the bot or press one of its buttons, campaigns include them again. The form shows how many are left out.
+
 ## Fields of a new campaign
 
 | Field | Meaning |
@@ -44,7 +46,7 @@ Only customers who are enabled, not banned and have opened the bot are counted.
 
 - **New campaign** opens the form. **Send test to me** sends the message to your own linked Telegram. **Send campaign** opens a window with the number of customers before anything is sent.
 - **Invite campaign** sends each customer in the audience you choose their own invite link.
-- Press a row to open the page of a campaign, with its message and its numbers. **Duplicate** opens a new campaign with the same content; a copy of an invite campaign also gives each customer their own link. Invite campaigns sent before this was possible have no share button in their copy. **Cancel campaign** stops the messages that are not sent yet.
+- Press a row to open the page of a campaign, with its message and its numbers. **Failed: cannot be reached** is the part of the failed messages where the customer blocked the bot or deleted their account. **Duplicate** opens a new campaign with the same content; a copy of an invite campaign also gives each customer their own link. Invite campaigns sent before this was possible have no share button in their copy. **Cancel campaign** stops the messages that are not sent yet.
 
 ## Rules and limits
 

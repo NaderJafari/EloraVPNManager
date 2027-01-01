@@ -1,6 +1,7 @@
 """X-01: a Telegram username held by another row must not lock the customer out."""
 
 import unittest
+from datetime import datetime
 from uuid import uuid4
 from types import SimpleNamespace
 from unittest import mock
@@ -262,6 +263,28 @@ class TestPanelUnchanged(UsernameCase):
             user_service.update_user(self.db, other, modify)
         self.db.rollback()
         self.assertEqual(self._by_chat(1).telegram_username, "alice")
+
+    def test_a_new_chat_is_not_unreachable(self):
+        user = self._row("someone", 1, None)
+        fields = dict(
+            username="someone",
+            first_name=None,
+            last_name=None,
+            description=None,
+            telegram_username=None,
+            phone_number=None,
+            enable=True,
+            banned=False,
+            force_join_channel=True,
+        )
+        since = user.telegram_unreachable_at = datetime(2026, 1, 1)
+        with mock.patch.object(user_service, "record"):
+            same = SimpleNamespace(telegram_chat_id=1, **fields)
+            user_service.update_user(self.db, user, same)
+            self.assertEqual(user.telegram_unreachable_at, since)
+            moved = SimpleNamespace(telegram_chat_id=5, **fields)
+            user_service.update_user(self.db, user, moved)
+        self.assertIsNone(user.telegram_unreachable_at)
 
 
 if __name__ == "__main__":

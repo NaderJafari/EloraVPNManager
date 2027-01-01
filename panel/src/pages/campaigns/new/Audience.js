@@ -16,7 +16,17 @@ export const audienceOf = ({ segment, segment_days: days }) => ({
 export const countAudience = (values) =>
   HttpService()
     .post('campaigns/preview_count', audienceOf(values))
-    .then(({ data }) => data.count);
+    .then(({ data }) => ({ people: data.count, unreachable: data.unreachable }));
+
+/** Customers a campaign leaves out, so the smaller number is no surprise. */
+export const LeftOut = ({ unreachable }) =>
+  unreachable > 0 && (
+    <p className="muted small">
+      {t('{n} more are left out: they blocked the bot or deleted their Telegram account.', {
+        n: num(unreachable)
+      })}
+    </p>
+  );
 
 /** Who gets the campaign, and how many people that is now. */
 export const Audience = ({ values }) => {
@@ -34,7 +44,7 @@ export const Audience = ({ values }) => {
     const timer = setTimeout(
       () =>
         countAudience({ segment, segment_days: days })
-          .then((people) => isLast && setCount({ people }))
+          .then((counted) => isLast && setCount(counted))
           .catch(() => isLast && setCount({ failed: true })),
       DEBOUNCE
     );
@@ -70,6 +80,7 @@ export const Audience = ({ values }) => {
             </>
           )}
         </p>
+        <LeftOut unreachable={count.unreachable} />
       </div>
     </>
   );
