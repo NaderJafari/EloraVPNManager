@@ -3,7 +3,7 @@
 Empty for everyone at first: the next message to a customer fills it.
 
 Revision ID: a4d7c2e9b6f1
-Revises: e5c1a8d4f7b3
+Revises: f3a7c2e9b4d1
 Create Date: 2026-12-31 08:00:00
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "a4d7c2e9b6f1"
-down_revision = "e5c1a8d4f7b3"
+down_revision = "f3a7c2e9b4d1"
 branch_labels = None
 depends_on = None
 
